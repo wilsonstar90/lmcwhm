@@ -163,7 +163,10 @@ const countryDetail = computed<DetailRow[]>(() => {
       </n-radio-group>
       <n-date-picker v-if="mode === 'pick'" v-model:value="picked" type="date" size="small" :is-date-disabled="dayDisabled" style="width: 150px" />
     </n-space>
-    <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
+    <n-space :size="8">
+      <n-button size="small" quaternary @click="$router.push({ name: 'sitemonitor' })">{{ t('menu.sitemonitor') }}</n-button>
+      <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
+    </n-space>
   </n-space>
 
   <div class="cards">

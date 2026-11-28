@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Precedence of the address lists, highest first:
@@ -286,4 +287,36 @@ func (sv *Service) Trusted(ctx context.Context, ip string) bool {
 		}
 	}
 	return false
+}
+
+// TrustedFeeds reports whether ip is covered by the current entries of the selected trust feeds.
+func (sv *Service) TrustedFeeds(ctx context.Context, ids []string, ip string) (bool, error) {
+	if len(ids) == 0 {
+		return false, nil
+	}
+	p, _, err := NormIP(ip)
+	if err != nil {
+		return false, nil
+	}
+	placeholders := make([]string, len(ids))
+	args := []any{time.Now().Unix()}
+	for i, id := range ids {
+		placeholders[i] = "?"
+		args = append(args, "feed:"+id)
+	}
+	rows, err := sv.st.DB.QueryContext(ctx, `SELECT ip FROM fw_ips WHERE list = 'trust' AND expires_at > ? AND source IN (`+strings.Join(placeholders, ",")+`)`, args...)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var value string
+		if err := rows.Scan(&value); err != nil {
+			return false, err
+		}
+		if a, _, err := NormIP(value); err == nil && covers(a, p) {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
 }

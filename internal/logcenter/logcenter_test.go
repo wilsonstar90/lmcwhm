@@ -38,6 +38,10 @@ func TestParseAccess(t *testing.T) {
 	if r := ParseAccess("garbage"); r.Raw != "garbage" {
 		t.Fatal("raw")
 	}
+	timed := ParseAccess(`203.0.113.9 - - [28/Oct/2026:04:09:22 +0000] "GET / HTTP/2" 200 512 "-" "curl/8.5" "a.com" "-" "-" "0.123" "0.020, 0.030"`)
+	if timed.Duration != 0.123 || timed.Upstream != 0.050 {
+		t.Fatalf("response timing: %+v", timed)
+	}
 }
 
 func TestParseSSH(t *testing.T) {

@@ -1,0 +1,96 @@
+package sitestats
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/wilsonstar90/lmcwhm/internal/store"
+)
+
+func timedLine(t time.Time, ip, path string, status int, ua string, seconds float64) string {
+	return fmt.Sprintf("%s - - [%s] \"GET %s HTTP/2\" %d 100 \"-\" %q \"a.com\" \"-\" \"-\" \"%.3f\" \"%.3f\"\n",
+		ip, t.Format("02/Jan/2006:15:04:05 -0700"), path, status, ua, seconds, seconds)
+}
+
+func TestMonitorReportAndIPActivity(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "panel.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	loc := time.UTC
+	now := time.Date(2026, 11, 29, 12, 30, 0, 0, loc)
+	sv := New(st, dir, loc)
+	sv.now = func() time.Time { return now }
+	sv.Sites = func(context.Context) []string { return []string{"a.com"} }
+	sv.Geo = func(ip string) IPInfo { return IPInfo{IP: ip, Country: "HK", ASN: 123, Org: "Example"} }
+	sv.SpiderTrust = func(_ context.Context, _, ip string) string {
+		if ip == "66.249.66.1" {
+			return "verified"
+		}
+		return "fake"
+	}
+	body := timedLine(now.Add(-time.Minute), "203.0.113.1", "/", 200, "Mozilla", 0.100) +
+		timedLine(now.Add(-time.Minute), "203.0.113.1", "/error", 500, "Mozilla", 0.200) +
+		timedLine(now.Add(-time.Minute), "66.249.66.1", "/", 200, "Googlebot", 0.050) +
+		timedLine(now.Add(-time.Minute), "192.0.2.1", "/fake", 200, "Googlebot", 0.050)
+	if err := os.WriteFile(filepath.Join(dir, "a.com.log"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := sv.Ingest(ctx, "a.com"); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := sv.Monitor(ctx, "", 1, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Total.Requests != 4 || rep.Total.UV != 1 || rep.IPs != 1 || rep.Total.S5xx != 1 || rep.Total.FakeSpider != 1 {
+		t.Fatalf("monitor totals: %+v", rep.Total)
+	}
+	if math.Abs(rep.Availability-75) > 0.01 || math.Abs(rep.ErrorRate-25) > 0.01 || math.Abs(rep.Total.AvgMs-100) > 0.01 || rep.Total.MaxMs != 200 {
+		t.Fatalf("monitor rates: %+v availability=%f error=%f", rep.Total, rep.Availability, rep.ErrorRate)
+	}
+	if len(rep.Bots) != 2 {
+		t.Fatalf("bots: %+v", rep.Bots)
+	}
+	byIP := map[string]MonitorBot{}
+	for _, b := range rep.Bots {
+		byIP[b.IP] = b
+	}
+	if byIP["66.249.66.1"].VerifiedHits != 1 || byIP["192.0.2.1"].FakeHits != 1 {
+		t.Fatalf("bot verification: %+v", rep.Bots)
+	}
+	if len(rep.Top["url"]) == 0 || rep.Top["url"][0].AvgMs == 0 || rep.Countries[0].Key != "HK" {
+		t.Fatalf("monitor tops: %+v", rep.Top)
+	}
+	activity := sv.IPActivity(ctx, "203.0.113.1")
+	if activity.Summary.Hits != 2 || activity.Summary.Errors != 1 || math.Abs(activity.Summary.AvgMs-150) > 0.01 || len(activity.Requests) != 2 {
+		t.Fatalf("IP activity: %+v", activity)
+	}
+	other := timedLine(now, "198.51.100.1", "/other", 200, "Mozilla", 0.01)
+	if err := os.WriteFile(filepath.Join(dir, "b.com.log"), []byte(other), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := sv.Ingest(ctx, "b.com"); err != nil {
+		t.Fatal(err)
+	}
+	all, err := sv.Monitor(ctx, "", 1, nil)
+	if err != nil || all.Total.Requests != 5 {
+		t.Fatalf("all-site report: %+v %v", all.Total, err)
+	}
+	restricted, err := sv.Monitor(ctx, "", 1, nil, []string{"a.com"})
+	if err != nil || restricted.Total.Requests != 4 {
+		t.Fatalf("site-restricted report: %+v %v", restricted.Total, err)
+	}
+	none, err := sv.Monitor(ctx, "", 1, nil, []string{})
+	if err != nil || none.Total.Requests != 0 {
+		t.Fatalf("empty site scope: %+v %v", none.Total, err)
+	}
+}

@@ -12,7 +12,7 @@ import (
 // → Interface); hidden pages stay reachable by their address.
 
 var menuKeys = []string{"home", "website", "domains", "database", "docker", "appstore", "files", "ftp", "terminal", "cron", "processes",
-	"backup", "security", "monitor", "uptime", "alerts", "logs", "mail", "toolbox", "ai", "settings"}
+	"backup", "security", "monitor", "sitemonitor", "uptime", "alerts", "logs", "mail", "toolbox", "ai", "settings"}
 
 // pinned menu entries cannot be hidden: without them there is no way back.
 var pinned = map[string]bool{"home": true, "settings": true}

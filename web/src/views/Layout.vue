@@ -27,7 +27,7 @@ watch(isMobile, (mobile) => {
   if (!mobile) mobileOpen.value = false
 })
 
-const items = ['home', 'website', 'domains', 'database', 'docker', 'appstore', 'files', 'ftp', 'terminal', 'cron', 'processes', 'backup', 'security', 'monitor', 'uptime', 'alerts', 'logs', 'mail', 'toolbox', 'ai', 'settings']
+const items = ['home', 'website', 'domains', 'database', 'docker', 'appstore', 'files', 'ftp', 'terminal', 'cron', 'processes', 'backup', 'security', 'monitor', 'sitemonitor', 'uptime', 'alerts', 'logs', 'mail', 'toolbox', 'ai', 'settings']
 // Sub-users see the modules they were granted (the API enforces it too).
 const can = (key: string) => {
   const u = session.user

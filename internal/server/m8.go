@@ -67,6 +67,7 @@ func (s *Server) m8Routes(r chi.Router) {
 		r.Post("/sites/{id}/composer", s.handleComposer)
 	}
 	s.ftpRoutes(r)
+	s.siteMonitorRoutes(r)
 }
 
 // ---- alerts ----

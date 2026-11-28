@@ -328,6 +328,11 @@ func serveCmd() *cobra.Command {
 			}
 			go probes.Run(ctx)
 			stats := sitestats.New(a.st, env.WWWLogs, loc)
+			stats.Geo = func(ip string) sitestats.IPInfo {
+				i := geo.Lookup(ip)
+				return sitestats.IPInfo{IP: ip, Country: i.Country, ASN: i.ASN, Org: i.Org}
+			}
+			stats.SpiderTrust = prot.SpiderTrust
 			stats.Sites = func(ctx context.Context) []string {
 				var out []string
 				if list, err := sites.List(ctx); err == nil {

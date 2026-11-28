@@ -26,6 +26,7 @@ export const router = createRouter({
         { path: 'ai', name: 'ai', component: () => import('./views/Assistant.vue') },
         { path: 'security', name: 'security', component: () => import('./views/Security.vue') },
         { path: 'monitor', name: 'monitor', component: () => import('./views/Monitor.vue') },
+        { path: 'site-monitor', name: 'sitemonitor', component: () => import('./views/SiteMonitor.vue') },
         { path: 'logs', name: 'logs', component: () => import('./views/Logs.vue') },
         { path: 'settings', name: 'settings', component: () => import('./views/Settings.vue') },
         { path: 'toolbox', name: 'toolbox', component: () => import('./views/Toolbox.vue') },

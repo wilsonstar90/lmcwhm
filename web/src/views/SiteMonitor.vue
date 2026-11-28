@@ -1,0 +1,220 @@
+<script setup lang="ts">
+import { computed, h, onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  NAlert, NButton, NCard, NDataTable, NEmpty, NGi, NGrid, NRadioButton, NRadioGroup, NSelect, NSpace, NSpin,
+  NTabPane, NTabs, NTag, type DataTableColumns,
+} from 'naive-ui'
+import { get, ApiError } from '../api/client'
+import { bytes, datetime } from '../format'
+import { countryName, flag } from '../geo'
+import LineChart from '../components/LineChart.vue'
+import IpGeo from '../components/IpGeo.vue'
+import DetailDrawer, { type DetailRow } from '../components/DetailDrawer.vue'
+import IpActivity from '../components/IpActivity.vue'
+
+interface Site { id: number; domain: string; type: string; stopped: boolean; passthrough: boolean; log_available: boolean }
+interface Point {
+  t: number; requests: number; uv: number; bytes: number; s2xx: number; s3xx: number; s4xx: number; s5xx: number
+  spider: number; blocked: number; fake_spider: number; duration_us: number; max_duration_us: number; avg_ms: number; max_ms: number
+}
+interface Top { key: string; hits: number; bytes: number; errors: number; avg_ms: number; country?: string; asn?: number; org?: string }
+interface Bot { name: string; ip: string; hits: number; fake_hits: number; verified_hits: number; unverified_hits: number }
+interface Report {
+  domain: string; from: number; to: number; daily: boolean; total: Point; ips: number; avg_qps: number; live_qps: number
+  availability: number; error_rate: number; series: Point[]; top: Record<string, Top[]>; countries: Top[]; bots: Bot[]
+}
+interface Live { at: number; steps: number[]; qps: number[]; bps: number[] }
+interface Access { time: number; ip: string; host: string; method: string; path: string; status: number; bytes: number; duration: number; ua: string; block?: string }
+
+const { t, locale } = useI18n()
+const route = useRoute()
+const router = useRouter()
+const sites = ref<Site[]>([])
+const domain = ref(typeof route.query.domain === 'string' ? route.query.domain : '')
+const days = ref(typeof route.query.days === 'string' && [1, 2, 7, 30].includes(Number(route.query.days)) ? Number(route.query.days) : 1)
+const rep = ref<Report | null>(null)
+const live = ref<Live | null>(null)
+const recent = ref<Access[]>([])
+const loading = ref(false)
+const error = ref('')
+const tab = ref('url')
+const selectedIP = ref('')
+let timer: number | undefined
+const num = (n: number) => n.toLocaleString(locale.value)
+const ms = (n: number) => n > 0 ? `${n.toFixed(1)} ms` : '—'
+const fail = (e: unknown) => { error.value = e instanceof ApiError ? e.text : String(e) }
+
+const siteOptions = computed(() => [
+  { label: t('smon.all_sites'), value: '', disabled: false },
+  ...sites.value.map((s) => ({ label: s.passthrough ? `${s.domain} · ${t('smon.tcp_only')}` : s.domain, value: s.domain, disabled: s.passthrough })),
+])
+const liveNow = computed(() => {
+  const l = live.value
+  if (!l?.qps.length) return { qps: 0, bps: 0 }
+  return { qps: l.qps[l.qps.length - 1], bps: l.bps[l.bps.length - 1] }
+})
+const cards = computed(() => {
+  const r = rep.value
+  if (!r) return []
+  return [
+    { key: 'requests', label: t('smon.requests'), value: num(r.total.requests), sub: `PV / ${t('smon.requests')}`, tone: '' },
+    { key: 'uv', label: 'UV / IP', value: `${num(r.total.uv)} / ${num(r.ips)}`, sub: t('smon.uv_hint'), tone: '' },
+    { key: 'bytes', label: t('stats.traffic'), value: bytes(r.total.bytes), sub: `${bytes(liveNow.value.bps)}/s`, tone: '' },
+    { key: 'qps', label: 'QPS', value: liveNow.value.qps.toFixed(2), sub: `${t('smon.avg_qps')}: ${r.avg_qps.toFixed(3)}`, tone: '' },
+    { key: 'errors', label: t('stats.errors'), value: num(r.total.s4xx + r.total.s5xx), sub: `${r.error_rate.toFixed(2)}%`, tone: r.error_rate >= 5 ? 'bad' : '' },
+    { key: 'availability', label: t('smon.availability'), value: r.total.requests ? `${r.availability.toFixed(2)}%` : '—', sub: t('smon.availability_hint'), tone: r.total.requests && r.availability < 99 ? 'bad' : '' },
+    { key: 'response', label: t('smon.avg_response'), value: ms(r.total.avg_ms), sub: `${t('smon.max_response')}: ${ms(r.total.max_ms)}`, tone: '' },
+    { key: 'bots', label: t('smon.bots'), value: num(r.total.spider), sub: `${t('smon.fake_bots')}: ${num(r.total.fake_spider)}`, tone: r.total.fake_spider ? 'bad' : '' },
+  ]
+})
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    const query = `domain=${encodeURIComponent(domain.value)}&days=${days.value}`
+    const [r, logs] = await Promise.all([
+      get<Report>(`/sitemonitor?${query}`),
+      get<{ items: Access[] }>(`/sitemonitor/logs?domain=${encodeURIComponent(domain.value)}`),
+    ])
+    rep.value = r
+    recent.value = logs.items
+    router.replace({ query: { ...(domain.value ? { domain: domain.value } : {}), ...(days.value !== 1 ? { days: String(days.value) } : {}) } }).catch(() => {})
+  } catch (e) {
+    fail(e)
+  } finally {
+    loading.value = false
+  }
+}
+async function poll() {
+  try {
+    live.value = await get<Live>(`/sitemonitor/live?domain=${encodeURIComponent(domain.value)}`)
+  } catch {
+    /* keep the last live sample */
+  }
+}
+onMounted(async () => {
+  try {
+    sites.value = (await get<{ items: Site[] }>('/sitemonitor/sites')).items
+    if (domain.value && sites.value.some((s) => s.domain === domain.value && s.passthrough)) domain.value = ''
+  } catch (e) {
+    fail(e)
+  }
+  await load()
+  await poll()
+  timer = window.setInterval(poll, 5000)
+})
+onUnmounted(() => clearInterval(timer))
+
+const urlCols = computed<DataTableColumns<Top>>(() => [
+  { title: () => t('stats.url'), key: 'key', minWidth: 220, ellipsis: { tooltip: true } },
+  { title: () => t('stats.hits'), key: 'hits', width: 100, align: 'right', render: (x) => num(x.hits) },
+  { title: () => t('stats.errors'), key: 'errors', width: 100, align: 'right', render: (x) => h(NTag, { size: 'small', type: x.errors ? 'error' : 'default' }, () => num(x.errors)) },
+  { title: () => t('smon.avg_response'), key: 'avg_ms', width: 120, align: 'right', render: (x) => ms(x.avg_ms) },
+  { title: () => t('stats.traffic'), key: 'bytes', width: 110, align: 'right', render: (x) => bytes(x.bytes) },
+])
+const ipCols = computed<DataTableColumns<Top>>(() => [
+  { title: () => t('common.ip'), key: 'key', minWidth: 230, render: (x) => h(IpGeo, { ip: x.key }) },
+  { title: () => t('stats.hits'), key: 'hits', width: 100, align: 'right', render: (x) => num(x.hits) },
+  { title: () => t('stats.errors'), key: 'errors', width: 100, align: 'right', render: (x) => num(x.errors) },
+  { title: () => t('smon.avg_response'), key: 'avg_ms', width: 120, align: 'right', render: (x) => ms(x.avg_ms) },
+  { title: () => t('stats.traffic'), key: 'bytes', width: 110, align: 'right', render: (x) => bytes(x.bytes) },
+])
+const countryCols = computed<DataTableColumns<Top>>(() => [
+  { title: () => t('stats.country'), key: 'key', minWidth: 180, render: (x) => x.key === '??' ? t('stats.unknown') : `${flag(x.key)} ${countryName(x.key, locale.value)}` },
+  { title: () => t('stats.hits'), key: 'hits', width: 110, align: 'right', render: (x) => num(x.hits) },
+])
+const simpleCols = computed<DataTableColumns<Top>>(() => [
+  { title: () => tab.value === 'status' ? t('common.status') : tab.value === 'ref' ? t('stats.referrer') : t('stats.spider'), key: 'key', minWidth: 180 },
+  { title: () => t('stats.hits'), key: 'hits', width: 110, align: 'right', render: (x) => num(x.hits) },
+  { title: () => t('stats.traffic'), key: 'bytes', width: 110, align: 'right', render: (x) => bytes(x.bytes) },
+])
+const botCols = computed<DataTableColumns<Bot>>(() => [
+  { title: () => t('stats.spider'), key: 'name', width: 160 },
+  { title: () => t('common.ip'), key: 'ip', minWidth: 230, render: (x) => h(IpGeo, { ip: x.ip }) },
+  { title: () => t('smon.verification'), key: 'trust', width: 150, render: (x) => h(NTag, { size: 'small', type: x.fake_hits ? 'error' : x.verified_hits ? 'success' : 'default' }, () => x.fake_hits ? t('smon.fake') : x.verified_hits ? t('smon.verified') : t('smon.unverified')) },
+  { title: () => t('stats.hits'), key: 'hits', width: 100, align: 'right', render: (x) => num(x.hits) },
+  { title: () => t('smon.fake_hits'), key: 'fake_hits', width: 110, align: 'right', render: (x) => num(x.fake_hits) },
+])
+const requestCols = computed<DataTableColumns<Access>>(() => [
+  { title: () => t('common.time'), key: 'time', width: 165, render: (x) => datetime(x.time, locale.value) },
+  { title: () => t('common.ip'), key: 'ip', minWidth: 220, render: (x) => h(IpGeo, { ip: x.ip }) },
+  { title: () => t('smon.request'), key: 'path', minWidth: 280, ellipsis: { tooltip: true }, render: (x) => `${x.method} ${x.host}${x.path}` },
+  { title: () => t('common.status'), key: 'status', width: 100, render: (x) => h(NTag, { size: 'small', type: x.status >= 500 ? 'error' : x.status >= 400 ? 'warning' : 'success' }, () => x.status) },
+  { title: () => t('smon.response_time'), key: 'duration', width: 110, align: 'right', render: (x) => x.duration ? `${(x.duration * 1000).toFixed(0)} ms` : '—' },
+  { title: () => t('stats.traffic'), key: 'bytes', width: 100, align: 'right', render: (x) => bytes(x.bytes) },
+])
+const ipRows = computed<DetailRow[]>(() => selectedIP.value ? [{ label: t('common.ip'), value: () => h(IpGeo, { ip: selectedIP.value }) }] : [])
+const rowClick = (key: string) => { selectedIP.value = key }
+const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
+</script>
+
+<template>
+  <n-card size="small" :title="t('smon.title')">
+    <template #header-extra>
+      <n-space :size="8">
+        <n-button size="small" quaternary @click="router.push({ name: 'security', query: { tab: 'overview' } })">{{ t('smon.firewall') }}</n-button>
+        <n-button size="small" quaternary @click="router.push({ name: 'uptime' })">{{ t('menu.uptime') }}</n-button>
+      </n-space>
+    </template>
+    <n-space vertical :size="12">
+      <n-space align="center" :size="8" style="flex-wrap: wrap">
+        <n-select v-model:value="domain" :options="siteOptions" filterable size="small" style="min-width: 240px" @update:value="load" />
+        <n-radio-group v-model:value="days" size="small" @update:value="load">
+          <n-radio-button v-for="n in [1, 2, 7, 30]" :key="n" :value="n">{{ n === 1 ? t('stats.today') : t('stats.days', { n }) }}</n-radio-button>
+        </n-radio-group>
+        <n-button size="small" :loading="loading" @click="load">{{ t('common.refresh') }}</n-button>
+      </n-space>
+      <n-alert type="default" :show-icon="false">{{ t('smon.intro') }}</n-alert>
+      <n-alert v-if="error" type="error" :show-icon="false">{{ error }}</n-alert>
+      <n-spin :show="loading && !rep">
+        <template v-if="rep">
+          <div class="metrics">
+            <div v-for="c in cards" :key="c.key" class="metric" :class="c.tone"><span>{{ c.label }}</span><b>{{ c.value }}</b><small>{{ c.sub }}</small></div>
+          </div>
+          <n-grid cols="1 l:2" responsive="screen" :x-gap="12" :y-gap="12" style="margin-top: 12px">
+            <n-gi><n-card size="small" :title="rep.daily ? t('stats.per_day') : t('stats.per_hour')"><LineChart :times="rep.series.map((x) => x.t)" :series="[{ name: 'PV', values: rep.series.map((x) => x.requests) }, { name: 'UV', values: rep.series.map((x) => x.uv) }]" :format="(v: number) => num(Math.round(v))" :height="220" /></n-card></n-gi>
+            <n-gi><n-card size="small" :title="t('smon.live_qps')"><LineChart v-if="live" :times="live.steps" :series="[{ name: 'QPS', values: live.qps }]" :format="(v: number) => `${v.toFixed(2)}/s`" :height="220" seconds /></n-card></n-gi>
+          </n-grid>
+          <n-grid cols="1 l:2" responsive="screen" :x-gap="12" :y-gap="12" style="margin-top: 12px">
+            <n-gi><n-card size="small" :title="t('smon.response_trend')"><LineChart :times="rep.series.map((x) => x.t)" :series="[{ name: t('smon.avg_response'), values: rep.series.map((x) => x.avg_ms) }]" :format="(v: number) => ms(v)" :height="200" /></n-card></n-gi>
+            <n-gi><n-card size="small" :title="t('smon.live_bandwidth')"><LineChart v-if="live" :times="live.steps" :series="[{ name: t('stats.traffic'), values: live.bps }]" :format="(v: number) => `${bytes(v)}/s`" :height="200" seconds /></n-card></n-gi>
+          </n-grid>
+          <n-card size="small" style="margin-top: 12px">
+            <n-tabs v-model:value="tab" type="line" size="small">
+              <n-tab-pane name="url" :tab="t('stats.top_urls')"><n-data-table size="small" :columns="urlCols" :data="rep.top.url ?? []" :scroll-x="800" /></n-tab-pane>
+              <n-tab-pane name="ip" :tab="t('stats.top_ips')"><n-data-table size="small" :columns="ipCols" :data="rep.top.ip ?? []" :scroll-x="800" :row-props="(x: Top) => ({ style: 'cursor:pointer', onClick: () => rowClick(x.key) })" /></n-tab-pane>
+              <n-tab-pane name="country" :tab="t('stats.countries')"><n-data-table size="small" :columns="countryCols" :data="rep.countries" /></n-tab-pane>
+              <n-tab-pane name="status" :tab="t('stats.status')"><n-data-table size="small" :columns="simpleCols" :data="rep.top.status ?? []" /></n-tab-pane>
+              <n-tab-pane name="ref" :tab="t('stats.referrers')"><n-data-table size="small" :columns="simpleCols" :data="rep.top.ref ?? []" /></n-tab-pane>
+              <n-tab-pane name="spider" :tab="t('stats.spiders')"><n-data-table size="small" :columns="simpleCols" :data="rep.top.spider ?? []" /></n-tab-pane>
+              <n-tab-pane name="bots" :tab="t('smon.bot_ips')"><n-data-table size="small" :columns="botCols" :data="rep.bots" :scroll-x="900" :row-props="(x: Bot) => ({ style: 'cursor:pointer', onClick: () => botRowClick(x) })" /></n-tab-pane>
+              <n-tab-pane name="requests" :tab="t('smon.recent_requests')"><n-data-table size="small" :columns="requestCols" :data="recent" :scroll-x="1100" :row-props="(x: Access) => ({ style: 'cursor:pointer', onClick: () => rowClick(x.ip) })" /></n-tab-pane>
+            </n-tabs>
+            <n-empty v-if="!rep.total.requests && !recent.length" :description="t('smon.no_data')" />
+          </n-card>
+        </template>
+        <n-empty v-else-if="!loading" :description="t('smon.no_data')" />
+      </n-spin>
+    </n-space>
+  </n-card>
+  <DetailDrawer :show="!!selectedIP" :title="selectedIP" :rows="ipRows" :width="760" @close="selectedIP = ''">
+    <IpActivity v-if="selectedIP" :ip="selectedIP" endpoint="/sitemonitor/ip" />
+  </DetailDrawer>
+</template>
+
+<style scoped>
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; }
+.metric { padding: 12px 14px; border: 1px solid rgba(128,128,128,.18); border-radius: 8px; box-shadow: inset 3px 0 #2a78d6; min-width: 0; }
+.metric.bad { box-shadow: inset 3px 0 #d03050; }
+.metric span, .metric small { display: block; opacity: .65; }
+.metric span { font-size: 13px; }
+.metric b { display: block; margin: 5px 0; font-size: 24px; overflow-wrap: anywhere; }
+.metric small { font-size: 11px; }
+@media (max-width: 900px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric b { font-size: 22px; }
+}
+</style>

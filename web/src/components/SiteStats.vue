@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, h, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NCard, NDataTable, NGi, NGrid, NRadioButton, NRadioGroup, NSpace, NStatistic, NTabPane, NTabs, type DataTableColumns } from 'naive-ui'
+import { NButton, NCard, NDataTable, NGi, NGrid, NRadioButton, NRadioGroup, NSpace, NStatistic, NTabPane, NTabs, type DataTableColumns } from 'naive-ui'
+import { useRouter } from 'vue-router'
 import { get } from '../api/client'
 import { bytes } from '../format'
 import { countryName, flag } from '../geo'
@@ -13,6 +14,7 @@ interface Top { key: string; hits: number; bytes: number }
 interface Report { total: Point; series: Point[]; daily: boolean; top: Record<string, Top[]>; countries: Top[] }
 
 const props = defineProps<{ domain: string }>()
+const router = useRouter()
 const { t, locale } = useI18n()
 const days = ref(1)
 const rep = ref<Report | null>(null)
@@ -43,7 +45,10 @@ const countryCols = computed<DataTableColumns<Top>>(() => [
       <n-radio-button :value="7">{{ t('stats.days', { n: 7 }) }}</n-radio-button>
       <n-radio-button :value="30">{{ t('stats.days', { n: 30 }) }}</n-radio-button>
     </n-radio-group>
-    <AiButton size="tiny" :prompt="t('ai.prompt_site_traffic', { domain })" />
+    <n-space :size="8">
+      <n-button size="tiny" @click="router.push({ name: 'sitemonitor', query: { domain } })">{{ t('smon.full_monitor') }}</n-button>
+      <AiButton size="tiny" :prompt="t('ai.prompt_site_traffic', { domain })" />
+    </n-space>
   </n-space>
   <template v-if="rep">
     <n-grid cols="2 s:4" responsive="screen" :x-gap="12" :y-gap="12">

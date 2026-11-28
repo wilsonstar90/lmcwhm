@@ -30,11 +30,13 @@ const (
 
 // Spiders maps a user-agent substring to a crawler name.
 var Spiders = []struct{ Match, Name string }{
-	{"googlebot", "Google"}, {"bingbot", "Bing"}, {"baiduspider", "Baidu"}, {"yandex", "Yandex"},
-	{"duckduckbot", "DuckDuckGo"}, {"sogou", "Sogou"}, {"360spider", "360"}, {"bytespider", "ByteDance"},
-	{"applebot", "Apple"}, {"petalbot", "Huawei"}, {"semrushbot", "Semrush"}, {"ahrefsbot", "Ahrefs"},
-	{"mj12bot", "Majestic"}, {"gptbot", "OpenAI"}, {"claudebot", "Anthropic"}, {"facebookexternalhit", "Facebook"},
-	{"twitterbot", "Twitter"}, {"slurp", "Yahoo"},
+	{"googlebot", "Google"}, {"adsbot-google", "Google special"}, {"mediapartners-google", "Google special"}, {"google-inspectiontool", "Google special"},
+	{"bingbot", "Bing"}, {"baiduspider", "Baidu"}, {"yandex", "Yandex"}, {"duckduckbot", "DuckDuckGo"}, {"sogou", "Sogou"},
+	{"360spider", "360"}, {"bytespider", "ByteDance"}, {"yisouspider", "Shenma"}, {"applebot", "Apple"}, {"petalbot", "Huawei"},
+	{"semrushbot", "Semrush"}, {"ahrefsbot", "Ahrefs"}, {"mj12bot", "Majestic"}, {"dotbot", "DotBot"}, {"amazonbot", "Amazon"},
+	{"gptbot", "OpenAI"}, {"oai-searchbot", "OpenAI Search"}, {"chatgpt-user", "OpenAI User"}, {"claudebot", "Anthropic"},
+	{"claude-user", "Claude User"}, {"perplexitybot", "Perplexity"}, {"perplexity-user", "Perplexity User"}, {"facebookexternalhit", "Facebook"},
+	{"meta-externalagent", "Meta"}, {"twitterbot", "Twitter"}, {"slurp", "Yahoo"},
 }
 
 func spider(ua string) string {
@@ -50,13 +52,22 @@ func spider(ua string) string {
 	return ""
 }
 
+type IPInfo struct {
+	IP      string `json:"ip"`
+	Country string `json:"country,omitempty"`
+	ASN     uint   `json:"asn,omitempty"`
+	Org     string `json:"org,omitempty"`
+}
+
 type Service struct {
-	st     *store.Store
-	LogDir string
-	Sites  func(ctx context.Context) []string // domains
-	Loc    *time.Location
-	now    func() time.Time
-	mu     sync.Mutex
+	st          *store.Store
+	LogDir      string
+	Sites       func(ctx context.Context) []string // domains
+	Geo         func(ip string) IPInfo
+	SpiderTrust func(ctx context.Context, name, ip string) string // verified | fake | unverified
+	Loc         *time.Location
+	now         func() time.Time
+	mu          sync.Mutex
 }
 
 func New(st *store.Store, logDir string, loc *time.Location) *Service {
@@ -97,7 +108,10 @@ func (sv *Service) IngestAll(ctx context.Context, logf func(string, ...any)) {
 	sv.st.DB.ExecContext(ctx, `DELETE FROM site_stats_keys WHERE day < ?`, cut)
 }
 
-type hourAgg struct{ pv, bytes, s2, s3, s4, s5, spider, blocked int64 }
+type hourAgg struct {
+	pv, bytes, s2, s3, s4, s5, spider, blocked int64
+	duration, maxDuration, fake                int64
+}
 
 // Blocked reports whether a status is a refusal by the WAF (403), a rate
 // limit (429) or nginx closing the connection (444, blocked user agents).
@@ -149,7 +163,9 @@ func Client(ua string) (browser, osName string) {
 	return
 }
 
-type keyAgg struct{ hits, bytes int64 }
+type keyAgg struct {
+	hits, bytes, duration, errors int64
+}
 
 // Ingest reads the log lines added since the last run.
 func (sv *Service) Ingest(ctx context.Context, domain string) error {
@@ -193,7 +209,8 @@ func (sv *Service) Ingest(ctx context.Context, domain string) error {
 	}
 	hours := map[int64]*hourAgg{}
 	keys := map[[3]string]*keyAgg{} // day, kind, key
-	addKey := func(day int64, kind, key string, bytes int64) {
+	trustCache := map[string]string{}
+	addKey := func(day int64, kind, key string, bytes int64) *keyAgg {
 		k := [3]string{strconv.FormatInt(day, 10), kind, key}
 		a := keys[k]
 		if a == nil {
@@ -202,6 +219,14 @@ func (sv *Service) Ingest(ctx context.Context, domain string) error {
 		}
 		a.hits++
 		a.bytes += bytes
+		return a
+	}
+	addAccess := func(day int64, kind, key string, access logcenter.Access) {
+		k := addKey(day, kind, key, access.Bytes)
+		k.duration += int64(access.Duration * 1e6)
+		if access.Status >= 400 {
+			k.errors++
+		}
 	}
 	read := offset
 	for {
@@ -224,6 +249,8 @@ func (sv *Service) Ingest(ctx context.Context, domain string) error {
 		}
 		h.pv++
 		h.bytes += a.Bytes
+		h.duration += int64(a.Duration * 1e6)
+		h.maxDuration = max(h.maxDuration, int64(a.Duration*1e6))
 		switch a.Status / 100 {
 		case 2:
 			h.s2++
@@ -240,16 +267,31 @@ func (sv *Service) Ingest(ctx context.Context, domain string) error {
 		}
 		if sp := spider(a.UA); sp != "" {
 			h.spider++
-			addKey(day, "spider", sp, a.Bytes)
+			addAccess(day, "spider", sp, a)
+			trust := "unverified"
+			cacheKey := sp + "|" + a.IP
+			if cached, ok := trustCache[cacheKey]; ok {
+				trust = cached
+			} else if sv.SpiderTrust != nil {
+				trust = sv.SpiderTrust(ctx, sp, a.IP)
+				if trust != "verified" && trust != "fake" {
+					trust = "unverified"
+				}
+				trustCache[cacheKey] = trust
+			}
+			addAccess(day, "bot_"+trust, sp+"|"+a.IP, a)
+			if trust == "fake" {
+				h.fake++
+			}
 			continue // crawlers are not visitors
 		}
-		addKey(day, "ip", a.IP, a.Bytes)
+		addAccess(day, "ip", a.IP, a)
 		p, _, _ := strings.Cut(a.Path, "?")
 		if len(p) > 300 {
 			p = p[:300]
 		}
-		addKey(day, "url", p, a.Bytes)
-		addKey(day, "status", strconv.Itoa(a.Status), a.Bytes)
+		addAccess(day, "url", p, a)
+		addAccess(day, "status", strconv.Itoa(a.Status), a)
 		browser, osName := Client(a.UA)
 		addKey(day, "browser", browser, 0)
 		addKey(day, "os", osName, 0)
@@ -265,10 +307,11 @@ func (sv *Service) Ingest(ctx context.Context, domain string) error {
 	}
 	defer tx.Rollback()
 	for hour, h := range hours {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO site_stats_hourly(domain, hour, pv, bytes, s2xx, s3xx, s4xx, s5xx, spider, blocked) VALUES(?,?,?,?,?,?,?,?,?,?)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO site_stats_hourly(domain, hour, pv, bytes, s2xx, s3xx, s4xx, s5xx, spider, blocked, duration_us, max_duration_us, fake_spider) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
 			ON CONFLICT(domain, hour) DO UPDATE SET pv=pv+excluded.pv, bytes=bytes+excluded.bytes, s2xx=s2xx+excluded.s2xx, s3xx=s3xx+excluded.s3xx,
-			s4xx=s4xx+excluded.s4xx, s5xx=s5xx+excluded.s5xx, spider=spider+excluded.spider, blocked=blocked+excluded.blocked`,
-			domain, hour, h.pv, h.bytes, h.s2, h.s3, h.s4, h.s5, h.spider, h.blocked); err != nil {
+			s4xx=s4xx+excluded.s4xx, s5xx=s5xx+excluded.s5xx, spider=spider+excluded.spider, blocked=blocked+excluded.blocked, duration_us=duration_us+excluded.duration_us,
+			max_duration_us=MAX(max_duration_us, excluded.max_duration_us), fake_spider=fake_spider+excluded.fake_spider`,
+			domain, hour, h.pv, h.bytes, h.s2, h.s3, h.s4, h.s5, h.spider, h.blocked, h.duration, h.maxDuration, h.fake); err != nil {
 			return err
 		}
 	}
@@ -294,9 +337,9 @@ func (sv *Service) Ingest(ctx context.Context, domain string) error {
 				key = "(other)"
 			}
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO site_stats_keys(domain, day, kind, key, hits, bytes) VALUES(?,?,?,?,?,?)
-			ON CONFLICT(domain, day, kind, key) DO UPDATE SET hits=hits+excluded.hits, bytes=bytes+excluded.bytes`,
-			domain, day, kind, key, a.hits, a.bytes)
+		res, err := tx.ExecContext(ctx, `INSERT INTO site_stats_keys(domain, day, kind, key, hits, bytes, duration_us, errors) VALUES(?,?,?,?,?,?,?,?)
+			ON CONFLICT(domain, day, kind, key) DO UPDATE SET hits=hits+excluded.hits, bytes=bytes+excluded.bytes, duration_us=duration_us+excluded.duration_us, errors=errors+excluded.errors`,
+			domain, day, kind, key, a.hits, a.bytes, a.duration, a.errors)
 		if err != nil {
 			return err
 		}

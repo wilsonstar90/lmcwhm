@@ -86,29 +86,42 @@ func Tail(path string, n int, filter string) ([]string, error) {
 
 // Access is one line of the "main" log_format.
 type Access struct {
-	IP      string `json:"ip"`
-	Time    int64  `json:"time"`
-	Method  string `json:"method"`
-	Path    string `json:"path"`
-	Proto   string `json:"proto"`
-	Status  int    `json:"status"`
-	Bytes   int64  `json:"bytes"`
-	Referer string `json:"referer"`
-	UA      string `json:"ua"`
-	Host    string `json:"host"`
-	Block   string `json:"block,omitempty"`  // why the edge refused it (ip, list, rule-wp-1002, cc, …)
-	Detect  string `json:"detect,omitempty"` // a rule that only detects and matched
-	Raw     string `json:"raw,omitempty"`    // unparsed line
+	IP       string  `json:"ip"`
+	Time     int64   `json:"time"`
+	Method   string  `json:"method"`
+	Path     string  `json:"path"`
+	Proto    string  `json:"proto"`
+	Status   int     `json:"status"`
+	Bytes    int64   `json:"bytes"`
+	Duration float64 `json:"duration"` // seconds, including upstream work
+	Upstream float64 `json:"upstream"` // seconds spent by upstream servers
+	Referer  string  `json:"referer"`
+	UA       string  `json:"ua"`
+	Host     string  `json:"host"`
+	Block    string  `json:"block,omitempty"`  // why the edge refused it (ip, list, rule-wp-1002, cc, …)
+	Detect   string  `json:"detect,omitempty"` // a rule that only detects and matched
+	Raw      string  `json:"raw,omitempty"`    // unparsed line
 }
 
-var accessRe = regexp.MustCompile(`^(\S+) - (\S+) \[([^\]]+)\] "([^"]*)" (\d{3}) (\d+) "([^"]*)" "([^"]*)"(?: "([^"]*)")?(?: "([^"]*)")?(?: "([^"]*)")?`)
+var accessRe = regexp.MustCompile(`^(\S+) - (\S+) \[([^\]]+)\] "([^"]*)" (\d{3}) (\d+) "([^"]*)" "([^"]*)"(?: "([^"]*)")?(?: "([^"]*)")?(?: "([^"]*)")?(?: "([^"]*)")?(?: "([^"]*)")?`)
+
+func seconds(value string) float64 {
+	var total float64
+	for _, part := range strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ':' || r == ' ' }) {
+		v, err := strconv.ParseFloat(part, 64)
+		if err == nil && v >= 0 {
+			total += v
+		}
+	}
+	return total
+}
 
 func ParseAccess(line string) Access {
 	m := accessRe.FindStringSubmatch(line)
 	if m == nil {
 		return Access{Raw: line}
 	}
-	a := Access{IP: m[1], Referer: m[7], UA: m[8], Host: m[9], Block: m[10]}
+	a := Access{IP: m[1], Referer: m[7], UA: m[8], Host: m[9], Block: m[10], Duration: seconds(m[12]), Upstream: seconds(m[13])}
 	if a.Block == "-" {
 		a.Block = ""
 	}

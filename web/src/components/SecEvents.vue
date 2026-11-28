@@ -10,6 +10,7 @@ import { get, patch, post, ApiError } from '../api/client'
 import { datetime } from '../format'
 import IpGeo from './IpGeo.vue'
 import DetailDrawer, { type DetailRow } from './DetailDrawer.vue'
+import IpActivity from './IpActivity.vue'
 
 interface EvRule { id: string; message: string; severity: string; data?: string }
 interface SecEvent {
@@ -230,7 +231,9 @@ const detailRows = computed<DetailRow[]>(() => {
     @update:page="(p: number) => { page = p; load() }"
     @update:page-size="(n: number) => { pageSize = n; reload() }"
   />
-  <DetailDrawer :show="!!detail" :title="detail ? `${detail.method} ${detail.host}` : ''" :rows="detailRows" :width="600" @close="detail = null" />
+  <DetailDrawer :show="!!detail" :title="detail ? `${detail.method} ${detail.host}` : ''" :rows="detailRows" :width="760" @close="detail = null">
+    <IpActivity v-if="detail" :ip="detail.ip" endpoint="/security/ip" />
+  </DetailDrawer>
   </div>
 </template>
 

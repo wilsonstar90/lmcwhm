@@ -35,7 +35,7 @@ var (
 
 // Modules a sub-user can be granted (menu keys).
 var Modules = []string{"website", "domains", "database", "docker", "appstore", "files", "terminal", "ftp", "cron", "processes",
-	"monitor", "logs", "uptime", "alerts", "security", "backup", "toolbox", "mail", "ai"}
+	"monitor", "sitemonitor", "logs", "uptime", "alerts", "security", "backup", "toolbox", "mail", "ai"}
 
 const userCols = `id, username, totp_enabled, is_admin, totp_secret, perms, sites, enabled, remark, created_at`
 

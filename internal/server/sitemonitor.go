@@ -1,0 +1,205 @@
+package server
+
+import (
+	"errors"
+	"net/http"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/wilsonstar90/lmcwhm/internal/secevents"
+	"github.com/wilsonstar90/lmcwhm/internal/site"
+	"github.com/wilsonstar90/lmcwhm/internal/sitestats"
+)
+
+type monitorSite struct {
+	ID           int64  `json:"id"`
+	Domain       string `json:"domain"`
+	Type         string `json:"type"`
+	Stopped      bool   `json:"stopped"`
+	Passthrough  bool   `json:"passthrough"`
+	LogAvailable bool   `json:"log_available"`
+}
+
+func (s *Server) siteMonitorRoutes(r chi.Router) {
+	if s.Stats == nil || s.Sites == nil {
+		return
+	}
+	r.Get("/sitemonitor", s.handleSiteMonitor)
+	r.Get("/sitemonitor/sites", s.handleSiteMonitorSites)
+	r.Get("/sitemonitor/live", s.handleSiteMonitorLive)
+	r.Get("/sitemonitor/logs", s.handleSiteMonitorLogs)
+	r.Get("/sitemonitor/ip", s.handleSiteMonitorIP)
+	r.Get("/security/ip", s.handleSiteMonitorIP)
+}
+
+func (s *Server) monitorSites(r *http.Request) ([]site.Site, error) {
+	list, err := s.Sites.List(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	u := sessionFrom(r).User
+	out := list[:0]
+	for _, st := range list {
+		if u.CanSite(st.ID) {
+			out = append(out, st)
+		}
+	}
+	return out, nil
+}
+
+func (s *Server) monitorAllowedDomains(r *http.Request) []string {
+	if len(sessionFrom(r).User.Sites) == 0 {
+		return nil
+	}
+	list, err := s.monitorSites(r)
+	if err != nil {
+		return []string{}
+	}
+	out := []string{}
+	for _, st := range list {
+		if !st.Passthrough {
+			out = append(out, st.Domain)
+		}
+	}
+	return out
+}
+
+func (s *Server) monitorDomain(r *http.Request) (string, error) {
+	domain := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("domain")))
+	if domain == "" {
+		return "", nil
+	}
+	list, err := s.monitorSites(r)
+	if err != nil {
+		return "", err
+	}
+	for _, st := range list {
+		if st.Domain == domain && !st.Passthrough {
+			return domain, nil
+		}
+	}
+	return "", errForbidden
+}
+
+func (s *Server) handleSiteMonitorSites(w http.ResponseWriter, r *http.Request) {
+	list, err := s.monitorSites(r)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	items := []monitorSite{}
+	for _, st := range list {
+		_, logErr := os.Stat(filepath.Join(s.Stats.LogDir, st.Domain+".log"))
+		items = append(items, monitorSite{ID: st.ID, Domain: st.Domain, Type: st.Type, Stopped: st.Stopped, Passthrough: st.Passthrough, LogAvailable: logErr == nil})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (s *Server) handleSiteMonitor(w http.ResponseWriter, r *http.Request) {
+	domain, err := s.monitorDomain(r)
+	if err != nil {
+		writeErr(w, http.StatusForbidden, err)
+		return
+	}
+	s.freshStats(r.Context())
+	rep, err := s.Stats.Monitor(r.Context(), domain, intParam(r, "days", 1, 30), nil, s.monitorAllowedDomains(r))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rep)
+}
+
+func (s *Server) handleSiteMonitorLive(w http.ResponseWriter, r *http.Request) {
+	domain, err := s.monitorDomain(r)
+	if err != nil {
+		writeErr(w, http.StatusForbidden, err)
+		return
+	}
+	domains := []string{}
+	if domain != "" {
+		domains = []string{domain}
+	} else if list, err := s.monitorSites(r); err == nil {
+		for _, st := range list {
+			if !st.Passthrough {
+				domains = append(domains, st.Domain)
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, s.Stats.Live(r.Context(), domains))
+}
+
+func (s *Server) handleSiteMonitorLogs(w http.ResponseWriter, r *http.Request) {
+	domain, err := s.monitorDomain(r)
+	if err != nil {
+		writeErr(w, http.StatusForbidden, err)
+		return
+	}
+	ip := strings.TrimSpace(r.URL.Query().Get("ip"))
+	if ip != "" {
+		if _, err := netip.ParseAddr(ip); err != nil {
+			writeErr(w, http.StatusBadRequest, errors.New("monitor.invalid_ip"))
+			return
+		}
+	}
+	s.freshStats(r.Context())
+	writeJSON(w, http.StatusOK, map[string]any{"items": s.Stats.RecentRequests(r.Context(), domain, ip, 100, s.monitorAllowedDomains(r))})
+}
+
+func (s *Server) handleSiteMonitorIP(w http.ResponseWriter, r *http.Request) {
+	ip := strings.TrimSpace(r.URL.Query().Get("ip"))
+	if _, err := netip.ParseAddr(ip); err != nil {
+		writeErr(w, http.StatusBadRequest, errors.New("monitor.invalid_ip"))
+		return
+	}
+	s.freshStats(r.Context())
+	activity := s.Stats.IPActivity(r.Context(), ip, s.monitorAllowedDomains(r))
+	events := []secevents.Event{}
+	if s.Events != nil {
+		s.Events.Collect(r.Context(), nil)
+		page, err := s.Events.Query(r.Context(), secevents.Filter{From: time.Now().AddDate(0, 0, -30).Unix(), IP: ip, Limit: 50})
+		if err == nil {
+			events = page.Items
+		}
+	}
+	if list, err := s.monitorSites(r); err == nil {
+		u := sessionFrom(r).User
+		if len(u.Sites) > 0 {
+			hosts := map[string]bool{}
+			domains := map[string]bool{}
+			for _, st := range list {
+				domains[st.Domain] = true
+				for _, h := range st.Hosts() {
+					hosts[strings.ToLower(h)] = true
+				}
+			}
+			requests := activity.Requests[:0]
+			for _, item := range activity.Requests {
+				if hosts[strings.ToLower(strings.Split(item.Host, ":")[0])] {
+					requests = append(requests, item)
+				}
+			}
+			activity.Requests = requests
+			filtered := events[:0]
+			for _, event := range events {
+				if domains[event.Site] {
+					filtered = append(filtered, event)
+				}
+			}
+			events = filtered
+			activity.Summary = sitestats.MonitorTop{Key: ip}
+			for _, item := range requests {
+				activity.Summary.Hits++
+				activity.Summary.Bytes += item.Bytes
+				if item.Status >= 400 {
+					activity.Summary.Errors++
+				}
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"activity": activity, "events": events})
+}
