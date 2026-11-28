@@ -60,6 +60,16 @@ type Status struct {
 	LastError string `json:"last_error,omitempty"`
 }
 
+type cacheEntry struct {
+	info Info
+	at   time.Time
+}
+
+const (
+	cacheMax = 10000
+	cacheTTL = 24 * time.Hour
+)
+
 type DB struct {
 	Dir string // /opt/lmcwhm/geoip
 	// BaseURL is DB-IP's download location (overridden in tests).
@@ -70,11 +80,12 @@ type DB struct {
 	edition  string
 	updating bool
 	lastErr  string
-	cache    sync.Map // ip → Info
+	cacheMu  sync.RWMutex
+	cache    map[string]cacheEntry
 }
 
 func New(dir string) *DB {
-	d := &DB{Dir: dir, BaseURL: "https://download.db-ip.com/free"}
+	d := &DB{Dir: dir, BaseURL: "https://download.db-ip.com/free", cache: map[string]cacheEntry{}}
 	d.open()
 	return d
 }
@@ -100,7 +111,9 @@ func (d *DB) open() {
 	if r, err := maxminddb.Open(d.path("asn")); err == nil {
 		d.asn = r
 	}
-	d.cache.Clear()
+	d.cacheMu.Lock()
+	d.cache = map[string]cacheEntry{}
+	d.cacheMu.Unlock()
 }
 
 func (d *DB) Status() Status {
@@ -123,9 +136,14 @@ func private(a netip.Addr) bool {
 
 // Lookup returns what is known about ip ("" fields when the databases are missing).
 func (d *DB) Lookup(ip string) Info {
-	if v, ok := d.cache.Load(ip); ok {
-		return v.(Info)
+	d.cacheMu.RLock()
+	entry, ok := d.cache[ip]
+	if ok && time.Since(entry.at) < cacheTTL {
+		d.cacheMu.RUnlock()
+		return entry.info
 	}
+	d.cacheMu.RUnlock()
+
 	info := Info{IP: ip}
 	a, err := netip.ParseAddr(ip)
 	if err != nil {
@@ -156,7 +174,16 @@ func (d *DB) Lookup(ip string) Info {
 		}
 	}
 	d.mu.RUnlock()
-	d.cache.Store(ip, info)
+
+	d.cacheMu.Lock()
+	if _, exists := d.cache[ip]; !exists && len(d.cache) >= cacheMax {
+		for key := range d.cache {
+			delete(d.cache, key) // bounded arbitrary eviction, not a global scan
+			break
+		}
+	}
+	d.cache[ip] = cacheEntry{info: info, at: time.Now()}
+	d.cacheMu.Unlock()
 	return info
 }
 

@@ -37,3 +37,9 @@ func TestCollectDetail(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 }
+
+func BenchmarkCollect(b *testing.B) {
+	for b.Loop() {
+		Collect(context.Background())
+	}
+}

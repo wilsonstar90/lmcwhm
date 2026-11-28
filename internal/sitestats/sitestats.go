@@ -306,15 +306,25 @@ func (sv *Service) Ingest(ctx context.Context, domain string) error {
 		return err
 	}
 	defer tx.Rollback()
+	hourly, err := tx.PrepareContext(ctx, `INSERT INTO site_stats_hourly(domain, hour, pv, bytes, s2xx, s3xx, s4xx, s5xx, spider, blocked, duration_us, max_duration_us, fake_spider) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+		ON CONFLICT(domain, hour) DO UPDATE SET pv=pv+excluded.pv, bytes=bytes+excluded.bytes, s2xx=s2xx+excluded.s2xx, s3xx=s3xx+excluded.s3xx,
+		s4xx=s4xx+excluded.s4xx, s5xx=s5xx+excluded.s5xx, spider=spider+excluded.spider, blocked=blocked+excluded.blocked, duration_us=duration_us+excluded.duration_us,
+		max_duration_us=MAX(max_duration_us, excluded.max_duration_us), fake_spider=fake_spider+excluded.fake_spider`)
+	if err != nil {
+		return err
+	}
+	defer hourly.Close()
 	for hour, h := range hours {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO site_stats_hourly(domain, hour, pv, bytes, s2xx, s3xx, s4xx, s5xx, spider, blocked, duration_us, max_duration_us, fake_spider) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
-			ON CONFLICT(domain, hour) DO UPDATE SET pv=pv+excluded.pv, bytes=bytes+excluded.bytes, s2xx=s2xx+excluded.s2xx, s3xx=s3xx+excluded.s3xx,
-			s4xx=s4xx+excluded.s4xx, s5xx=s5xx+excluded.s5xx, spider=spider+excluded.spider, blocked=blocked+excluded.blocked, duration_us=duration_us+excluded.duration_us,
-			max_duration_us=MAX(max_duration_us, excluded.max_duration_us), fake_spider=fake_spider+excluded.fake_spider`,
-			domain, hour, h.pv, h.bytes, h.s2, h.s3, h.s4, h.s5, h.spider, h.blocked, h.duration, h.maxDuration, h.fake); err != nil {
+		if _, err := hourly.ExecContext(ctx, domain, hour, h.pv, h.bytes, h.s2, h.s3, h.s4, h.s5, h.spider, h.blocked, h.duration, h.maxDuration, h.fake); err != nil {
 			return err
 		}
 	}
+	keyWrite, err := tx.PrepareContext(ctx, `INSERT INTO site_stats_keys(domain, day, kind, key, hits, bytes, duration_us, errors) VALUES(?,?,?,?,?,?,?,?)
+		ON CONFLICT(domain, day, kind, key) DO UPDATE SET hits=hits+excluded.hits, bytes=bytes+excluded.bytes, duration_us=duration_us+excluded.duration_us, errors=errors+excluded.errors`)
+	if err != nil {
+		return err
+	}
+	defer keyWrite.Close()
 	counts := map[[2]string]int{}
 	for k, a := range keys {
 		day, kind := k[0], k[1]
@@ -337,9 +347,7 @@ func (sv *Service) Ingest(ctx context.Context, domain string) error {
 				key = "(other)"
 			}
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO site_stats_keys(domain, day, kind, key, hits, bytes, duration_us, errors) VALUES(?,?,?,?,?,?,?,?)
-			ON CONFLICT(domain, day, kind, key) DO UPDATE SET hits=hits+excluded.hits, bytes=bytes+excluded.bytes, duration_us=duration_us+excluded.duration_us, errors=errors+excluded.errors`,
-			domain, day, kind, key, a.hits, a.bytes, a.duration, a.errors)
+		res, err := keyWrite.ExecContext(ctx, domain, day, kind, key, a.hits, a.bytes, a.duration, a.errors)
 		if err != nil {
 			return err
 		}

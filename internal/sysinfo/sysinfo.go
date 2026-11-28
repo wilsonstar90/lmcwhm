@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/shirou/gopsutil/v4/cpu"
@@ -67,16 +68,39 @@ type Disk struct {
 	Used  uint64 `json:"used"`
 }
 
-// Collect gathers a snapshot; CPU usage is measured over a short window.
-func Collect(ctx context.Context) Overview {
-	o := Overview{Arch: runtime.GOARCH, SampledAt: time.Now().Unix()}
+var hostCache struct {
+	sync.Mutex
+	at   time.Time
+	info Overview
+	boot uint64
+}
+
+func cachedHost(ctx context.Context) (Overview, uint64) {
+	hostCache.Lock()
+	defer hostCache.Unlock()
+	if time.Since(hostCache.at) < 5*time.Minute {
+		return hostCache.info, hostCache.boot
+	}
+	var o Overview
 	if h, err := host.InfoWithContext(ctx); err == nil {
-		o.Hostname, o.OS, o.Platform, o.Kernel, o.Uptime = h.Hostname, h.OS, h.Platform+" "+h.PlatformVersion, h.KernelVersion, h.Uptime
+		o.Hostname, o.OS, o.Platform, o.Kernel = h.Hostname, h.OS, h.Platform+" "+h.PlatformVersion, h.KernelVersion
+		hostCache.boot = h.BootTime
 	}
 	if infos, err := cpu.InfoWithContext(ctx); err == nil && len(infos) > 0 {
 		o.CPUModel = infos[0].ModelName
 	}
 	o.CPUCores, _ = cpu.CountsWithContext(ctx, true)
+	hostCache.info, hostCache.at = o, time.Now()
+	return o, hostCache.boot
+}
+
+// Collect gathers a snapshot; CPU usage is measured over a short window.
+func Collect(ctx context.Context) Overview {
+	o, boot := cachedHost(ctx)
+	o.Arch, o.SampledAt = runtime.GOARCH, time.Now().Unix()
+	if boot > 0 && o.SampledAt > int64(boot) {
+		o.Uptime = uint64(o.SampledAt - int64(boot))
+	}
 	if pc, err := cpu.PercentWithContext(ctx, 300*time.Millisecond, true); err == nil {
 		o.PerCore = pc
 		var sum float64

@@ -188,7 +188,13 @@ E2E scripts 會安裝套件、操作 Docker、nftables 及 systemd，只可以�
 - docker-mailserver 實際收發、ClamAV、離線安裝包及 beta channel。PWA 已做 iPhone／iPad viewport 同 mock Web Push 測試，但真實 iOS 裝置安裝及 Apple Push 送達仍需實機驗收。
 - 前端目前主要依靠 TypeScript build 及 E2E，冇獨立 Vitest／Playwright suite。
 
-## 11. 尚未完成／後續方向
+## 11. 效能與資源管理
+
+- GeoIP lookup 使用 **10,000 條上限、24 小時 TTL** 嘅並發 cache；達到上限時逐出任意一條，避免長期掃描令記憶體無限增長。資料庫 reload 會清空舊 cache。
+- Dashboard 嘅 hostname、OS、kernel、CPU model／core count 使用 5 分鐘快取；uptime 及動態指標仍逐次更新。Process list 先按 CPU／RSS 選取前列，再只讀取呢啲 process 嘅 user 同 command line，減少 syscall 同 allocation。
+- 網站日誌 SQLite 小時及 key 寫入使用 transaction 內 prepared statements；原始 cursor、rotation 同功能行為保持不變。Race detector 覆蓋全部 Go packages。
+
+## 12. 尚未完成／後續方向
 
 - 多 Web Server（OpenResty、Apache、OpenLiteSpeed）。
 - 多機 Agent、集中節點管理及寶塔／aaPanel 遷移工具。

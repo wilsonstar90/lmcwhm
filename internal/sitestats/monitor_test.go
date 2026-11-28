@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -92,5 +93,31 @@ func TestMonitorReportAndIPActivity(t *testing.T) {
 	none, err := sv.Monitor(ctx, "", 1, nil, []string{})
 	if err != nil || none.Total.Requests != 0 {
 		t.Fatalf("empty site scope: %+v %v", none.Total, err)
+	}
+}
+
+
+func BenchmarkIngest(b *testing.B) {
+	dir := b.TempDir()
+	st, err := store.Open(filepath.Join(dir, "panel.db"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer st.Close()
+	sv := New(st, dir, time.UTC)
+	now := time.Date(2026, 11, 29, 12, 30, 0, 0, time.UTC)
+	sv.now = func() time.Time { return now }
+	var body strings.Builder
+	for i := range 1000 {
+		body.WriteString(timedLine(now, fmt.Sprintf("203.0.113.%d", i%20), fmt.Sprintf("/page/%d", i%50), 200, "Mozilla", 0.1))
+	}
+	for b.Loop() {
+		if err := os.WriteFile(filepath.Join(dir, "a.com.log"), []byte(body.String()), 0o644); err != nil {
+			b.Fatal(err)
+		}
+		st.DB.Exec(`DELETE FROM site_stats_cursor WHERE domain = 'a.com'`)
+		if err := sv.Ingest(context.Background(), "a.com"); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

@@ -85,3 +85,10 @@ func TestParseAccessBlockDetect(t *testing.T) {
 		}
 	}
 }
+
+func BenchmarkParseAccess(b *testing.B) {
+	line := `203.0.113.9 - - [28/Oct/2026:04:09:22 +0000] "GET /index.php?a=1 HTTP/2.0" 200 512 "-" "curl/8.5" "a.com" "-" "-" "0.123" "0.100"`
+	for b.Loop() {
+		ParseAccess(line)
+	}
+}

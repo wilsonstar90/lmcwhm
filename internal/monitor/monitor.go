@@ -241,7 +241,9 @@ func TopProcesses(ctx context.Context, n int) ([]Proc, error) {
 		return nil, err
 	}
 	before := map[int32]float64{}
+	byPID := map[int32]*process.Process{}
 	for _, p := range ps {
+		byPID[p.Pid] = p
 		if t, err := p.TimesWithContext(ctx); err == nil {
 			before[p.Pid] = t.User + t.System
 		}
@@ -267,16 +269,6 @@ func TopProcesses(ctx context.Context, n int) ([]Proc, error) {
 		if mi, err := p.MemoryInfoWithContext(ctx); err == nil {
 			pr.RSS = mi.RSS
 		}
-		if uids, err := p.UidsWithContext(ctx); err == nil && len(uids) > 0 {
-			pr.User = strconv.Itoa(int(uids[0]))
-			if u, err := user.LookupId(pr.User); err == nil {
-				pr.User = u.Username
-			}
-		}
-		pr.Cmdline, _ = p.CmdlineWithContext(ctx)
-		if len(pr.Cmdline) > 300 {
-			pr.Cmdline = pr.Cmdline[:300]
-		}
 		out = append(out, pr)
 	}
 	byCPU := append([]Proc(nil), out...)
@@ -291,6 +283,22 @@ func TopProcesses(ctx context.Context, n int) ([]Proc, error) {
 				seen[list[i].PID] = true
 				top = append(top, list[i])
 			}
+		}
+	}
+	for i := range top {
+		p := byPID[top[i].PID]
+		if p == nil {
+			continue
+		}
+		if uids, err := p.UidsWithContext(ctx); err == nil && len(uids) > 0 {
+			top[i].User = strconv.Itoa(int(uids[0]))
+			if u, err := user.LookupId(top[i].User); err == nil {
+				top[i].User = u.Username
+			}
+		}
+		top[i].Cmdline, _ = p.CmdlineWithContext(ctx)
+		if len(top[i].Cmdline) > 300 {
+			top[i].Cmdline = top[i].Cmdline[:300]
 		}
 	}
 	sort.Slice(top, func(i, j int) bool { return top[i].CPU > top[j].CPU })
