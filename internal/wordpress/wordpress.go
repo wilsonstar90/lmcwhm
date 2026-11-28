@@ -485,7 +485,7 @@ func (sv *Service) Action(ctx context.Context, id int64, in ActionInput) (string
 	case "themes_update":
 		args = [][]string{{"theme", "update", "--all"}}
 	case "verify":
-		args = [][]string{{"core", "verify-checksums"}, {"plugin", "verify-checksums", "--all"}}
+		args = [][]string{{"core", "verify-checksums"}}
 	case "plugin_activate", "plugin_deactivate", "plugin_update", "plugin_delete":
 		if !slugRe.MatchString(in.Name) {
 			return "", ErrInput

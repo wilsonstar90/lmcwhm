@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/wilsonstar90/lmcwhm/internal/appstore"
@@ -136,5 +137,31 @@ func TestInfoUsesAppStoreWPCLI(t *testing.T) {
 	}
 	if info.SiteURL != "https://example.com" || len(info.Warnings) != 0 {
 		t.Fatalf("App Store WP-CLI not used: %+v", info)
+	}
+}
+
+func TestVerifyChecksCoreWithoutLoadingPlugins(t *testing.T) {
+	sv, id, _ := newTestWP(t, true)
+	bin := t.TempDir()
+	logFile := filepath.Join(t.TempDir(), "commands.log")
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$WORDPRESS_TEST_LOG\"\ncase \"$*\" in\n  *\"plugin verify-checksums\"*) echo 'plugin loaded WordPress' >&2; exit 1 ;;\n  *\"core verify-checksums\"*) printf 'Success: WordPress installation verifies against checksums.' ;;\nesac\n"
+	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("WORDPRESS_TEST_LOG", logFile)
+	taskID, err := sv.Action(context.Background(), id, ActionInput{Action: "verify"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sv.tasks.Wait(context.Background(), taskID); err != nil {
+		t.Fatal(err)
+	}
+	log, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(log), "core verify-checksums") || strings.Contains(string(log), "plugin verify-checksums") {
+		t.Fatalf("core verification scope: %s", log)
 	}
 }
