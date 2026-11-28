@@ -12,7 +12,7 @@ func TestWPCLIApp(t *testing.T) {
 	}
 	sv := &Service{Home: "/opt/lmcwhm"}
 	args := strings.Join(sv.args(Installed{App: "wp-cli", Version: "2", Image: v.Image}), " ")
-	for _, want := range []string{"--entrypoint sleep", "wordpress:cli infinity", "/www/wwwroot:/www/wwwroot"} {
+	for _, want := range []string{"--entrypoint sleep", "wordpress:cli infinity", "/www/wwwroot:/www/wwwroot", "/opt/lmcwhm/run/mysqld:/run/mysqld:ro"} {
 		if !strings.Contains(args, want) {
 			t.Errorf("WP-CLI args missing %q: %s", want, args)
 		}

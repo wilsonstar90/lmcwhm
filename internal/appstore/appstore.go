@@ -614,7 +614,9 @@ func (sv *Service) args(i Installed) []string {
 		a = append(pub(11211), i.RunImage(), "memcached", "-m", "64")
 	case "wp-cli":
 		www := webenv.New(sv.Home).WWWRoot
-		a = []string{"--network", "host", "-v", www + ":" + www, "--entrypoint", "sleep", i.RunImage(), "infinity"}
+		a = []string{"--network", "host", "-v", www + ":" + www,
+			"-v", webenv.MySQLSocketDir(sv.Home) + ":" + filepath.Dir(webenv.MySQLSocket) + ":ro",
+			"--entrypoint", "sleep", i.RunImage(), "infinity"}
 	case "adminer":
 		// Host network so it reaches every database on 127.0.0.1; the panel proxies /adminer/ to it.
 		a = []string{"--network", "host", i.RunImage(), "php", "-S", fmt.Sprintf("127.0.0.1:%d", i.Port), "-t", "/var/www/html"}
