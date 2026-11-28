@@ -104,7 +104,7 @@ func (s *Server) gate(next http.Handler) http.Handler {
 		if cfg.SecurityEntry != "" {
 			if r.URL.Path == cfg.SecurityEntry || r.URL.Path == cfg.SecurityEntry+"/" {
 				http.SetCookie(w, &http.Cookie{
-					Name: entryCookie, Value: s.entryToken(cfg.SecurityEntry), Path: "/",
+					Name: entryCookie, Value: s.entryToken(cfg.SecurityEntry), Path: "/", MaxAge: 30 * 24 * 3600,
 					HttpOnly: true, Secure: s.externalTLS(r), SameSite: http.SameSiteLaxMode,
 				})
 				http.Redirect(w, r, "/login", http.StatusFound)

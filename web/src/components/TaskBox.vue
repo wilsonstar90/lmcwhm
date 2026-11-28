@@ -44,12 +44,25 @@ const took = (a: number, b: number) => {
   return s < 60 ? t('tbx.secs', { n: s }) : t('tbx.mins', { m: Math.floor(s / 60), s: s % 60 })
 }
 const now = ref(Math.floor(Date.now() / 1000))
+const maintenanceFailure = ref('')
+const maintenanceSeen = ref('')
+const maintenanceUnread = computed(() => !!maintenanceFailure.value && maintenanceFailure.value !== maintenanceSeen.value)
 
 async function loadRunning() {
   try {
     running.value = (await get<{ running: Running[] }>('/tasks')).running
   } catch {
     /* offline or restarting */
+  }
+}
+async function loadMaintenance() {
+  try {
+    const m = await get<{ running: boolean; exit: number; version: string; log: string }>('/system/maintenance')
+    const header = m.log.split('\n')[0] ?? ''
+    maintenanceFailure.value = !m.running && m.exit > 0 ? `${m.version}:${m.exit}:${header}` : ''
+    if (maintenanceUnread.value && show.value && tab.value === 'alerts') await loadAlerts()
+  } catch {
+    /* older backend or transient error */
   }
 }
 async function loadHistory() {
@@ -92,7 +105,10 @@ function openLog(id: string, live: boolean) {
 function openTab(v: typeof tab.value) {
   tab.value = v
   if (v === 'history') loadHistory()
-  if (v === 'alerts') loadAlerts()
+  if (v === 'alerts') {
+    maintenanceSeen.value = maintenanceFailure.value
+    loadAlerts()
+  }
   if (v === 'log' && !sel.value) {
     const r = running.value.find((x) => x.kind === 'task')
     if (r) openLog(r.id, true)
@@ -113,10 +129,12 @@ function tick() {
   if (document.hidden) return
   now.value = Math.floor(Date.now() / 1000)
   loadRunning()
+  loadMaintenance()
   if (show.value && tab.value === 'log' && sel.value?.live) loadLog()
 }
 onMounted(() => {
   loadRunning()
+  loadMaintenance()
   timer = window.setInterval(tick, 3000)
 })
 onBeforeUnmount(() => clearInterval(timer))
@@ -144,7 +162,7 @@ const alertRowProps = (e: AlertEvent) => ({ style: 'cursor: pointer', onClick: (
 </script>
 
 <template>
-  <n-badge class="box-badge" :value="running.length" :color="running.length ? '#20a53a' : '#a0a0a0'" :max="99">
+  <n-badge class="box-badge" :value="running.length + (maintenanceUnread ? 1 : 0)" :color="maintenanceUnread ? '#d03050' : running.length ? '#20a53a' : '#a0a0a0'" :max="99">
     <n-button size="tiny" quaternary class="box-btn" :aria-label="t('tbx.title')" @click="show = true">✉</n-button>
   </n-badge>
 

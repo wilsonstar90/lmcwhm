@@ -220,8 +220,12 @@ func (s *Server) handleManifest(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
 	cfg := s.Settings.Get()
+	entry := ""
+	if cfg.SecurityEntry != "" && s.hasEntry(r, cfg.SecurityEntry) {
+		entry = cfg.SecurityEntry
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"alias": cfg.PanelAlias, "language": cfg.Language, "version": config.Version, "logo_image": cfg.LogoImage,
+		"alias": cfg.PanelAlias, "language": cfg.Language, "version": config.Version, "logo_image": cfg.LogoImage, "entry": entry,
 	})
 }
 

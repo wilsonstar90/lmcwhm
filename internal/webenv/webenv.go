@@ -410,10 +410,10 @@ func EnsureContainer(ctx context.Context, log func(string, ...any), name string,
 	case "running":
 		return nil
 	case "":
-		for _, p := range ports {
-			if !portFree(p) {
-				return fmt.Errorf("%w: %d", ErrPortBusy, p)
-			}
+		waitCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		if err := waitPortFree(waitCtx, ports); err != nil {
+			return err
 		}
 		log("creating container %s", name)
 		run := append([]string{"run", "-d", "--name", name, "--restart", "always",
@@ -432,6 +432,26 @@ func EnsureContainer(ctx context.Context, log func(string, ...any), name string,
 		return nil
 	}
 	return waitRunning(ctx, name)
+}
+
+func waitPortFree(ctx context.Context, ports []int) error {
+	for {
+		busy := 0
+		for _, p := range ports {
+			if !portFree(p) {
+				busy = p
+				break
+			}
+		}
+		if busy == 0 {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("%w: %d", ErrPortBusy, busy)
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }
 
 // waitRunning waits until the container stays up; a crash loop is reported with its logs.

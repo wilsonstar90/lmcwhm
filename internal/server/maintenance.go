@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -277,6 +278,27 @@ func (s *Server) handleRunMaintenance(action string) http.HandlerFunc {
 	}
 }
 
+func (s *Server) recordMaintenanceFailure(log string, exit int) {
+	if exit <= 0 || s.Alerts == nil || s.Store == nil || log == "" {
+		return
+	}
+	header, _, _ := strings.Cut(log, "\n")
+	signature := fmt.Sprintf("%x", sha256.Sum256([]byte(header+fmt.Sprint(exit))))
+	var seen string
+	if err := s.Store.DB.QueryRow(`SELECT value FROM settings WHERE key = 'maintenance.failure_signature'`).Scan(&seen); err == nil && seen == signature {
+		return
+	}
+	body := log
+	if len(body) > 2000 {
+		body = body[len(body)-2000:]
+	}
+	if _, err := s.Alerts.Record(context.Background(), "maintenance", signature, "critical", "Panel update / maintenance failed", body); err != nil {
+		return
+	}
+	s.Store.DB.Exec(`INSERT INTO settings(key, value) VALUES('maintenance.failure_signature', ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, signature)
+}
+
 func (s *Server) handleMaintenanceStatus(w http.ResponseWriter, r *http.Request) {
 	b, _ := os.ReadFile(s.maintLog())
 	log := string(b)
@@ -287,6 +309,7 @@ func (s *Server) handleMaintenanceStatus(w http.ResponseWriter, r *http.Request)
 	if i := strings.LastIndex(log, "== exit "); i >= 0 {
 		exit, _ = strconv.Atoi(strings.TrimSpace(log[i+8:]))
 	}
+	s.recordMaintenanceFailure(log, exit)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"running": unitActive(r.Context()), "log": log, "exit": exit, "version": "v" + strings.TrimPrefix(config.Version, "v"),
 	})

@@ -22,6 +22,13 @@ setUnauthorizedHandler((kind) => {
   const current = router.currentRoute.value
   if (current.name === 'login' && kind === 'panel') return
   const redirect = current.name !== 'login' && current.fullPath.startsWith('/') ? current.fullPath : '/'
+  if (session.entry) {
+    if (!authRedirecting) {
+      authRedirecting = true
+      window.location.assign(session.entry)
+    }
+    return
+  }
   if (kind === 'access') {
     if (!authRedirecting) {
       authRedirecting = true

@@ -137,8 +137,12 @@ func TestSecurityEntryGate(t *testing.T) {
 	if !entry.HttpOnly {
 		t.Fatal("entry cookie is not HttpOnly")
 	}
-	if r, _ := e.do("GET", "/api/v1/public/meta", nil, nil); r.StatusCode != 200 {
-		t.Fatalf("after entry: got %d", r.StatusCode)
+	if entry.MaxAge <= 0 {
+		t.Fatal("entry cookie must survive a PWA restart")
+	}
+	r, body := e.do("GET", "/api/v1/public/meta", nil, nil)
+	if r.StatusCode != 200 || body["entry"] != "/console" {
+		t.Fatalf("after entry: got %d, entry %v", r.StatusCode, body["entry"])
 	}
 
 	// Changing the entry invalidates the old cookie.

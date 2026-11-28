@@ -122,10 +122,10 @@ deploy/                 install、offline bundle、Linux E2E scripts
 - Browser：HttpOnly + SameSite=Strict session、非 GET CSRF、bcrypt、TOTP、按 IP 登入鎖定。
 - PWA：iOS/iPadOS 16.4+ 加入主畫面後可用 Web Push。App Push 係 alert channel，裝置訂閱獨立於 login session，logout 唔會撤銷。每個 PWA installation 有穩定 client ID；browser 更換 push endpoint 時沿用原本 device ID，通知渠道唔使重新選擇。Service Worker 以 event ID／通知時間保留 10 分鐘去重記錄，避免同一訊息重複顯示。VAPID private key、endpoint 同裝置 keys 加密保存，可逐部裝置撤銷及測試。VAPID subject 使用 ACME email 或 HTTPS 面板網域，避免 `.local` contact 被 push service 拒絕。通知包含已記錄 event ID，點擊後以 `/alerts?event=<ID>` 開啟詳情；需要登入時會保留 redirect，登入後返回原記錄。
 - 告警記錄同時顯示喺告警中心及消息盒子，每筆可開詳情。面板 process 啟動／重啟及 listener rebuild 以 `panel_restart` 寫入歷史，唔會強制發送通知。
-- PWA 啟動畫面以 inline HTML/CSS 提供 lmcwhm 標誌、背景、loading 動畫及離線狀態，唔依賴外部圖片或字體；Vue mount 後自動淡出。手機介面採用 16px 正文、44px 觸控目標、兩欄 Dashboard 狀態及摘要，viewport 包含 `viewport-fit=cover`；維護三點選單同 IP 複製放喺頂欄。`⟳` 清除 lmcwhm Cache Storage、更新 Service Worker，再用一次性 query 繞過舊 HTML cache，重新取得 CSS、JS 及 offline shell；唔會清除 session 或使用者設定。`sw.js` 以 `no-cache` 提供，hashed assets 維持 immutable。PWA 每分鐘、由背景返回及網絡恢復時檢查 session；面板 `401` 會保留原頁 redirect 去登入，Cloudflare Access 嘅 redirect／HTML 回應則用頂層 navigation 重新認證，唔會再留喺冇反應嘅舊介面。
+- PWA 啟動畫面以 inline HTML/CSS 提供 lmcwhm 標誌、背景、loading 動畫及離線狀態，唔依賴外部圖片或字體；Vue mount 後自動淡出。手機介面採用 16px 正文、44px 觸控目標、兩欄 Dashboard 狀態及摘要，viewport 包含 `viewport-fit=cover`；維護三點選單同 IP 複製放喺頂欄。`⟳` 清除 lmcwhm Cache Storage、更新 Service Worker，再用一次性 query 繞過舊 HTML cache，重新取得 CSS、JS 及 offline shell；唔會清除 session 或使用者設定。`sw.js` 以 `no-cache` 提供，hashed assets 維持 immutable。PWA 每分鐘、由背景返回及網絡恢復時檢查 session；面板 `401` 會保留原頁 redirect 去登入，Cloudflare Access 嘅 redirect／HTML 回應則用頂層 navigation 重新認證，唔會再留喺冇反應嘅舊介面。需要重新認證時會返回已驗證嘅 security entry，唔會直接撞入受 gate 保護嘅 `/login` 而變成 404。
 - 面板設定集中系統、SSH、告警規則及通知渠道。`SettingsSystem`／`SettingsSSH` 共用原有 Toolbox API；告警中心與面板設定共用 `Alerts.vue`，設定分頁只隱藏歷史。工具箱保留進程、連線、磁碟及清理，舊 system／SSH 連結會轉到面板設定。
-- 時區警告按目前 UTC offset 比較，唔會將相同 offset 誤報為不一致；`Etc/GMT` 會額外提示 POSIX 符號係反向，例如 `Etc/GMT+8` 實際係 UTC−8。手機主題及語言由頂欄 `Aa` 彈窗提供，消息 badge 只喺有運行中工作時顯示。TaskModal 可縮小到消息盒子，背景工作唔會取消，並可由運行中列表重新開啟即時日誌；手機頂欄亦會顯示目前面板版本。
-- Gates：授權 IP → 綁定域名 → BasicAuth → 安全入口；可自訂未認證回應。安全入口 cookie 使用 HttpOnly + SameSite=Lax，讓 Cloudflare Access 等外部身份提供者完成頂層 GET 跳轉後仍能進入登入頁；呢個 cookie 只證明已通過入口，唔係登入 session。
+- 時區警告按目前 UTC offset 比較，唔會將相同 offset 誤報為不一致；`Etc/GMT` 會額外提示 POSIX 符號係反向，例如 `Etc/GMT+8` 實際係 UTC−8。手機主題及語言由頂欄 `Aa` 彈窗提供，消息 badge 會顯示運行中工作及未讀更新失敗；打開告警分頁後，同一次失敗會標記已讀。TaskModal 可縮小到消息盒子，背景工作唔會取消，並可由運行中列表重新開啟即時日誌；手機頂欄亦會顯示目前面板版本。
+- Gates：授權 IP → 綁定域名 → BasicAuth → 安全入口；可自訂未認證回應。安全入口 cookie 使用 HttpOnly + SameSite=Lax，讓 Cloudflare Access 等外部身份提供者完成頂層 GET 跳轉後仍能進入登入頁；cookie 保存 30 日，令 PWA 重開後仍可通過入口。呢個 cookie 只證明已通過入口，唔係登入 session。
 - API Token：驗證使用 SHA-256 hash；新 Token 另用面板 master key 以 AES-256-GCM 加密保存，管理員可按需翻查。scope 為 read／operate／admin，可設 expiry、IP allowlist、編輯到期日或即時暫停／恢復。每個 Token 有獨立 UUIDv4 MCP endpoint，URL 與 Token 必須匹配；可限制只用 Kimi／DeepSeek／Claude／Codex，身份來自 MCP clientInfo 及 User-Agent。舊 hash-only Token 不可翻查，只可撤銷後重建。
 - 子用戶：按模組及可選網站 IDs 授權；未映射嘅新 API route 預設只限管理員。
 - 全局 running tasks、task history 及清除歷史只限管理員。隨機 12 字元 task ID 作為 caller 查詢自己背景工作進度嘅 capability，避免列出或讀取他人任務。
@@ -155,7 +155,7 @@ deploy/                 install、offline bundle、Linux E2E scripts
 - 還原演練會喺臨時目錄解包網站／path／volume，檢查 panel／snapshot SQLite integrity，或喺臨時資料庫真正 import 後刪除。每次演練保存結果；`LMCWHM_BACKUP_WORKER=1` 可先用同一 binary 嘅固定 worker subprocess 驗證本地 archive。
 - Drive／OneDrive 採用 device OAuth、分塊及續傳；token 加密保存。
 - Snapshot 包含面板 home、App 數據及網站；複製 App 數據時短暫 pause 容器，還原後重建 web stack。
-- Installer 以 `flock` 防止並發更新，先下載新 binary，官方 Release 必須取得並通過 SHA256SUMS，再備份資料、停止服務、替換、migration 及 `/healthz` 健康檢查。Docker 不健康時預設 fail-closed，只有 `--repair-docker` 才允許 restart／reinstall。
+- Installer 以 `flock` 防止並發更新，先下載新 binary，官方 Release 必須取得並通過 SHA256SUMS，再備份資料、停止服務、替換、migration 及 `/healthz` 健康檢查。Docker 不健康時預設 fail-closed，只有 `--repair-docker` 才允許 restart／reinstall。容器設定改變而需要重建時，會等待舊 container 釋放 port（最多 10 秒），避免 Varnish 等服務因重建競態誤報 `web.port_busy`。更新失敗會以 signature 去重寫入消息盒子告警，並顯示未讀紅色 badge。
 - Rollback 預設還原 binary；`--with-data` 會同時還原舊資料，屬高風險操作。Installer 自動 rollback 後會再驗證舊版本健康狀態。
 
 ## 10. 測試與交付
