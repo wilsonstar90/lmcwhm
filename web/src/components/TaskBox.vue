@@ -309,6 +309,30 @@ const alertRowProps = (e: AlertEvent) => ({ style: 'cursor: pointer', onClick: (
 :deep(.failed td) {
   color: #d03050;
 }
+@media (max-width: 900px) {
+  .box {
+    width: calc(100vw - 16px);
+  }
+  .side button {
+    min-height: 48px;
+    font-size: 17px;
+  }
+  .main {
+    padding: 14px;
+  }
+  .run {
+    min-height: 56px;
+    font-size: 17px;
+  }
+  .run .when,
+  .fail-note {
+    font-size: 15px;
+  }
+  .log {
+    padding: 14px;
+    font-size: 15px;
+  }
+}
 @media (max-width: 560px) {
   .layout {
     flex-direction: column;

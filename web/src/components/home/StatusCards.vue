@@ -355,43 +355,45 @@ const diskDetail = (mount: string) => detail.value?.disks?.find((d) => d.mount =
 @media (max-width: 900px) {
   .rings {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px 12px;
+    gap: 28px 12px;
   }
   .pg {
-    width: 128px !important;
+    width: 136px !important;
   }
   .mid {
-    top: 64px;
-    font-size: 28px;
+    top: 68px;
+    font-size: 32px;
   }
   .ring b {
-    font-size: 17px;
+    font-size: 18px;
+    line-height: 1.4;
   }
   .ring span {
     font-size: 16px;
   }
   .pop {
-    font-size: 16px;
+    font-size: 17px;
   }
 }
 :global(.mobile-ui .rings) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px 12px;
+  gap: 28px 12px;
 }
 :global(.mobile-ui .pg) {
-  width: 128px !important;
+  width: 136px !important;
 }
 :global(.mobile-ui .mid) {
-  top: 64px;
-  font-size: 28px;
+  top: 68px;
+  font-size: 32px;
 }
 :global(.mobile-ui .ring b) {
-  font-size: 17px;
+  font-size: 18px;
+  line-height: 1.4;
 }
 :global(.mobile-ui .ring span) {
   font-size: 16px;
 }
 :global(.mobile-ui .pop) {
-  font-size: 16px;
+  font-size: 17px;
 }
 </style>

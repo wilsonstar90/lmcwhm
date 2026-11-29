@@ -106,9 +106,12 @@ async function logout() {
           <n-button v-if="isMobile" quaternary class="menu-button" aria-label="Menu" @click="mobileOpen = true">☰</n-button>
           <!-- Mobile navigation uses the drawer below. -->
           <template v-if="collapsed">
-            <BrandLogo />
+            <div v-if="isMobile" class="mobile-brand">
+              <BrandLogo />
+              <span v-if="session.version" class="mobile-version">{{ session.version }}</span>
+            </div>
+            <BrandLogo v-else />
             <TaskBox v-if="session.user?.is_admin" />
-            <span v-if="isMobile && session.version" class="mobile-version">{{ session.version }}</span>
           </template>
           <template v-else>
             <span class="user">{{ session.user?.username }}</span>
@@ -143,7 +146,7 @@ async function logout() {
       </n-layout-content>
     </n-layout>
   </n-layout>
-  <n-drawer :show="mobileOpen" placement="left" :width="280" @update:show="(v: boolean) => { mobileOpen = v }">
+  <n-drawer :show="mobileOpen" placement="left" :width="isMobile ? Math.min(320, viewportWidth - 48) : 280" @update:show="(v: boolean) => { mobileOpen = v }">
     <n-drawer-content body-content-style="padding: 0;" class="mobile-menu">
       <div class="brand"><BrandLogo /><TaskBox v-if="session.user?.is_admin" /></div>
       <n-menu :value="(route.name as string)" :options="menu" />
@@ -175,8 +178,12 @@ async function logout() {
   min-width: 0;
 }
 .mobile-version {
-  font-size: 12px;
-  opacity: 0.65;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  line-height: 1.2;
+  opacity: 0.7;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -213,32 +220,62 @@ async function logout() {
 }
 
 .menu-button {
-  font-size: 22px;
+  font-size: 24px;
   min-width: 44px;
   min-height: 44px;
 }
 .mobile-menu :deep(.n-menu-item-content) {
-  min-height: 44px;
+  min-height: 48px;
 }
 @media (max-width: 899px) {
   .desktop-sider {
     display: none;
   }
   .header {
-    height: 56px;
-    padding-left: max(10px, env(safe-area-inset-left));
-    padding-right: max(10px, env(safe-area-inset-right));
+    height: 64px;
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
   }
   .content {
-    height: calc(100vh - 56px);
-    height: calc(100dvh - 56px);
+    height: calc(100vh - 64px);
+    height: calc(100dvh - 64px);
+  }
+  .left {
+    gap: 6px;
   }
   .left,
   .header > .n-space {
     min-width: 0;
   }
+  .header > .n-space {
+    flex-shrink: 0;
+    gap: 4px !important;
+  }
+  .mobile-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    max-width: 86px;
+    line-height: 1.2;
+  }
+  .mobile-brand :deep(.logo-text),
+  .mobile-brand :deep(.logo-img) {
+    max-width: 86px;
+  }
+  .mobile-brand :deep(.logo-text) {
+    font-size: 20px;
+  }
   .header :deep(.n-button) {
+    min-width: 40px;
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 17px !important;
     white-space: nowrap;
+  }
+  .header :deep(.menu-button) {
+    min-width: 44px;
+    font-size: 24px !important;
   }
 }
 
@@ -262,7 +299,7 @@ async function logout() {
 }
 @media (max-width: 899px) {
   .content :deep(.n-layout-scroll-container) {
-    padding: 12px !important;
+    padding: 16px !important;
   }
 }
 </style>

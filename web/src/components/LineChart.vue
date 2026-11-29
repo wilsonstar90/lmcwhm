@@ -231,4 +231,25 @@ svg {
   place-items: center;
   color: var(--text-secondary);
 }
+@media (max-width: 900px) {
+  .legend {
+    font-size: 15px;
+    gap: 18px;
+    margin-bottom: 8px;
+  }
+  .area {
+    margin-left: 64px;
+  }
+  .ylab,
+  .xlab {
+    font-size: 14px;
+  }
+  .ylab {
+    width: 58px;
+  }
+  .tip {
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+}
 </style>

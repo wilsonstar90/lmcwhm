@@ -122,11 +122,16 @@ const rate = (v: number) => bytes(v) + '/s'
   color: #d03050;
 }
 @media (max-width: 900px) {
+  .stats {
+    gap: 14px 12px;
+    padding: 14px;
+  }
   .stats span {
-    font-size: 16px;
+    font-size: 17px;
   }
   .stats b {
-    font-size: 18px;
+    font-size: 20px;
+    line-height: 1.4;
   }
 }
 @media (max-width: 560px) {
@@ -134,19 +139,22 @@ const rate = (v: number) => bytes(v) + '/s'
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .sel {
-    width: 100px;
+    width: 110px;
   }
 }
 :global(.mobile-ui .stats) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+  padding: 14px;
 }
 :global(.mobile-ui .stats span) {
-  font-size: 16px;
+  font-size: 17px;
 }
 :global(.mobile-ui .stats b) {
-  font-size: 18px;
+  font-size: 20px;
+  line-height: 1.4;
 }
 :global(.mobile-ui .sel) {
-  width: 100px;
+  width: 110px;
 }
 </style>

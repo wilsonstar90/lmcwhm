@@ -111,30 +111,44 @@ const levelType = (l: string) => (l === 'critical' ? 'error' : l === 'warning' ?
 }
 @media (max-width: 900px) {
   .tile {
-    min-height: 118px;
+    min-height: 136px;
   }
-  .label,
+  .label {
+    font-size: 17px;
+  }
   .sub {
-    font-size: 16px;
+    font-size: 15px;
+    line-height: 1.4;
+    white-space: normal;
   }
   .value {
-    font-size: 30px;
+    font-size: 34px;
+    line-height: 1.25;
+    margin: 6px 0;
   }
   .risk {
-    padding: 8px 0;
+    padding: 10px 0;
+    line-height: 1.5;
   }
 }
 :global(.mobile-ui .tile) {
-  min-height: 118px;
+  min-height: 136px;
 }
-:global(.mobile-ui .label),
+:global(.mobile-ui .label) {
+  font-size: 17px;
+}
 :global(.mobile-ui .sub) {
-  font-size: 16px;
+  font-size: 15px;
+  line-height: 1.4;
+  white-space: normal;
 }
 :global(.mobile-ui .value) {
-  font-size: 30px;
+  font-size: 34px;
+  line-height: 1.25;
+  margin: 6px 0;
 }
 :global(.mobile-ui .risk) {
-  padding: 8px 0;
+  padding: 10px 0;
+  line-height: 1.5;
 }
 </style>

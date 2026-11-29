@@ -252,7 +252,10 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
 .metric b { display: block; margin: 5px 0; font-size: 24px; overflow-wrap: anywhere; }
 .metric small { font-size: 11px; }
 @media (max-width: 900px) {
-  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .metric b { font-size: 22px; }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .metric { min-height: 132px; padding: 16px; }
+  .metric span { font-size: 17px; }
+  .metric b { margin: 8px 0; font-size: 30px; line-height: 1.25; }
+  .metric small { font-size: 15px; line-height: 1.4; }
 }
 </style>

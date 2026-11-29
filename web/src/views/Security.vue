@@ -245,6 +245,30 @@ const comps = { overview: SecTraffic, firewall: SecFirewall, ips: SecIPs, lists:
   opacity: 0.65;
 }
 @media (max-width: 900px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .tile {
+    min-height: 144px;
+    padding: 14px;
+  }
+  .tile-head {
+    font-size: 16px;
+  }
+  .tile-status {
+    font-size: 14px;
+  }
+  .tile-value {
+    font-size: 30px;
+    line-height: 1.3;
+    margin: 10px 0 4px;
+  }
+  .tile-sub {
+    font-size: 15px;
+    line-height: 1.4;
+    white-space: normal;
+  }
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -253,6 +277,13 @@ const comps = { overview: SecTraffic, firewall: SecFirewall, ips: SecIPs, lists:
   }
   .side-select {
     display: block;
+  }
+  .head h2 {
+    font-size: 22px;
+  }
+  .head p {
+    font-size: 16px;
+    line-height: 1.5;
   }
 }
 </style>
