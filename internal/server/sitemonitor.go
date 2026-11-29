@@ -32,6 +32,7 @@ func (s *Server) siteMonitorRoutes(r chi.Router) {
 	r.Get("/sitemonitor/sites", s.handleSiteMonitorSites)
 	r.Get("/sitemonitor/live", s.handleSiteMonitorLive)
 	r.Get("/sitemonitor/logs", s.handleSiteMonitorLogs)
+	r.Get("/sitemonitor/path", s.handleSiteMonitorPath)
 	r.Get("/sitemonitor/ip", s.handleSiteMonitorIP)
 	r.Get("/security/ip", s.handleSiteMonitorIP)
 }
@@ -184,6 +185,46 @@ func (s *Server) handleSiteMonitorLogs(w http.ResponseWriter, r *http.Request) {
 	}
 	s.freshStats(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{"items": s.Stats.RecentRequests(r.Context(), domain, ip, 100, s.monitorAllowedDomains(r))})
+}
+
+func (s *Server) handleSiteMonitorPath(w http.ResponseWriter, r *http.Request) {
+	domain, err := s.monitorDomain(r)
+	if err != nil {
+		writeErr(w, http.StatusForbidden, err)
+		return
+	}
+	path := strings.TrimSpace(r.URL.Query().Get("path"))
+	if path == "" || len(path) > 300 || strings.ContainsAny(path, "\x00\r\n") {
+		writeErr(w, http.StatusBadRequest, errors.New("monitor.invalid_path"))
+		return
+	}
+	from, to, err := s.siteMonitorRange(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if from.IsZero() {
+		loc := s.Stats.Loc
+		if loc == nil {
+			loc = time.Local
+		}
+		now := time.Now().In(loc)
+		to = now
+		from = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc).AddDate(0, 0, -(intParam(r, "days", 1, 30) - 1))
+	}
+	s.freshStats(r.Context())
+	activity, err := s.Stats.PathActivity(r.Context(), domain, path, from, to, 100, s.monitorAllowedDomains(r))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	types := map[string]string{}
+	if list, listErr := s.monitorSites(r); listErr == nil {
+		for _, st := range list {
+			types[st.Domain] = st.Type
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"path": activity.Path, "sites": activity.Sites, "requests": activity.Requests, "site_types": types})
 }
 
 func (s *Server) handleSiteMonitorIP(w http.ResponseWriter, r *http.Request) {

@@ -229,7 +229,8 @@
       "invalid_pair": "憑證與私鑰不相符或格式錯誤"
     },
     "monitor": {
-      "invalid_date_range": "日期範圍無效：請選擇最近 30 日內最多 30 日，且不可選擇未來日期"
+      "invalid_date_range": "日期範圍無效：請選擇最近 30 日內最多 30 日，且不可選擇未來日期",
+      "invalid_path": "請求路徑無效"
     },
     "common": {
       "bad_request": "請求格式錯誤",
@@ -1942,6 +1943,12 @@
     "live_bandwidth": "最近一分鐘頻寬",
     "response_trend": "回應時間趨勢",
     "recent_requests": "最近請求",
+    "path_detail": "路徑請求詳情",
+    "path_site": "網站 / 專案",
+    "path_sites": "網站分佈（所選期間）",
+    "path_requests": "最近符合請求（原始日誌）",
+    "path_raw_hint": "網站分佈來自所選期間統計；以下最多 100 筆來自各網站目前 access log 最後 4 MiB。舊日誌輪替後未必仍有 raw 記錄。點擊請求列可查看 IP 行為。",
+    "path_no_raw": "統計仍有記錄，但目前 raw access log 找不到符合請求（可能已輪替或超出讀取範圍）",
     "security_events": "安全事件",
     "behaviour": "行為",
     "no_records": "此 IP 暫無相關記錄"

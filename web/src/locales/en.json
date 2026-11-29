@@ -229,7 +229,8 @@
       "invalid_pair": "Certificate and key do not match or are invalid"
     },
     "monitor": {
-      "invalid_date_range": "Invalid date range: choose up to 30 days within the last 30 days, without future dates"
+      "invalid_date_range": "Invalid date range: choose up to 30 days within the last 30 days, without future dates",
+      "invalid_path": "Invalid request path"
     },
     "common": {
       "bad_request": "Bad request",
@@ -1942,6 +1943,12 @@
     "live_bandwidth": "Bandwidth over the last minute",
     "response_trend": "Response-time trend",
     "recent_requests": "Recent requests",
+    "path_detail": "Path request details",
+    "path_site": "Site / project",
+    "path_sites": "Sites in the selected period",
+    "path_requests": "Recent matching raw requests",
+    "path_raw_hint": "Site totals cover the selected period. Up to 100 requests below come from the last 4 MiB of each current access log; rotated raw records may no longer be available. Click a request to inspect its IP.",
+    "path_no_raw": "Statistics exist, but no matching request remains in the current raw access logs (rotated or beyond the read window)",
     "security_events": "Security events",
     "behaviour": "Behaviour",
     "no_records": "No related records for this IP"

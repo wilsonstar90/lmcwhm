@@ -229,7 +229,8 @@
       "invalid_pair": "证书与私钥不匹配或格式错误"
     },
     "monitor": {
-      "invalid_date_range": "日期范围无效：请选择最近 30 天内最多 30 天，且不可选择未来日期"
+      "invalid_date_range": "日期范围无效：请选择最近 30 天内最多 30 天，且不可选择未来日期",
+      "invalid_path": "请求路径无效"
     },
     "common": {
       "bad_request": "请求格式错误",
@@ -1942,6 +1943,12 @@
     "live_bandwidth": "最近一分钟带宽",
     "response_trend": "响应时间趋势",
     "recent_requests": "最近请求",
+    "path_detail": "路径请求详情",
+    "path_site": "网站 / 项目",
+    "path_sites": "网站分布（所选时段）",
+    "path_requests": "最近匹配请求（原始日志）",
+    "path_raw_hint": "网站分布来自所选时段统计；以下最多 100 笔来自各网站当前 access log 最后 4 MiB。旧日志轮转后可能不再有 raw 记录。点击请求行可查看 IP 行为。",
+    "path_no_raw": "统计仍有记录，但当前 raw access log 找不到匹配请求（可能已轮转或超出读取范围）",
     "security_events": "安全事件",
     "behaviour": "行为",
     "no_records": "此 IP 暂无相关记录"

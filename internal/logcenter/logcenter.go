@@ -98,6 +98,7 @@ type Access struct {
 	Referer  string  `json:"referer"`
 	UA       string  `json:"ua"`
 	Host     string  `json:"host"`
+	Site     string  `json:"site,omitempty"`
 	Block    string  `json:"block,omitempty"`  // why the edge refused it (ip, list, rule-wp-1002, cc, …)
 	Detect   string  `json:"detect,omitempty"` // a rule that only detects and matched
 	Raw      string  `json:"raw,omitempty"`    // unparsed line

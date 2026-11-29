@@ -26,7 +26,8 @@ interface Report {
   availability: number; error_rate: number; series: Point[]; top: Record<string, Top[]>; countries: Top[]; bots: Bot[]
 }
 interface Live { at: number; steps: number[]; qps: number[]; bps: number[] }
-interface Access { time: number; ip: string; host: string; method: string; path: string; status: number; bytes: number; duration: number; ua: string; block?: string }
+interface Access { time: number; ip: string; host: string; site?: string; method: string; path: string; status: number; bytes: number; duration: number; ua: string; block?: string }
+interface PathDetail { path: string; sites: Top[]; requests: Access[]; site_types: Record<string, string> }
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -49,6 +50,10 @@ const loading = ref(false)
 const error = ref('')
 const tab = ref('url')
 const selectedIP = ref('')
+const selectedPath = ref('')
+const pathDetail = ref<PathDetail | null>(null)
+const pathLoading = ref(false)
+const pathError = ref('')
 let timer: number | undefined
 const num = (n: number) => n.toLocaleString(locale.value)
 const ms = (n: number) => n > 0 ? `${n.toFixed(1)} ms` : '—'
@@ -120,6 +125,25 @@ function selectRange(value: [number, number] | null) {
   days.value = value ? 0 : 1
   void load()
 }
+async function openPath(path: string) {
+  selectedPath.value = path
+  pathDetail.value = null
+  pathError.value = ''
+  pathLoading.value = true
+  try {
+    const range = dateRange.value
+    const period = range ? `from=${dateStamp(range[0])}&to=${dateStamp(range[1])}` : `days=${days.value}`
+    pathDetail.value = await get<PathDetail>(`/sitemonitor/path?domain=${encodeURIComponent(domain.value)}&path=${encodeURIComponent(path)}&${period}`)
+  } catch (e) {
+    pathError.value = e instanceof ApiError ? e.text : String(e)
+  } finally {
+    pathLoading.value = false
+  }
+}
+function openPathIP(ip: string) {
+  selectedPath.value = ''
+  selectedIP.value = ip
+}
 async function poll() {
   try {
     live.value = await get<Live>(`/sitemonitor/live?domain=${encodeURIComponent(domain.value)}`)
@@ -178,6 +202,30 @@ const requestCols = computed<DataTableColumns<Access>>(() => [
   { title: () => t('smon.response_time'), key: 'duration', width: 110, align: 'right', render: (x) => x.duration ? `${(x.duration * 1000).toFixed(0)} ms` : '—' },
   { title: () => t('stats.traffic'), key: 'bytes', width: 100, align: 'right', render: (x) => bytes(x.bytes) },
 ])
+function siteTypeLabel(site?: string) {
+  if (!site) return '—'
+  const type = pathDetail.value?.site_types[site] ?? sites.value.find((s) => s.domain === site)?.type ?? ''
+  if (!type) return site
+  const label = type === 'static' ? t('site.static') : type === 'proxy' ? t('site.proxy') : ['node', 'python', 'java', 'tomcat'].includes(type) ? `Docker · ${type}` : type.toUpperCase()
+  return `${site} · ${label}`
+}
+const pathSiteCols = computed<DataTableColumns<Top>>(() => [
+  { title: () => t('smon.path_site'), key: 'key', minWidth: 280, render: (x) => siteTypeLabel(x.key) },
+  { title: () => t('stats.hits'), key: 'hits', width: 100, align: 'right', render: (x) => num(x.hits) },
+  { title: () => t('stats.errors'), key: 'errors', width: 100, align: 'right', render: (x) => num(x.errors) },
+  { title: () => t('smon.avg_response'), key: 'avg_ms', width: 120, align: 'right', render: (x) => ms(x.avg_ms) },
+  { title: () => t('stats.traffic'), key: 'bytes', width: 110, align: 'right', render: (x) => bytes(x.bytes) },
+])
+const pathRequestCols = computed<DataTableColumns<Access>>(() => [
+  { title: () => t('common.time'), key: 'time', width: 165, render: (x) => datetime(x.time, locale.value) },
+  { title: () => t('common.ip'), key: 'ip', minWidth: 220, render: (x) => h(IpGeo, { ip: x.ip }) },
+  { title: () => t('smon.path_site'), key: 'site', minWidth: 280, render: (x) => siteTypeLabel(x.site) },
+  { title: () => t('smon.request'), key: 'path', minWidth: 280, ellipsis: { tooltip: true }, render: (x) => `${x.method} ${x.host}${x.path}` },
+  { title: () => t('common.status'), key: 'status', width: 100, render: (x) => h(NTag, { size: 'small', type: x.status >= 500 ? 'error' : x.status >= 400 ? 'warning' : 'success' }, () => x.status) },
+  { title: () => t('smon.response_time'), key: 'duration', width: 110, align: 'right', render: (x) => x.duration ? `${(x.duration * 1000).toFixed(0)} ms` : '—' },
+  { title: () => t('stats.traffic'), key: 'bytes', width: 100, align: 'right', render: (x) => bytes(x.bytes) },
+])
+const pathRows = computed<DetailRow[]>(() => selectedPath.value ? [{ label: t('stats.url'), value: selectedPath.value, mono: true }] : [])
 const ipRows = computed<DetailRow[]>(() => selectedIP.value ? [{ label: t('common.ip'), value: () => h(IpGeo, { ip: selectedIP.value }) }] : [])
 const rowClick = (key: string) => { selectedIP.value = key }
 const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
@@ -221,7 +269,7 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
           </n-grid>
           <n-card size="small" style="margin-top: 12px">
             <n-tabs v-model:value="tab" type="line" size="small">
-              <n-tab-pane name="url" :tab="t('stats.top_urls')"><n-data-table size="small" :columns="urlCols" :data="rep.top.url ?? []" :scroll-x="800" /></n-tab-pane>
+              <n-tab-pane name="url" :tab="t('stats.top_urls')"><n-data-table size="small" :columns="urlCols" :data="rep.top.url ?? []" :scroll-x="800" :row-props="(x: Top) => ({ style: 'cursor:pointer', onClick: () => openPath(x.key) })" /></n-tab-pane>
               <n-tab-pane name="ip" :tab="t('stats.top_ips')"><n-data-table size="small" :columns="ipCols" :data="rep.top.ip ?? []" :scroll-x="800" :row-props="(x: Top) => ({ style: 'cursor:pointer', onClick: () => rowClick(x.key) })" /></n-tab-pane>
               <n-tab-pane name="country" :tab="t('stats.countries')"><n-data-table size="small" :columns="countryCols" :data="rep.countries" /></n-tab-pane>
               <n-tab-pane name="status" :tab="t('stats.status')"><n-data-table size="small" :columns="simpleCols" :data="rep.top.status ?? []" /></n-tab-pane>
@@ -237,6 +285,25 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
       </n-spin>
     </n-space>
   </n-card>
+  <DetailDrawer :show="!!selectedPath" :title="t('smon.path_detail')" :rows="pathRows" :width="960" @close="selectedPath = ''">
+    <n-space vertical :size="16" class="path-detail">
+      <n-alert type="default" :show-icon="false">{{ t('smon.path_raw_hint') }}</n-alert>
+      <n-alert v-if="pathError" type="error" :show-icon="false">{{ pathError }}</n-alert>
+      <n-spin :show="pathLoading">
+        <template v-if="pathDetail">
+          <h3>{{ t('smon.path_sites') }}</h3>
+          <n-data-table size="small" :columns="pathSiteCols" :data="pathDetail.sites" :scroll-x="800" />
+          <n-empty v-if="!pathDetail.sites.length" :description="t('smon.no_data')" />
+          <h3>{{ t('smon.path_requests') }}</h3>
+          <n-data-table
+            size="small" :columns="pathRequestCols" :data="pathDetail.requests" :scroll-x="1250"
+            :row-props="(x: Access) => ({ style: 'cursor:pointer', onClick: () => openPathIP(x.ip) })"
+          />
+          <n-empty v-if="!pathDetail.requests.length" :description="t('smon.path_no_raw')" />
+        </template>
+      </n-spin>
+    </n-space>
+  </DetailDrawer>
   <DetailDrawer :show="!!selectedIP" :title="selectedIP" :rows="ipRows" :width="760" @close="selectedIP = ''">
     <IpActivity v-if="selectedIP" :ip="selectedIP" endpoint="/sitemonitor/ip" />
   </DetailDrawer>
@@ -244,6 +311,8 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
 
 <style scoped>
 .dates { width: 260px; max-width: 100%; }
+.path-detail { margin-top: 18px; }
+.path-detail h3 { margin: 0; font-size: 18px; }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; }
 .metric { padding: 12px 14px; border: 1px solid rgba(128,128,128,.18); border-radius: 8px; box-shadow: inset 3px 0 #2a78d6; min-width: 0; }
 .metric.bad { box-shadow: inset 3px 0 #d03050; }

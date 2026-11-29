@@ -229,7 +229,8 @@
       "invalid_pair": "証明書と鍵が一致しないか不正です"
     },
     "monitor": {
-      "invalid_date_range": "期間が無効です。過去 30 日以内の最大 30 日間を選択してください。未来の日付は選択できません"
+      "invalid_date_range": "期間が無効です。過去 30 日以内の最大 30 日間を選択してください。未来の日付は選択できません",
+      "invalid_path": "リクエストパスが無効です"
     },
     "common": {
       "bad_request": "不正なリクエスト",
@@ -1942,6 +1943,12 @@
     "live_bandwidth": "直近 1 分の帯域",
     "response_trend": "応答時間の推移",
     "recent_requests": "最近のリクエスト",
+    "path_detail": "パスのリクエスト詳細",
+    "path_site": "サイト / プロジェクト",
+    "path_sites": "選択期間のサイト別集計",
+    "path_requests": "一致した最近の raw リクエスト",
+    "path_raw_hint": "サイト別集計は選択期間全体です。以下の最大 100 件は各サイトの現在の access log 末尾 4 MiB から読み取ります。ローテーション済みの raw 記録は残っていない場合があります。行をクリックすると IP 行動を表示します。",
+    "path_no_raw": "統計には記録がありますが、現在の raw access log に一致するリクエストがありません（ローテーション済みまたは読み取り範囲外）",
     "security_events": "セキュリティイベント",
     "behaviour": "動作",
     "no_records": "この IP の関連記録はありません"

@@ -111,6 +111,7 @@ func TestMonitorRange(t *testing.T) {
 	now := time.Date(2026, 11, 29, 12, 30, 0, 0, loc)
 	sv := New(st, dir, loc)
 	sv.now = func() time.Time { return now }
+	sv.Sites = func(context.Context) []string { return []string{"a.com", "b.com"} }
 	body := timedLine(time.Date(2026, 11, 27, 10, 0, 0, 0, loc), "203.0.113.1", "/one", 200, "Mozilla", 0.1) +
 		timedLine(time.Date(2026, 11, 27, 11, 0, 0, 0, loc), "203.0.113.2", "/two", 200, "Mozilla", 0.1) +
 		timedLine(time.Date(2026, 11, 28, 10, 0, 0, 0, loc), "203.0.113.3", "/three", 200, "Mozilla", 0.1) +
@@ -137,6 +138,30 @@ func TestMonitorRange(t *testing.T) {
 	all, err := sv.MonitorRange(ctx, "", day, day.AddDate(0, 0, 3), nil)
 	if err != nil || all.Total.Requests != 4 || !all.Daily || len(all.Series) != 3 {
 		t.Fatalf("multi-day range: total=%+v daily=%v series=%+v err=%v", all.Total, all.Daily, all.Series, err)
+	}
+	other := timedLine(day.Add(12*time.Hour), "198.51.100.1", "/one?source=b", 200, "Mozilla", 0.2)
+	if err := os.WriteFile(filepath.Join(dir, "b.com.log"), []byte(other), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := sv.Ingest(ctx, "b.com"); err != nil {
+		t.Fatal(err)
+	}
+	activity, err := sv.PathActivity(ctx, "", "/one", day, day.AddDate(0, 0, 1), 100)
+	if err != nil || len(activity.Sites) != 2 || len(activity.Requests) != 2 {
+		t.Fatalf("path activity: %+v %v", activity, err)
+	}
+	for _, request := range activity.Requests {
+		if request.Site == "" || request.IP == "" || request.Path == "" {
+			t.Fatalf("path request source: %+v", request)
+		}
+	}
+	restricted, err := sv.PathActivity(ctx, "", "/one", day, day.AddDate(0, 0, 1), 100, []string{"a.com"})
+	if err != nil || len(restricted.Sites) != 1 || restricted.Sites[0].Key != "a.com" || len(restricted.Requests) != 1 {
+		t.Fatalf("restricted path activity: %+v %v", restricted, err)
+	}
+	none, err := sv.PathActivity(ctx, "", "/one", day, day.AddDate(0, 0, 1), 100, []string{})
+	if err != nil || len(none.Sites) != 0 || len(none.Requests) != 0 {
+		t.Fatalf("empty path scope: %+v %v", none, err)
 	}
 }
 

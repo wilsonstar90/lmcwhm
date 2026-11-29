@@ -109,26 +109,29 @@ func (sv *Service) MonitorRange(ctx context.Context, domain string, from, to tim
 	return sv.monitor(ctx, domain, from, to, country, allowed...)
 }
 
-func (sv *Service) monitor(ctx context.Context, domain string, from, to time.Time, country func(string) string, allowed ...[]string) (MonitorReport, error) {
-	rep := MonitorReport{Domain: domain, From: from.Unix(), To: to.Unix(), Daily: to.Sub(from) > 48*time.Hour, Series: []MonitorPoint{}, Top: map[string][]MonitorTop{}, Countries: []MonitorTop{}, Bots: []MonitorBot{}}
-	scope, scopeArgs := "domain = ?", []any{domain}
+func monitorScope(domain string, allowed ...[]string) (string, []any) {
+	scope, args := "domain = ?", []any{domain}
 	if domain == "" {
-		scope, scopeArgs = "1=1", nil
+		scope, args = "1=1", nil
 	}
 	if domain == "" && len(allowed) > 0 && allowed[0] != nil {
 		domains := allowed[0]
 		if len(domains) == 0 {
-			scope, scopeArgs = "1=0", nil
-		} else {
-			marks := make([]string, len(domains))
-			scopeArgs = nil
-			for i, d := range domains {
-				marks[i] = "?"
-				scopeArgs = append(scopeArgs, d)
-			}
-			scope = "domain IN (" + strings.Join(marks, ",") + ")"
+			return "1=0", nil
 		}
+		marks := make([]string, len(domains))
+		for i, d := range domains {
+			marks[i] = "?"
+			args = append(args, d)
+		}
+		scope = "domain IN (" + strings.Join(marks, ",") + ")"
 	}
+	return scope, args
+}
+
+func (sv *Service) monitor(ctx context.Context, domain string, from, to time.Time, country func(string) string, allowed ...[]string) (MonitorReport, error) {
+	rep := MonitorReport{Domain: domain, From: from.Unix(), To: to.Unix(), Daily: to.Sub(from) > 48*time.Hour, Series: []MonitorPoint{}, Top: map[string][]MonitorTop{}, Countries: []MonitorTop{}, Bots: []MonitorBot{}}
+	scope, scopeArgs := monitorScope(domain, allowed...)
 	withScope := func(extra ...any) []any { return append(append([]any{}, scopeArgs...), extra...) }
 
 	rows, err := sv.st.DB.QueryContext(ctx, `SELECT hour, pv, bytes, s2xx, s3xx, s4xx, s5xx, spider, blocked, duration_us, max_duration_us, fake_spider
@@ -303,6 +306,7 @@ func (sv *Service) RecentRequests(ctx context.Context, domain, ip string, limit 
 			if a.Time == 0 || ip != "" && a.IP != ip {
 				return true
 			}
+			a.Site = d
 			out = append(out, a)
 			return len(out) < limit*4
 		})
@@ -312,6 +316,76 @@ func (sv *Service) RecentRequests(ctx context.Context, domain, ip string, limit 
 		out = out[:limit]
 	}
 	return out
+}
+
+type PathActivity struct {
+	Path     string             `json:"path"`
+	Sites    []MonitorTop       `json:"sites"`
+	Requests []logcenter.Access `json:"requests"`
+}
+
+// PathActivity breaks a popular path down by site and reads matching recent raw requests.
+func (sv *Service) PathActivity(ctx context.Context, domain, path string, from, to time.Time, limit int, allowed ...[]string) (PathActivity, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	a := PathActivity{Path: path, Sites: []MonitorTop{}, Requests: []logcenter.Access{}}
+	scope, args := monitorScope(domain, allowed...)
+	args = append(args, path, from.Unix(), to.Unix())
+	rows, err := sv.st.DB.QueryContext(ctx, `SELECT domain, SUM(hits), SUM(bytes), SUM(errors), SUM(duration_us) FROM site_stats_keys
+		WHERE `+scope+` AND kind = 'url' AND key = ? AND day >= ? AND day < ? GROUP BY domain ORDER BY SUM(hits) DESC`, args...)
+	if err != nil {
+		return a, err
+	}
+	for rows.Next() {
+		var x MonitorTop
+		var duration int64
+		if err := rows.Scan(&x.Key, &x.Hits, &x.Bytes, &x.Errors, &duration); err != nil {
+			rows.Close()
+			return a, err
+		}
+		if x.Hits > 0 && duration > 0 {
+			x.AvgMs = float64(duration) / float64(x.Hits) / 1000
+		}
+		a.Sites = append(a.Sites, x)
+	}
+	rows.Close()
+
+	domains := []string{domain}
+	if domain == "" && len(allowed) > 0 && allowed[0] != nil {
+		domains = allowed[0]
+	} else if domain == "" && sv.Sites != nil {
+		domains = sv.Sites(ctx)
+	}
+	for _, d := range domains {
+		tailLines(filepath.Join(sv.LogDir, d+".log"), 4<<20, func(line string) bool {
+			r := logcenter.ParseAccess(line)
+			if r.Time == 0 {
+				return true
+			}
+			if !from.IsZero() && r.Time < from.Unix() {
+				return false
+			}
+			if !to.IsZero() && r.Time >= to.Unix() {
+				return true
+			}
+			p, _, _ := strings.Cut(r.Path, "?")
+			if len(p) > 300 {
+				p = p[:300]
+			}
+			if p != path || spider(r.UA) != "" {
+				return true
+			}
+			r.Site = d
+			a.Requests = append(a.Requests, r)
+			return len(a.Requests) < limit*4
+		})
+	}
+	sort.SliceStable(a.Requests, func(i, j int) bool { return a.Requests[i].Time > a.Requests[j].Time })
+	if len(a.Requests) > limit {
+		a.Requests = a.Requests[:limit]
+	}
+	return a, nil
 }
 
 // IPActivity combines GeoIP and the request summary / recent behaviour of an address.
