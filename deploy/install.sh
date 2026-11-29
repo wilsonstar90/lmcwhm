@@ -318,11 +318,14 @@ panel_healthy() {
 }
 
 wait_for_panel() {
-  local version=$1
-  for _ in $(seq 1 120); do
+  local version=$1 i
+  for i in $(seq 1 600); do
     sleep 1
     systemctl is-active --quiet lmcwhm || continue
     if panel_healthy "$version"; then return 0; fi
+    if (( i % 30 == 0 )); then
+      echo "   Still waiting for panel and web stack readiness (${i}s / 600s)..."
+    fi
   done
   return 1
 }

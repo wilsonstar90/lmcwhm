@@ -155,7 +155,7 @@ deploy/                 install、offline bundle、Linux E2E scripts
 - 還原演練會喺臨時目錄解包網站／path／volume，檢查 panel／snapshot SQLite integrity，或喺臨時資料庫真正 import 後刪除。每次演練保存結果；`LMCWHM_BACKUP_WORKER=1` 可先用同一 binary 嘅固定 worker subprocess 驗證本地 archive。
 - Drive／OneDrive 採用 device OAuth、分塊及續傳；token 加密保存。
 - Snapshot 包含面板 home、App 數據及網站；複製 App 數據時短暫 pause 容器，還原後重建 web stack。
-- Installer 以 `flock` 防止並發更新，先下載新 binary，官方 Release 必須取得並通過 SHA256SUMS，再備份資料、停止服務、替換、migration 及 `/healthz` 健康檢查。Docker 不健康時預設 fail-closed，只有 `--repair-docker` 才允許 restart／reinstall。容器設定改變而需要重建時，會等待舊 container 釋放 port（最多 10 秒），避免 Varnish 等服務因重建競態誤報 `web.port_busy`。更新失敗會以 signature 去重寫入消息盒子告警，並顯示未讀紅色 badge。
+- Installer 以 `flock` 防止並發更新，先下載新 binary，官方 Release 必須取得並通過 SHA256SUMS，再備份資料、停止服務、替換、migration 及 `/healthz` 健康檢查。健康檢查最多等待 **10 分鐘**，每 30 秒顯示進度，避免大型 App／Web stack 重建超過 2 分鐘就被誤判失敗。Docker 不健康時預設 fail-closed，只有 `--repair-docker` 才允許 restart／reinstall。容器設定改變而需要重建時，會等待舊 container 釋放 port（最多 10 秒），避免 Varnish 等服務因重建競態誤報 `web.port_busy`。更新失敗會以 signature 去重寫入消息盒子告警，並顯示未讀紅色 badge。
 - Rollback 預設還原 binary；`--with-data` 會同時還原舊資料，屬高風險操作。Installer 自動 rollback 後會再驗證舊版本健康狀態。
 
 ## 10. 測試與交付
