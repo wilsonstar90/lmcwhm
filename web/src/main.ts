@@ -6,6 +6,15 @@ import { router } from './router'
 import { setUnauthorizedHandler } from './api/client'
 import { useSession } from './stores/session'
 
+const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
+function resetStandaloneViewport() {
+  if (!standalone) return
+  const content = `width=${window.screen.width}, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover`
+  document.querySelector('meta[name="viewport"]')?.setAttribute('content', content)
+}
+resetStandaloneViewport()
+window.addEventListener('pageshow', resetStandaloneViewport)
+
 const app = createApp(App)
 const pinia = createPinia()
 app.use(pinia).use(i18n).use(router)
