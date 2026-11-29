@@ -44,7 +44,8 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
     throw new ApiError(0, 'common.network')
   }
   const contentType = res.headers.get('Content-Type') ?? ''
-  const accessExpired = res.redirected || contentType.toLowerCase().includes('text/html')
+  const html = contentType.toLowerCase().includes('text/html')
+  const accessExpired = res.type === 'opaqueredirect' || res.redirected || html && (res.ok || res.status === 401 || res.status === 403)
   const data = accessExpired ? {} : await res.json().catch(() => ({}))
   if (path !== '/auth/login' && (res.status === 401 || accessExpired)) {
     onUnauthorized(accessExpired ? 'access' : 'panel')
