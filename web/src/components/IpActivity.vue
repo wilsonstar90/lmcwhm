@@ -85,7 +85,7 @@ function hTag(action: string, status: number) {
 .stats div { padding: 10px; border: 1px solid rgba(128,128,128,.16); border-radius: 8px; }
 .stats span { display: block; font-size: 12px; opacity: .65; }
 .stats b { display: block; margin-top: 4px; font-size: 18px; }
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .stats div { padding: 14px; }
   .stats span { font-size: 17px; }

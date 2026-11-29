@@ -352,7 +352,7 @@ const diskDetail = (mount: string) => detail.value?.disks?.find((d) => d.mount =
   color: #20a53a;
   cursor: pointer;
 }
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .rings {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 28px 12px;

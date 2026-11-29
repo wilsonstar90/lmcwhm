@@ -231,7 +231,7 @@ svg {
   place-items: center;
   color: var(--text-secondary);
 }
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .legend {
     font-size: 15px;
     gap: 18px;

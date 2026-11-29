@@ -215,7 +215,7 @@ const alertRowProps = (e: AlertEvent) => ({ style: 'cursor: pointer', onClick: (
 .box-btn {
   font-size: 14px;
 }
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .box-badge :deep(.n-badge-sup) {
     top: 8px;
     left: 2px;
@@ -309,7 +309,7 @@ const alertRowProps = (e: AlertEvent) => ({ style: 'cursor: pointer', onClick: (
 :deep(.failed td) {
   color: #d03050;
 }
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .box {
     width: calc(100vw - 16px);
   }

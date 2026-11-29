@@ -339,7 +339,7 @@ const countryDetail = computed<DetailRow[]>(() => {
 .pct {
   opacity: 0.65;
 }
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

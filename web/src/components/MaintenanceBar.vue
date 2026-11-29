@@ -115,7 +115,7 @@ async function doRestart() {
   }
   setTimeout(wait, 1500)
 }
-const mq = window.matchMedia('(max-width: 899px)')
+const mq = window.matchMedia('(max-width: 767px)')
 const narrow = ref(mq.matches)
 mq.addEventListener?.('change', (e) => (narrow.value = e.matches))
 const menu = computed(() => [

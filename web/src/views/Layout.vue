@@ -18,10 +18,23 @@ const router = useRouter()
 const session = useSession()
 const msg = useMessage()
 const viewportWidth = ref(window.innerWidth)
-const isMobile = computed(() => viewportWidth.value < 900)
+const viewportDiagnostic = ref('')
+const isMobile = computed(() => viewportWidth.value < 768)
 const collapsed = ref(isMobile.value)
 const mobileOpen = ref(false)
-const resize = () => { viewportWidth.value = window.innerWidth }
+const resize = () => {
+  viewportWidth.value = window.innerWidth
+  const visual = window.visualViewport
+  const overflow = Array.from(document.querySelectorAll('body *')).filter((el) => {
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && (r.width > window.innerWidth + 1 || r.right > window.innerWidth + 1 || r.left < -1)
+  }).slice(0, 3).map((el) => el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '')).join(', ') || 'none'
+  viewportDiagnostic.value = [
+    `inner=${window.innerWidth}×${window.innerHeight}; screen=${window.screen.width}×${window.screen.height}; DPR=${window.devicePixelRatio}`,
+    `visual=${visual?.width ?? '—'} @ ${visual?.scale ?? '—'}`,
+    `scrollWidth=${document.documentElement.scrollWidth}; overflow=${overflow}`,
+  ].join('\n')
+}
 watch(isMobile, (mobile) => {
   collapsed.value = mobile
   if (!mobile) mobileOpen.value = false
@@ -39,12 +52,17 @@ const ips = ref({ ipv4: '', ipv6: '' })
 onMounted(() => {
   loadMenu()
   session.loadMeta().catch(() => {})
+  resize()
   window.addEventListener('resize', resize, { passive: true })
+  window.visualViewport?.addEventListener('resize', resize, { passive: true })
   if (session.user?.is_admin) {
     get<{ ipv4: string; ipv6: string }>('/web/ips').then((r) => { ips.value = r }).catch(() => {})
   }
 })
-onBeforeUnmount(() => window.removeEventListener('resize', resize))
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', resize)
+  window.visualViewport?.removeEventListener('resize', resize)
+})
 const menu = computed<MenuOption[]>(() =>
   arrange(items, menuConfig.value).filter((k) => can(k) && !menuConfig.value.hidden.includes(k)).map((key) => ({
     key,
@@ -131,9 +149,12 @@ async function logout() {
               <span v-if="!ips.ipv4 && !ips.ipv6">—</span>
             </div>
           </n-popover>
-          <n-popover v-if="isMobile" trigger="click" placement="bottom-end" style="max-width: calc(100vw - 24px)">
+          <n-popover v-if="isMobile" trigger="click" placement="bottom-end" style="max-width: calc(100vw - 24px)" @update:show="(v: boolean) => v && resize()">
             <template #trigger><n-button size="small" quaternary :aria-label="`${t('theme.title')} / ${t('common.language')}`">Aa</n-button></template>
-            <div class="mobile-display"><ThemeSwitch /><LangSwitch /></div>
+            <div class="mobile-display">
+              <ThemeSwitch /><LangSwitch />
+              <pre v-if="viewportDiagnostic" class="viewport-diagnostic">{{ viewportDiagnostic }}</pre>
+            </div>
           </n-popover>
           <MaintenanceBar v-if="session.user?.is_admin" compact />
           <ThemeSwitch v-if="!isMobile" />
@@ -227,7 +248,7 @@ async function logout() {
 .mobile-menu :deep(.n-menu-item-content) {
   min-height: 48px;
 }
-@media (max-width: 899px) {
+@media (max-width: 767px) {
   .desktop-sider {
     display: none;
   }
@@ -297,7 +318,14 @@ async function logout() {
   gap: 10px;
   min-width: 220px;
 }
-@media (max-width: 899px) {
+.viewport-diagnostic {
+  margin: 0;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  opacity: 0.75;
+}
+@media (max-width: 767px) {
   .content :deep(.n-layout-scroll-container) {
     padding: 16px !important;
   }

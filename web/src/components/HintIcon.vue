@@ -39,7 +39,7 @@ const { t } = useI18n()
   margin: 0;
   font-size: inherit;
 }
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .hint-content {
     font-size: 16px;
   }

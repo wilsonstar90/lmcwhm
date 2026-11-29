@@ -109,7 +109,7 @@ const levelType = (l: string) => (l === 'critical' ? 'error' : l === 'warning' ?
   padding: 3px 0;
   flex-wrap: wrap;
 }
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .tile {
     min-height: 136px;
   }

@@ -121,7 +121,7 @@ const rate = (v: number) => bytes(v) + '/s'
 .slow {
   color: #d03050;
 }
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .stats {
     gap: 14px 12px;
     padding: 14px;
