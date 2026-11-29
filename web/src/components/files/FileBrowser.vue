@@ -767,7 +767,7 @@ onBeforeUnmount(cancelPress)
       </div>
       <div v-if="dragging" class="drop">{{ t('fm.drop_here', { dir: cwd }) }}</div>
     </div>
-    <p class="hint">{{ t('fm.hint') }}</p>
+    <HintIcon><p class="hint">{{ t('fm.hint') }}</p></HintIcon>
 
     <n-dropdown
       v-if="menu" :show="true" trigger="manual" placement="bottom-start" :x="menu.x" :y="menu.y" :options="menuOptions"

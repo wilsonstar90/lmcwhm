@@ -186,7 +186,7 @@ const presets = [
 
   <n-card size="small" :title="t('fw.rules')" style="margin-top: 16px">
     <template #header-extra><n-button size="small" type="primary" @click="edit = blank()">{{ t('fw.add_rule') }}</n-button></template>
-    <p class="hint" style="margin: 0 0 8px">{{ t('fw.rules_hint') }}</p>
+    <HintIcon><p class="hint" style="margin: 0 0 8px">{{ t('fw.rules_hint') }}</p></HintIcon>
     <n-data-table size="small" :columns="columns" :data="v?.rules ?? []" :row-key="(r: FirewallRule) => r.id" :scroll-x="1000" />
   </n-card>
 
@@ -212,15 +212,15 @@ const presets = [
             <n-select v-model:value="edit.proto" :options="[{ label: 'TCP', value: 'tcp' }, { label: 'UDP', value: 'udp' }, { label: 'TCP+UDP', value: 'both' }]" style="width: 130px" />
           </n-form-item>
         </n-space>
-        <n-form-item :label="t('fw.ports')" :feedback="edit.system ? t('fw.sys_ports') : t('fw.ports_hint')">
+        <n-form-item :label="t('fw.ports')" >
           <n-input v-model:value="edit.ports" :disabled="!!edit.system" placeholder="80,443 / 8000-9000" />
-        </n-form-item>
+        <template #feedback><HintIcon :text="edit.system ? t('fw.sys_ports') : t('fw.ports_hint')" /></template></n-form-item>
         <n-space v-if="!edit.system" :size="4" style="margin: -8px 0 12px">
           <n-button v-for="p in presets" :key="p.label" size="tiny" quaternary @click="edit.ports = p.ports">{{ p.label }}</n-button>
         </n-space>
-        <n-form-item :label="t('fw.source')" :feedback="t('fw.source_hint')">
+        <n-form-item :label="t('fw.source')" >
           <n-input v-model:value="edit.source" type="textarea" :autosize="{ minRows: 2, maxRows: 8 }" :placeholder="t('fw.source_multi')" />
-        </n-form-item>
+        <template #feedback><HintIcon :text="t('fw.source_hint')" /></template></n-form-item>
         <n-form-item :label="t('site.remark')"><n-input v-model:value="edit.remark" /></n-form-item>
       </n-form>
       <template #footer>

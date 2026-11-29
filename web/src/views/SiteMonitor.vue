@@ -252,7 +252,7 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
         />
         <n-button size="small" :loading="loading" @click="load">{{ t('common.refresh') }}</n-button>
       </n-space>
-      <n-alert type="default" :show-icon="false">{{ t('smon.intro') }}</n-alert>
+      <HintIcon><n-alert type="default" :show-icon="false">{{ t('smon.intro') }}</n-alert></HintIcon>
       <n-alert v-if="error" type="error" :show-icon="false">{{ error }}</n-alert>
       <n-spin :show="loading && !rep">
         <template v-if="rep">
@@ -287,7 +287,7 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
   </n-card>
   <DetailDrawer :show="!!selectedPath" :title="t('smon.path_detail')" :rows="pathRows" :width="960" @close="selectedPath = ''">
     <n-space vertical :size="16" class="path-detail">
-      <n-alert type="default" :show-icon="false">{{ t('smon.path_raw_hint') }}</n-alert>
+      <HintIcon><n-alert type="default" :show-icon="false">{{ t('smon.path_raw_hint') }}</n-alert></HintIcon>
       <n-alert v-if="pathError" type="error" :show-icon="false">{{ pathError }}</n-alert>
       <n-spin :show="pathLoading">
         <template v-if="pathDetail">

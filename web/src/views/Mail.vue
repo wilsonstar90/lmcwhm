@@ -161,7 +161,7 @@ const copy = (s: string) => navigator.clipboard?.writeText(s).then(() => msg.suc
         <n-button v-if="st.enabled" quaternary @click="logs = { url: '/mail/logs', title: 'mail.log' }">{{ t('app.logs') }}</n-button>
       </n-space>
     </n-space>
-    <p class="hint">{{ t('mail.intro', { ports: st.ports.join(', ') }) }}</p>
+    <HintIcon><p class="hint">{{ t('mail.intro', { ports: st.ports.join(', ') }) }}</p></HintIcon>
   </n-card>
 
   <n-tabs v-if="st?.enabled" type="line" animated>
@@ -177,7 +177,7 @@ const copy = (s: string) => navigator.clipboard?.writeText(s).then(() => msg.suc
         <n-button type="primary" :disabled="!running" @click="af = { edit: false, address: '', password: genPass(), quota: '' }">{{ t('mail.add_account') }}</n-button>
       </n-space>
       <n-data-table size="small" :columns="accCols" :data="accounts" :row-key="(a: Account) => a.address" />
-      <n-alert type="default" :show-icon="false" style="margin-top: 12px">{{ t('mail.client_hint', { host: st.hostname }) }}</n-alert>
+      <HintIcon><n-alert type="default" :show-icon="false" style="margin-top: 12px">{{ t('mail.client_hint', { host: st.hostname }) }}</n-alert></HintIcon>
     </n-tab-pane>
     <n-tab-pane name="aliases" :tab="t('mail.aliases')">
       <n-space style="margin-bottom: 12px">
@@ -193,10 +193,10 @@ const copy = (s: string) => navigator.clipboard?.writeText(s).then(() => msg.suc
     <n-card v-if="af" :title="af.edit ? af.address : t('mail.add_account')" style="width: min(480px, calc(100vw - 32px))" closable @close="af = null">
       <n-form label-placement="top">
         <n-form-item v-if="!af.edit" :label="t('mail.address')"><n-input v-model:value="af.address" placeholder="user@example.com" /></n-form-item>
-        <n-form-item :label="t('ftp.password')" :feedback="af.edit ? t('users.keep_password') : ''">
+        <n-form-item :label="t('ftp.password')" >
           <n-input v-model:value="af.password"><template #suffix><n-button text size="tiny" @click="af.password = genPass()">↻</n-button></template></n-input>
-        </n-form-item>
-        <n-form-item :label="t('mail.quota')" :feedback="t('mail.quota_hint')"><n-input v-model:value="af.quota" placeholder="2G" /></n-form-item>
+        <template #feedback><HintIcon :text="af.edit ? t('users.keep_password') : ''" /></template></n-form-item>
+        <n-form-item :label="t('mail.quota')" ><n-input v-model:value="af.quota" placeholder="2G" /><template #feedback><HintIcon :text="t('mail.quota_hint')" /></template></n-form-item>
       </n-form>
       <template #footer>
         <n-space justify="end"><n-button @click="af = null">{{ t('common.cancel') }}</n-button><n-button type="primary" @click="saveAccount">{{ t('common.save') }}</n-button></n-space>
@@ -216,7 +216,7 @@ const copy = (s: string) => navigator.clipboard?.writeText(s).then(() => msg.suc
         <n-button type="primary" @click="applyDNS">{{ t('mail.dns_apply') }}</n-button>
         <n-button @click="check(dns.domain)">{{ t('mail.check') }}</n-button>
       </n-space>
-      <p class="hint">{{ t('mail.ptr_hint') }}</p>
+      <HintIcon><p class="hint">{{ t('mail.ptr_hint') }}</p></HintIcon>
       <template v-if="dns.checks">
         <div v-for="c in dns.checks" :key="c.key" class="rec">
           <n-tag size="small" :type="c.ok ? 'success' : c.level === 'error' ? 'error' : 'warning'">{{ c.ok ? '✓' : '✗' }}</n-tag>

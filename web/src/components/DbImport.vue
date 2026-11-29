@@ -164,11 +164,11 @@ const columns = computed<DataTableColumns<File>>(() => [
           <n-progress type="line" :percentage="Math.floor((upload.sent / Math.max(upload.size, 1)) * 100)" :height="8" />
         </div>
         <n-data-table :columns="columns" :data="files" :loading="loading" size="small" :scroll-x="620" :max-height="420" :pagination="{ pageSize: 50 }" :row-key="(f: File) => f.path" />
-        <ul class="note">
+        <HintIcon><ul class="note">
           <li>{{ t('dbi.note_formats') }}</li>
           <li>{{ t('dbi.note_archive') }}</li>
           <li>{{ t('dbi.note_large', { dir }) }}</li>
-        </ul>
+        </ul></HintIcon>
       </template>
     </n-card>
   </n-modal>

@@ -57,7 +57,7 @@ const countryCols = computed<DataTableColumns<Top>>(() => [
       <n-gi><n-statistic :label="t('stats.traffic')" :value="bytes(rep.total.bytes)" /></n-gi>
       <n-gi><n-statistic :label="t('stats.errors')" :value="`${num(rep.total.s4xx)} / ${num(rep.total.s5xx)}`" /></n-gi>
     </n-grid>
-    <p class="hint">{{ t('stats.spiders_excluded', { n: num(rep.total.spider) }) }}</p>
+    <HintIcon><p class="hint">{{ t('stats.spiders_excluded', { n: num(rep.total.spider) }) }}</p></HintIcon>
     <n-card size="small" :title="rep.daily ? t('stats.per_day') : t('stats.per_hour')" style="margin-top: 8px">
       <LineChart :times="rep.series.map((p) => p.t)" :series="[{ name: 'PV', values: rep.series.map((p) => p.pv) }, { name: t('stats.errors_5xx'), values: rep.series.map((p) => p.s5xx) }]" :format="(v: number) => num(Math.round(v))" />
     </n-card>

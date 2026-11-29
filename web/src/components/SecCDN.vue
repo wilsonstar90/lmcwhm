@@ -58,21 +58,21 @@ async function save() {
 
 <template>
   <n-card size="small" :title="t('fw.cdn.title')" style="margin-top: 16px">
-    <p class="hint">{{ t('fw.cdn.hint') }}</p>
+    <HintIcon><p class="hint">{{ t('fw.cdn.hint') }}</p></HintIcon>
     <n-alert v-if="request" type="info" :show-icon="false" style="margin: 10px 0">
       {{ t('fw.cdn.request', { peer: request.peer_ip, client: request.client_ip, tls: request.external_tls ? 'HTTPS' : 'HTTP' }) }}
     </n-alert>
-    <n-form-item :label="t('fw.cdn.tunnel')" :feedback="t('fw.cdn.tunnel_hint')">
+    <n-form-item :label="t('fw.cdn.tunnel')" >
       <n-switch v-model:value="tunnel" />
-    </n-form-item>
-    <n-alert v-if="tunnel" type="warning" :show-icon="false" style="margin-bottom: 12px">{{ t('fw.cdn.tunnel_warn') }}</n-alert>
-    <n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('fw.cdn.scope') }}</n-alert>
+    <template #feedback><HintIcon :text="t('fw.cdn.tunnel_hint')" /></template></n-form-item>
+    <HintIcon v-if="tunnel"><n-alert type="warning" :show-icon="false" style="margin-bottom: 12px">{{ t('fw.cdn.tunnel_warn') }}</n-alert></HintIcon>
+    <HintIcon><n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('fw.cdn.scope') }}</n-alert></HintIcon>
     <n-collapse style="margin: 8px 0 12px">
       <n-collapse-item name="cf">
         <template #header>
           <n-space :size="8" align="center">
             <b>Cloudflare</b><n-tag size="small" type="success" :bordered="false">{{ t('fw.cdn.builtin') }}</n-tag>
-            <span class="hint">CF-Connecting-IP · {{ t('fw.cdn.ranges_n', { n: cf.length }) }}</span>
+            <HintIcon><span class="hint">CF-Connecting-IP · {{ t('fw.cdn.ranges_n', { n: cf.length }) }}</span></HintIcon>
           </n-space>
         </template>
         <code class="ranges">{{ cf.join('  ') }}</code>
@@ -81,9 +81,9 @@ async function save() {
     <b>{{ t('fw.cdn.other') }}</b>
     <div class="lbl">{{ t('fw.cdn.headers') }}</div>
     <div style="max-width: 640px"><CdnHeaderList v-model="headers" /></div>
-    <n-form-item :label="t('fw.cdn.ranges')" :feedback="t('fw.cdn.ranges_hint')" style="margin-top: 8px">
+    <n-form-item :label="t('fw.cdn.ranges')"  style="margin-top: 8px">
       <n-input v-model:value="ranges" type="textarea" :autosize="{ minRows: 3, maxRows: 10 }" placeholder="203.0.113.0/24&#10;2001:db8::/32" />
-    </n-form-item>
+    <template #feedback><HintIcon :text="t('fw.cdn.ranges_hint')" /></template></n-form-item>
     <n-button type="primary" size="small" :loading="saving" :disabled="!dirty" @click="save">{{ t('common.save') }}</n-button>
   </n-card>
   <TaskModal :task-id="task?.id ?? null" :title="task?.title ?? ''" @close="task = null" @done="task = null" />

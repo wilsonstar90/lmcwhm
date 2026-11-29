@@ -80,7 +80,7 @@ const stateType = (s: string) => (s === 'running' ? 'success' : s ? 'warning' : 
           PHP {{ p.name }} · {{ p.state }}
         </n-tag>
       </n-space>
-      <p class="hint">{{ t('web.stack_hint') }}</p>
+      <HintIcon><p class="hint">{{ t('web.stack_hint') }}</p></HintIcon>
     </n-card>
 
     <VarnishCard v-if="status?.status.installed" />
@@ -91,7 +91,7 @@ const stateType = (s: string) => (s === 'running' ? 'success' : s ? 'warning' : 
           <template #header-extra>
             <n-tag size="small" :type="cfg.has_cf_token ? 'success' : 'default'">{{ cfg.has_cf_token ? t('apis.set') : t('apis.not_set') }}</n-tag>
           </template>
-          <p class="hint" style="margin-top: 0">{{ t('apis.moved') }}</p>
+          <HintIcon><p class="hint" style="margin-top: 0">{{ t('apis.moved') }}</p></HintIcon>
           <n-button size="small" style="margin-top: 8px" @click="router.push({ name: 'settings', query: { tab: 'api' } })">{{ t('apis.open') }} →</n-button>
         </n-card>
         <n-card size="small" :title="t('web.server_ip')" style="margin-top: 16px">
@@ -116,9 +116,9 @@ const stateType = (s: string) => (s === 'running' ? 'success' : s ? 'warning' : 
               <n-select v-model:value="cfg.acme_ca" :options="caOptions" />
             </n-form-item>
             <template v-if="cfg.acme_ca === 'litessl' || cfg.acme_ca === 'custom'">
-              <n-form-item :label="t('web.acme_directory')" :feedback="t('web.acme_directory_hint')">
+              <n-form-item :label="t('web.acme_directory')" >
                 <n-input v-model:value="cfg.acme_directory" placeholder="https://…/directory" />
-              </n-form-item>
+              <template #feedback><HintIcon :text="t('web.acme_directory_hint')" /></template></n-form-item>
               <n-form-item label="EAB Key ID">
                 <n-input v-model:value="cfg.eab_kid" />
               </n-form-item>

@@ -112,15 +112,15 @@ const targetReady = computed(() => {
           <n-form label-placement="top">
             <TargetFields v-model="target" :self-id="site.id" :has-content="site.type !== 'proxy'" />
           </n-form>
-          <n-alert v-if="site.type !== 'proxy' && target.target !== 'site'" type="info" :show-icon="false" style="margin: 8px 0">{{ t('dom.retarget_note', { root: site.root }) }}</n-alert>
+          <HintIcon v-if="site.type !== 'proxy' && target.target !== 'site'"><n-alert type="info" :show-icon="false" style="margin: 8px 0">{{ t('dom.retarget_note', { root: site.root }) }}</n-alert></HintIcon>
           <n-button type="primary" :disabled="!targetReady" style="margin-top: 8px" @click="saveTarget">{{ t('common.save') }}</n-button>
         </n-tab-pane>
 
         <n-tab-pane name="domains" :tab="t('site.tab_domains')">
           <n-form label-placement="top">
-            <n-form-item :label="t('site.aliases')" :feedback="t('dom.aliases_hint')">
+            <n-form-item :label="t('site.aliases')" >
               <n-dynamic-tags v-model:value="aliases" />
-            </n-form-item>
+            <template #feedback><HintIcon :text="t('dom.aliases_hint')" /></template></n-form-item>
             <n-form-item :label="t('site.remark')"><n-input v-model:value="remark" /></n-form-item>
             <n-button type="primary" @click="update({ aliases, remark }, t('site.tab_domains'))">{{ t('common.save') }}</n-button>
           </n-form>
@@ -135,12 +135,12 @@ const targetReady = computed(() => {
         </n-tab-pane>
 
         <n-tab-pane name="ssl" tab="SSL">
-          <n-alert v-if="passthrough" type="info" :show-icon="false">{{ t('dom.ssl_passthrough') }}</n-alert>
+          <HintIcon v-if="passthrough"><n-alert type="info" :show-icon="false">{{ t('dom.ssl_passthrough') }}</n-alert></HintIcon>
           <template v-else>
             <n-alert v-if="site.cert_error" type="error" :title="t('site.ssl_failed')" style="margin-bottom: 16px">{{ site.cert_error }}</n-alert>
-            <n-alert v-if="behindCloudflare" type="warning" :title="t('site.cf_hint_title')" style="margin-bottom: 16px">
+            <HintIcon v-if="behindCloudflare"><n-alert type="warning" :title="t('site.cf_hint_title')" style="margin-bottom: 16px">
               {{ hasCF ? t('site.cf_hint_dns') : t('site.cf_hint_token') }}
-            </n-alert>
+            </n-alert></HintIcon>
             <n-descriptions v-if="site.ssl_mode !== 'none'" :column="1" label-placement="left" size="small" style="margin-bottom: 16px">
               <n-descriptions-item :label="t('site.ssl_source')">{{ site.ssl_mode === 'acme' ? 'ACME' : t('site.ssl_custom') }}</n-descriptions-item>
               <n-descriptions-item :label="t('site.ssl_issuer')">{{ site.cert_issuer }}</n-descriptions-item>
@@ -181,7 +181,7 @@ const targetReady = computed(() => {
         </n-tab-pane>
 
         <n-tab-pane name="dns" tab="DNS">
-          <p class="hint">{{ t('dom.dns_hint') }}</p>
+          <HintIcon><p class="hint">{{ t('dom.dns_hint') }}</p></HintIcon>
           <n-space vertical :size="12">
             <n-space align="center">
               <n-switch :value="site.dns_managed" :disabled="!hasCF" @update:value="(v: boolean) => update({ dns_managed: v }, 'DNS')" />
@@ -191,7 +191,7 @@ const targetReady = computed(() => {
               <n-switch :value="site.dns_proxied" :disabled="!site.dns_managed" @update:value="(v: boolean) => update({ dns_proxied: v }, 'DNS')" />
               <span>{{ t('site.cf_proxied') }}</span>
             </n-space>
-            <n-alert v-if="!hasCF" type="warning" :show-icon="false">{{ t('site.cf_hint_token') }}</n-alert>
+            <HintIcon v-if="!hasCF"><n-alert type="warning" :show-icon="false">{{ t('site.cf_hint_token') }}</n-alert></HintIcon>
           </n-space>
         </n-tab-pane>
       </n-tabs>

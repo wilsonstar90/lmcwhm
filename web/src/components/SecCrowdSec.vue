@@ -120,7 +120,7 @@ const alertCols: DataTableColumns<Alert> = [
 
 <template>
   <n-card size="small" title="CrowdSec">
-    <p class="hint" style="margin-top: 0">{{ t('cs.intro') }}</p>
+    <HintIcon><p class="hint" style="margin-top: 0">{{ t('cs.intro') }}</p></HintIcon>
     <template v-if="st && !st.installed">
       <n-checkbox v-model:checked="community">{{ t('cs.community') }}</n-checkbox>
       <div style="margin-top: 12px"><n-button type="primary" @click="install">{{ t('cs.install') }}</n-button></div>
@@ -164,7 +164,7 @@ const alertCols: DataTableColumns<Alert> = [
       </n-tab-pane>
       <n-tab-pane name="alerts" :tab="`${t('cs.alerts')} (${alerts.length.toLocaleString()})`">
         <n-space align="center" style="margin-bottom: 10px">
-          <span class="hint" style="margin: 0">{{ t('cs.alerts_hint') }}</span>
+          <HintIcon><span class="hint" style="margin: 0">{{ t('cs.alerts_hint') }}</span></HintIcon>
           <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
         </n-space>
         <n-data-table size="small" :columns="alertCols" :data="shownAlerts" :pagination="{ pageSize: 20 }" :row-key="(a: Alert) => a.id" :row-props="(a: Alert) => ({ style: 'cursor: pointer', onClick: () => (alertDetail = a) })" :scroll-x="1000" />

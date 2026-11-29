@@ -249,7 +249,7 @@ const columns = computed<DataTableColumns<Entry>>(() => [
 <template>
   <n-tabs type="line" animated default-value="routes">
     <n-tab-pane name="routes" :tab="t('dns.routes_tab')">
-      <n-alert type="default" :show-icon="false" style="margin-bottom: 12px">{{ t('dom.intro') }}</n-alert>
+      <HintIcon><n-alert type="default" :show-icon="false" style="margin-bottom: 12px">{{ t('dom.intro') }}</n-alert></HintIcon>
       <n-space justify="space-between" style="margin-bottom: 12px">
         <n-space>
           <n-button type="primary" :disabled="!status?.status.installed" @click="add = { host: '', kind: 'entry', site: null }">{{ t('route.add') }}</n-button>
@@ -282,9 +282,9 @@ const columns = computed<DataTableColumns<Entry>>(() => [
   <n-modal :show="!!add" @update:show="(v: boolean) => !v && (add = null)">
     <n-card v-if="add" :title="t('route.add')" style="width: min(560px, calc(100vw - 32px))" closable @close="add = null">
       <n-form label-placement="top">
-        <n-form-item :label="t('route.host')" :feedback="t('route.host_hint')">
+        <n-form-item :label="t('route.host')" >
           <n-input v-model:value="add.host" placeholder="api.example.com / *.example.com" />
-        </n-form-item>
+        <template #feedback><HintIcon :text="t('route.host_hint')" /></template></n-form-item>
         <n-form-item :label="t('route.connect_to')">
           <n-radio-group v-model:value="add.kind">
             <n-radio-button v-for="k in ['entry', 'alias', 'site']" :key="k" :value="k">{{ t(`dom.add_kinds.${k}`) }}</n-radio-button>

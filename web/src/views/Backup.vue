@@ -332,7 +332,7 @@ const remoteCols = computed<DataTableColumns<Remote>>(() => [
     </n-tab-pane>
 
     <n-tab-pane name="remotes" :tab="t('bk.tab_remotes')">
-      <n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('bk.remote_intro') }}</n-alert>
+      <HintIcon><n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('bk.remote_intro') }}</n-alert></HintIcon>
       <n-space style="margin-bottom: 12px">
         <n-button type="primary" @click="rf = { kind: 'gdrive', name: 'Google Drive', client_id: '', client_secret: '', tenant: '' }">+ Google Drive</n-button>
         <n-button type="primary" @click="rf = { kind: 'onedrive', name: 'OneDrive', client_id: '', client_secret: '', tenant: 'common' }">+ OneDrive</n-button>
@@ -350,7 +350,7 @@ const remoteCols = computed<DataTableColumns<Remote>>(() => [
             <n-radio-button v-for="k in kinds" :key="k" :value="k">{{ t(`bk.kinds.${k}`) }}</n-radio-button>
           </n-radio-group>
         </n-form-item>
-        <n-alert v-if="f.kind === 'snapshot'" type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('bk.snapshot_hint') }}</n-alert>
+        <HintIcon v-if="f.kind === 'snapshot'"><n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('bk.snapshot_hint') }}</n-alert></HintIcon>
         <n-form-item v-if="['site', 'database', 'volume'].includes(f.kind)" :label="t('bk.target')">
           <n-select v-model:value="f.target" :options="targetOptions(f.kind, true)" filterable />
         </n-form-item>
@@ -358,10 +358,10 @@ const remoteCols = computed<DataTableColumns<Remote>>(() => [
         <n-form-item :label="t('bk.dest')">
           <n-select v-model:value="f.dests" :options="targets.dest.map((d) => ({ label: d.value === 'local' ? t('bk.local') : d.label, value: d.value }))" multiple />
         </n-form-item>
-        <n-form-item v-if="f.kind === 'site' || f.kind === 'path'" :label="t('bk.exclude')" :feedback="t('bk.exclude_hint')">
+        <n-form-item v-if="f.kind === 'site' || f.kind === 'path'" :label="t('bk.exclude')" >
           <n-dynamic-tags v-model:value="f.exclude" />
-        </n-form-item>
-        <n-form-item :label="t('bk.keep')" :feedback="t('bk.keep_hint')"><n-input-number v-model:value="f.keep" :min="0" :max="1000" /></n-form-item>
+        <template #feedback><HintIcon :text="t('bk.exclude_hint')" /></template></n-form-item>
+        <n-form-item :label="t('bk.keep')" ><n-input-number v-model:value="f.keep" :min="0" :max="1000" /><template #feedback><HintIcon :text="t('bk.keep_hint')" /></template></n-form-item>
         <template v-if="f.mode === 'plan'">
           <n-form-item :label="t('cron.schedule')">
             <SchedulePicker v-model="f.schedule" @invalid="(v: boolean) => f && (f.badSchedule = v)" />
@@ -386,7 +386,7 @@ const remoteCols = computed<DataTableColumns<Remote>>(() => [
           {{ t('bk.migrate_2_link') }}
           <pre class="cmd">sudo lmcwhm snapshot restore {{ migrate.url }}</pre>
           <n-button size="tiny" @click="copy(`sudo lmcwhm snapshot restore ${migrate.url}`)">{{ t('common.copy') }}</n-button>
-          <span class="hint"> {{ t('bk.migrate_link_hint') }}</span>
+          <HintIcon><span class="hint"> {{ t('bk.migrate_link_hint') }}</span></HintIcon>
         </li>
         <li v-else>{{ t('bk.migrate_2_file') }}<pre class="cmd">sudo lmcwhm snapshot restore /root/{{ migrate.rec.name }}</pre></li>
         <li>{{ t('bk.migrate_3') }}</li>
@@ -411,7 +411,7 @@ const remoteCols = computed<DataTableColumns<Remote>>(() => [
 
   <n-modal :show="!!imp" @update:show="(v: boolean) => !v && (imp = null)">
     <n-card v-if="imp" :title="t('bk.import')" style="width: min(560px, calc(100vw - 32px))" closable @close="imp = null">
-      <p class="hint" style="margin-top: 0">{{ t('bk.import_hint') }}</p>
+      <HintIcon><p class="hint" style="margin-top: 0">{{ t('bk.import_hint') }}</p></HintIcon>
       <n-form label-placement="top">
         <n-form-item :label="t('bk.kind')"><n-select v-model:value="imp.kind" :options="kindOptions" /></n-form-item>
         <n-form-item v-if="imp.kind === 'database'" :label="t('bk.target')"><n-select v-model:value="imp.target_id" :options="targets.database" /></n-form-item>
@@ -427,7 +427,7 @@ const remoteCols = computed<DataTableColumns<Remote>>(() => [
 
   <n-modal :show="!!rf" @update:show="(v: boolean) => !v && (rf = null)">
     <n-card v-if="rf" :title="rf.kind === 'gdrive' ? 'Google Drive' : 'OneDrive'" style="width: min(560px, calc(100vw - 32px))" closable @close="rf = null">
-      <n-alert type="default" :show-icon="false" style="margin-bottom: 12px">{{ t(`bk.howto.${rf.kind}`) }}</n-alert>
+      <HintIcon><n-alert type="default" :show-icon="false" style="margin-bottom: 12px">{{ t(`bk.howto.${rf.kind}`) }}</n-alert></HintIcon>
       <n-form label-placement="top">
         <n-form-item :label="t('bk.remote_name')"><n-input v-model:value="rf.name" /></n-form-item>
         <n-form-item label="Client ID"><n-input v-model:value="rf.client_id" /></n-form-item>

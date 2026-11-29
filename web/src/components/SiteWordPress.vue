@@ -94,7 +94,7 @@ const updates = computed(() => (info.value ? info.value.plugins.filter((p) => p.
 <template>
   <n-spin :show="isWP === null || loading">
     <template v-if="isWP === false">
-      <n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('wp.install_intro') }}</n-alert>
+      <HintIcon><n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('wp.install_intro') }}</n-alert></HintIcon>
       <n-alert v-if="!engines.length" type="warning" :show-icon="false">{{ t('wp.need_mysql') }}</n-alert>
       <n-form v-else label-placement="left" label-width="140">
         <n-form-item :label="t('wp.site_title')"><n-input v-model:value="form.title" /></n-form-item>

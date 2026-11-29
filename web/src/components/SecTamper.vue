@@ -120,7 +120,7 @@ const evCols = computed<DataTableColumns<Ev>>(() => [
 </script>
 
 <template>
-  <n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('tp.intro') }}</n-alert>
+  <HintIcon><n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('tp.intro') }}</n-alert></HintIcon>
   <n-space style="margin-bottom: 12px"><n-button type="primary" @click="openNew">{{ t('tp.new') }}</n-button></n-space>
   <n-data-table size="small" :columns="cols" :data="rules" :row-key="(r: Rule) => r.id" />
   <h4 style="margin: 20px 0 8px">{{ t('tp.events') }}</h4>
@@ -137,10 +137,10 @@ const evCols = computed<DataTableColumns<Ev>>(() => [
             <n-radio-button value="lock">{{ t('tp.modes.lock') }}</n-radio-button>
           </n-radio-group>
         </n-form-item>
-        <n-alert type="default" :show-icon="false" style="margin-bottom: 12px">{{ t(`tp.mode_hint.${f.mode}`) }}</n-alert>
+        <HintIcon><n-alert type="default" :show-icon="false" style="margin-bottom: 12px">{{ t(`tp.mode_hint.${f.mode}`) }}</n-alert></HintIcon>
         <n-checkbox v-if="f.mode === 'watch'" v-model:checked="f.restore" style="margin-bottom: 12px">{{ t('tp.restore') }}</n-checkbox>
         <n-form-item :label="t('tp.exts')"><n-dynamic-tags v-model:value="f.exts" /></n-form-item>
-        <n-form-item :label="t('tp.exclude')" :feedback="t('tp.exclude_hint')"><n-dynamic-tags v-model:value="f.exclude" /></n-form-item>
+        <n-form-item :label="t('tp.exclude')" ><n-dynamic-tags v-model:value="f.exclude" /><template #feedback><HintIcon :text="t('tp.exclude_hint')" /></template></n-form-item>
         <n-checkbox v-model:checked="f.enabled">{{ t('alert.enabled') }}</n-checkbox>
       </n-form>
       <template #footer>

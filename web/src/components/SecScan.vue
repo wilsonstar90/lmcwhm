@@ -150,7 +150,7 @@ const aiPrompt = computed(() => (cur.value ? `${t('scan.ai_prompt')}\n${cur.valu
     </n-card>
     <n-alert v-if="!cur.findings.length" type="success" :show-icon="false">{{ t('scan.clean') }}</n-alert>
     <n-data-table v-else size="small" :columns="cols" :data="cur.findings" :row-key="(f: Finding) => f.code" :row-props="(f: Finding) => ({ style: 'cursor: pointer', onClick: () => (finding = f) })" />
-    <p class="hint">{{ t('scan.weekly') }}</p>
+    <HintIcon><p class="hint">{{ t('scan.weekly') }}</p></HintIcon>
   </template>
   <TaskModal :task-id="task?.id ?? null" :title="task?.title ?? ''" @close="task = null; load()" @done="load()" />
   <DetailDrawer :show="!!finding" :title="finding ? riskText(finding) : ''" :rows="findingRows" @close="finding = null">

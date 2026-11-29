@@ -196,10 +196,10 @@ const columns = computed<DataTableColumns<Row>>(() => [
     </n-popconfirm>
     <n-input v-model:value="q" size="small" clearable :placeholder="t('logs.filter_kw')" style="width: 180px" />
   </n-space>
-  <p class="hint">{{ t(`fwl.hint.${kind}_${list}`) }}</p>
-  <p v-if="kind === 'ip'" class="hint prec">{{ t('fwl.precedence') }}</p>
+  <HintIcon><p class="hint">{{ t(`fwl.hint.${kind}_${list}`) }}</p></HintIcon>
+  <HintIcon v-if="kind === 'ip'"><p class="hint prec">{{ t('fwl.precedence') }}</p></HintIcon>
   <div v-if="kind === 'ip' && list === 'allow' && system.length" class="system">
-    <span class="hint" style="margin: 0">{{ t('fwl.system_allow') }}</span>
+    <HintIcon><span class="hint" style="margin: 0">{{ t('fwl.system_allow') }}</span></HintIcon>
     <n-tag v-for="a in system" :key="a" size="small" :bordered="false" type="success">{{ a }}</n-tag>
   </div>
   <n-data-table size="small" :columns="columns" :data="shown" :loading="loading" :row-key="(r: Row) => r.id" :pagination="{ pageSize: 20 }" :scroll-x="880" />

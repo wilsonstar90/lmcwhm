@@ -67,7 +67,7 @@ async function purgeAll() {
       <n-button size="small" type="primary" @click="save">{{ t('common.save') }}</n-button>
       <n-button size="small" :disabled="v.stats.state !== 'running'" @click="purgeAll">{{ t('varnish.purge_all') }}</n-button>
     </n-space>
-    <p class="hint">{{ t('varnish.hint') }}</p>
+    <HintIcon><p class="hint">{{ t('varnish.hint') }}</p></HintIcon>
   </n-card>
   <TaskModal :task-id="taskId" title="Varnish" @close="taskId = null; load()" @done="load" />
 </template>

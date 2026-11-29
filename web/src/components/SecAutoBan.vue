@@ -67,7 +67,7 @@ async function save() {
       </n-checkbox-group>
     </div>
     <div class="ab-foot">
-      <span class="ab-note">{{ t('ab.note') }}</span>
+      <HintIcon><span class="ab-note">{{ t('ab.note') }}</span></HintIcon>
       <n-button size="small" type="primary" :disabled="!dirty" :loading="saving" @click="save">{{ t('common.save') }}</n-button>
     </div>
   </div>

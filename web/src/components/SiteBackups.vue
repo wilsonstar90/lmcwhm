@@ -74,7 +74,7 @@ const cols = computed<DataTableColumns<Rec>>(() => [
         <n-button @click="load">⟳</n-button>
       </n-space>
       <n-data-table size="small" :columns="cols" :data="items" :loading="loading" :pagination="{ pageSize: 10 }" :scroll-x="760" />
-      <p class="hint">{{ t('sb.hint') }}</p>
+      <HintIcon><p class="hint">{{ t('sb.hint') }}</p></HintIcon>
     </n-card>
   </n-modal>
 </template>

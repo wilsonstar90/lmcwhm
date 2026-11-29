@@ -115,15 +115,15 @@ const state = (on: boolean | undefined) => (on ? { type: 'success' as const, tex
 </script>
 
 <template>
-  <p class="hint" style="margin: 0 0 12px">{{ t('apis.intro') }}</p>
+  <HintIcon><p class="hint" style="margin: 0 0 12px">{{ t('apis.intro') }}</p></HintIcon>
   <n-space vertical :size="16" style="max-width: 760px">
     <n-card size="small" title="Cloudflare">
       <template #header-extra><n-tag size="small" :type="state(web?.has_cf_token).type">{{ state(web?.has_cf_token).text }}</n-tag></template>
-      <p class="hint" style="margin-top: 0">{{ t('apis.cf_used') }}</p>
+      <HintIcon><p class="hint" style="margin-top: 0">{{ t('apis.cf_used') }}</p></HintIcon>
       <n-form label-placement="top">
-        <n-form-item :label="t('web.cf_token')" :feedback="t('web.cf_token_hint')">
+        <n-form-item :label="t('web.cf_token')" >
           <n-input v-model:value="cf" type="password" show-password-on="click" :placeholder="web?.has_cf_token ? t('web.secret_set') : ''" />
-        </n-form-item>
+        <template #feedback><HintIcon :text="t('web.cf_token_hint')" /></template></n-form-item>
       </n-form>
       <n-space>
         <n-button type="primary" :disabled="!cf" :loading="busy === 'cf'" @click="saveCF()">{{ t('common.save') }}</n-button>
@@ -134,11 +134,11 @@ const state = (on: boolean | undefined) => (on ? { type: 'success' as const, tex
 
     <n-card size="small" title="Linode">
       <template #header-extra><n-tag size="small" :type="state(fw?.has_linode_token).type">{{ state(fw?.has_linode_token).text }}</n-tag></template>
-      <p class="hint" style="margin-top: 0">{{ t('apis.linode_used') }}</p>
+      <HintIcon><p class="hint" style="margin-top: 0">{{ t('apis.linode_used') }}</p></HintIcon>
       <n-form label-placement="top">
-        <n-form-item :label="t('fw.linode_token')" :feedback="t('apis.linode_hint')">
+        <n-form-item :label="t('fw.linode_token')" >
           <n-input v-model:value="linode" type="password" show-password-on="click" :placeholder="fw?.has_linode_token ? t('web.secret_set') : ''" />
-        </n-form-item>
+        <template #feedback><HintIcon :text="t('apis.linode_hint')" /></template></n-form-item>
       </n-form>
       <n-space>
         <n-button type="primary" :disabled="!linode" :loading="busy === 'linode'" @click="saveLinode()">{{ t('common.save') }}</n-button>
@@ -149,7 +149,7 @@ const state = (on: boolean | undefined) => (on ? { type: 'success' as const, tex
 
     <n-card v-if="ai" size="small" :title="t('apis.ai_title')">
       <template #header-extra><n-tag size="small" :type="state(ai.has_key).type">{{ state(ai.has_key).text }}</n-tag></template>
-      <p class="hint" style="margin-top: 0">{{ t('apis.ai_used') }}</p>
+      <HintIcon><p class="hint" style="margin-top: 0">{{ t('apis.ai_used') }}</p></HintIcon>
       <n-form label-placement="top">
         <n-form-item :label="t('ai.provider')">
           <n-radio-group :value="ai.provider" @update:value="setProvider">
@@ -157,17 +157,17 @@ const state = (on: boolean | undefined) => (on ? { type: 'success' as const, tex
             <n-radio-button value="openrouter">OpenRouter</n-radio-button>
           </n-radio-group>
         </n-form-item>
-        <n-alert v-if="ai.provider !== savedProvider && ai.has_key" type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('ai.provider_key') }}</n-alert>
-        <n-form-item :label="ai.provider === 'openrouter' ? 'OpenRouter API key' : t('ai.api_key')" :feedback="ai.provider === 'openrouter' ? t('ai.or_key_hint') : t('ai.api_key_hint')">
+        <HintIcon v-if="ai.provider !== savedProvider && ai.has_key"><n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('ai.provider_key') }}</n-alert></HintIcon>
+        <n-form-item :label="ai.provider === 'openrouter' ? 'OpenRouter API key' : t('ai.api_key')" >
           <n-input v-model:value="key" type="password" show-password-on="click" :placeholder="ai.has_key && ai.provider === savedProvider ? t('web.secret_set') : ai.provider === 'openrouter' ? 'sk-or-…' : 'sk-ant-…'" />
-        </n-form-item>
-        <n-form-item :label="t('ai.model')" :feedback="ai.provider === 'openrouter' ? t('ai.or_model_hint') : t('ai.model_hint', { model: ai.default_model })">
+        <template #feedback><HintIcon :text="ai.provider === 'openrouter' ? t('ai.or_key_hint') : t('ai.api_key_hint')" /></template></n-form-item>
+        <n-form-item :label="t('ai.model')" >
           <n-select v-model:value="ai.model" filterable tag :options="ai.provider === 'openrouter' ? orModels : models" @focus="ai.provider === 'openrouter' && loadORModels()" />
-        </n-form-item>
-        <n-form-item v-if="isClaude" :label="t('ai.effort')" :feedback="t('ai.effort_hint')">
+        <template #feedback><HintIcon :text="ai.provider === 'openrouter' ? t('ai.or_model_hint') : t('ai.model_hint', { model: ai.default_model })" /></template></n-form-item>
+        <n-form-item v-if="isClaude" :label="t('ai.effort')" >
           <n-select v-model:value="ai.effort" :options="efforts" style="width: 160px" />
-        </n-form-item>
-        <n-form-item v-if="ai.provider === 'anthropic'" :label="t('ai.base_url')" :feedback="t('ai.base_url_hint')"><n-input v-model:value="ai.base_url" placeholder="https://api.anthropic.com" /></n-form-item>
+        <template #feedback><HintIcon :text="t('ai.effort_hint')" /></template></n-form-item>
+        <n-form-item v-if="ai.provider === 'anthropic'" :label="t('ai.base_url')" ><n-input v-model:value="ai.base_url" placeholder="https://api.anthropic.com" /><template #feedback><HintIcon :text="t('ai.base_url_hint')" /></template></n-form-item>
       </n-form>
       <n-space>
         <n-button type="primary" :loading="busy === 'ai'" @click="saveAI()">{{ t('common.save') }}</n-button>

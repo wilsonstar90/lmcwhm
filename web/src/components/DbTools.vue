@@ -124,12 +124,12 @@ const columns = computed<DataTableColumns<Table>>(() => [
           {{ checked.length ? t('dbt.bulk_run_n', { n: checked.length }) : t('dbt.bulk_run') }}
         </n-button>
       </n-space>
-      <ul class="notes">
+      <HintIcon><ul class="notes">
         <li>{{ t('dbt.note_optimize') }}</li>
         <li>{{ t('dbt.note_repair') }}</li>
         <li>{{ t('dbt.note_engine') }}</li>
         <li>{{ t('dbt.note_size') }}</li>
-      </ul>
+      </ul></HintIcon>
     </n-card>
   </n-modal>
 </template>

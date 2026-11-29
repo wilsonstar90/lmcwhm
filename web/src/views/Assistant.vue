@@ -237,9 +237,9 @@ onMounted(() => {
 
     <n-tab-pane name="mcp" tab="MCP">
       <n-card size="small" :title="t('ai.connect_title')">
-        <p class="hint" style="margin-top: 0">{{ t('ai.connect_clients') }}</p>
+        <HintIcon><p class="hint" style="margin-top: 0">{{ t('ai.connect_clients') }}</p></HintIcon>
         <n-code :code="panelURL" word-wrap />
-        <p class="hint">{{ t('ai.connect_ssh') }}</p>
+        <HintIcon><p class="hint">{{ t('ai.connect_ssh') }}</p></HintIcon>
         <n-code :code="sshCmd" language="bash" word-wrap />
         <n-space style="margin-top: 12px">
           <n-button type="primary" @click="tf = { name: 'Kimi / DeepSeek / Claude / Codex', scope: 'read', client: 'any', ips: [], ttl_days: 90 }">{{ t('ai.new_token') }}</n-button>
@@ -252,7 +252,7 @@ onMounted(() => {
       </n-card>
       <n-card v-if="info" size="small" :title="t('ai.tools', { n: info.tools.length })" style="margin-top: 16px">
         <n-data-table size="small" :columns="toolCols" :data="info.tools" :row-key="(x: Tool) => x.name" :max-height="420" />
-        <p class="hint">{{ t('ai.prompts') }}: <code v-for="p in info.prompts" :key="p.name" style="margin-right: 8px">{{ p.name }}</code></p>
+        <HintIcon><p class="hint">{{ t('ai.prompts') }}: <code v-for="p in info.prompts" :key="p.name" style="margin-right: 8px">{{ p.name }}</code></p></HintIcon>
       </n-card>
     </n-tab-pane>
   </n-tabs>
@@ -261,13 +261,13 @@ onMounted(() => {
     <n-card v-if="tf" :title="t('ai.new_token')" style="width: min(520px, calc(100vw - 32px))" closable @close="tf = null">
       <n-form label-placement="top">
         <n-form-item :label="t('alert.name')"><n-input v-model:value="tf.name" /></n-form-item>
-        <n-form-item :label="t('ai.scope')" :feedback="t(`ai.scope_hint.${tf.scope}`)">
+        <n-form-item :label="t('ai.scope')" >
           <n-select v-model:value="tf.scope" :options="['read', 'operate', 'admin'].map((s) => ({ label: t(`ai.scopes.${s}`), value: s }))" />
-        </n-form-item>
-        <n-form-item :label="t('ai.client')" :feedback="t('ai.client_hint')">
+        <template #feedback><HintIcon :text="t(`ai.scope_hint.${tf.scope}`)" /></template></n-form-item>
+        <n-form-item :label="t('ai.client')" >
           <n-select v-model:value="tf.client" :options="clientOptions" />
-        </n-form-item>
-        <n-form-item :label="t('ai.ips')" :feedback="t('ai.ips_hint')"><n-dynamic-tags v-model:value="tf.ips" /></n-form-item>
+        <template #feedback><HintIcon :text="t('ai.client_hint')" /></template></n-form-item>
+        <n-form-item :label="t('ai.ips')" ><n-dynamic-tags v-model:value="tf.ips" /><template #feedback><HintIcon :text="t('ai.ips_hint')" /></template></n-form-item>
         <n-form-item :label="t('ai.ttl')"><n-input-number v-model:value="tf.ttl_days" :min="0" :max="3650" style="width: 140px" /></n-form-item>
       </n-form>
       <template #footer><n-space justify="end"><n-button type="primary" :disabled="!tf.name" @click="createToken">{{ t('common.create') }}</n-button></n-space></template>
@@ -278,7 +278,7 @@ onMounted(() => {
       <n-space align="center">
         <n-tag :type="scopeType(selectedToken.scope)">{{ t(`ai.scopes.${selectedToken.scope}`) }}</n-tag>
         <n-tag>{{ t(`ai.clients.${selectedToken.client}`) }}</n-tag>
-        <span class="hint">{{ t(`ai.scope_hint.${selectedToken.scope}`) }}</span>
+        <HintIcon><span class="hint">{{ t(`ai.scope_hint.${selectedToken.scope}`) }}</span></HintIcon>
       </n-space>
       <n-alert v-if="!selectedToken.recoverable" type="warning" :show-icon="false" style="margin-top: 16px">{{ t('ai.not_recoverable') }}</n-alert>
       <template v-else>
@@ -289,16 +289,16 @@ onMounted(() => {
       <h4>{{ t('ai.connection_prompt') }}</h4>
       <n-select v-model:value="promptClient" :options="promptClientOptions" style="width: 180px" />
       <pre style="margin: 12px 0 0; padding: 12px; max-height: 420px; overflow: auto; white-space: pre-wrap; word-break: break-word; background: rgba(128, 128, 128, .12); border-radius: 6px">{{ tokenPrompt() }}</pre>
-      <n-alert type="info" :show-icon="false" style="margin-top: 12px">{{ t('ai.cloudflare_hint') }}</n-alert>
+      <HintIcon><n-alert type="info" :show-icon="false" style="margin-top: 12px">{{ t('ai.cloudflare_hint') }}</n-alert></HintIcon>
       <n-button type="primary" style="margin-top: 12px" @click="copy(tokenPrompt())">{{ t('ai.copy_prompt') }}</n-button>
     </n-card>
   </n-modal>
   <n-modal :show="!!editingToken" @update:show="(v: boolean) => !v && (editingToken = null)">
     <n-card v-if="editingToken" :title="t('common.edit')" style="width: min(480px, calc(100vw - 32px))" closable @close="editingToken = null">
       <n-form label-placement="top" @submit.prevent="saveTokenSettings">
-        <n-form-item :label="t('ai.client')" :feedback="t('ai.client_hint')">
+        <n-form-item :label="t('ai.client')" >
           <n-select v-model:value="editingToken.token.client" :options="clientOptions" />
-        </n-form-item>
+        <template #feedback><HintIcon :text="t('ai.client_hint')" /></template></n-form-item>
         <n-form-item :label="t('ai.expiry_date')" :feedback="t('ai.expiry_never')">
           <n-date-picker v-model:value="editingToken.value" type="datetime" clearable style="width: 100%" />
         </n-form-item>

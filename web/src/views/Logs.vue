@@ -331,7 +331,7 @@ function refresh() {
           <n-card size="small" :title="t('logs.ssh.top')" style="margin-top: 12px">
             <n-data-table size="small" :columns="topCols" :data="fwLog?.top_ips ?? []" />
           </n-card>
-          <p class="fw-note">{{ t('logs.fw.note') }}</p>
+          <HintIcon><p class="fw-note">{{ t('logs.fw.note') }}</p></HintIcon>
         </n-gi>
       </n-grid>
     </n-tab-pane>

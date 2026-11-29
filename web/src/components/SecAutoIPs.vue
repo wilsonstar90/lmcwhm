@@ -107,7 +107,7 @@ const pagination = computed(() => ({
     <n-input v-model:value="q" size="small" clearable :placeholder="t('logs.filter_kw')" style="width: 200px" @keyup.enter="reload" @clear="reload" />
     <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
   </n-space>
-  <p class="hint">{{ t('fwl.auto_hint') }}</p>
+  <HintIcon><p class="hint">{{ t('fwl.auto_hint') }}</p></HintIcon>
   <n-data-table remote size="small" :columns="columns" :data="data.items" :loading="loading" :row-key="(x: FirewallIP) => x.id" :pagination="pagination" :scroll-x="900" />
 </template>
 

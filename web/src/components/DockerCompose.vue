@@ -142,9 +142,9 @@ const columns: DataTableColumns<ComposeProject> = [
   <n-modal :show="!!edit" @update:show="(v: boolean) => !v && (edit = null)">
     <n-card v-if="edit" :title="edit.isNew ? t('docker.compose_create') : edit.name" style="width: min(860px, calc(100vw - 32px))" closable @close="edit = null">
       <n-form label-placement="top">
-        <n-form-item v-if="edit.isNew" :label="t('docker.project')" :feedback="t('docker.project_hint')">
+        <n-form-item v-if="edit.isNew" :label="t('docker.project')" >
           <n-input v-model:value="edit.name" placeholder="blog" />
-        </n-form-item>
+        <template #feedback><HintIcon :text="t('docker.project_hint')" /></template></n-form-item>
         <n-form-item label="docker-compose.yml">
           <CodeEditor v-model="edit.compose" language="docker-compose.yml" height="360px" @save="save" />
         </n-form-item>

@@ -37,7 +37,7 @@ onMounted(load)
     <n-card size="small" :title="t('tb.ssh_settings')">
       <template #header-extra><n-tag size="small" :type="ssh.running ? 'success' : 'error'">{{ ssh.running ? t('tb.running') : t('tb.stopped') }}</n-tag></template>
       <n-form label-placement="top" style="max-width: 620px">
-        <n-form-item :label="t('tb.ssh_port')" :feedback="t('tb.ssh_port_hint')"><n-input-number v-model:value="ssh.port" :min="1" :max="65535" /></n-form-item>
+        <n-form-item :label="t('tb.ssh_port')" ><n-input-number v-model:value="ssh.port" :min="1" :max="65535" /><template #feedback><HintIcon :text="t('tb.ssh_port_hint')" /></template></n-form-item>
         <n-form-item :label="t('tb.root_login')">
           <n-select v-model:value="ssh.permit_root_login" :options="['prohibit-password', 'yes', 'no'].map((v) => ({ label: t(`tb.root.${v}`), value: v }))" style="width: 260px" />
         </n-form-item>

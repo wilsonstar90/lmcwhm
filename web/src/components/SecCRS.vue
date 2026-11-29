@@ -136,7 +136,7 @@ const columns = computed<DataTableColumns<CRSRule & { cat: string }>>(() => [
       <n-button size="small" :type="hitOnly ? 'primary' : 'default'" @click="hitOnly = !hitOnly">{{ t('crs.hit_only') }}</n-button>
       <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
     </div>
-    <p class="hint">{{ t('crs.hint', { n: disabled.size }) }}</p>
+    <HintIcon><p class="hint">{{ t('crs.hint', { n: disabled.size }) }}</p></HintIcon>
     <n-data-table size="small" :columns="columns" :data="shown" :loading="loading" :row-key="(r: CRSRule) => r.id" :pagination="{ pageSize: 50 }" :scroll-x="1150" />
   </template>
 

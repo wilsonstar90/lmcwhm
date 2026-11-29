@@ -86,7 +86,7 @@ const setRemark = (i: number) => async (r: string) => set(list.value.map((x, k) 
     </div>
   </div>
   <n-space justify="space-between" align="center" style="margin-top: 8px">
-    <span class="note">• {{ t('prot.cdn_note') }}</span>
+    <HintIcon><span class="note">• {{ t('prot.cdn_note') }}</span></HintIcon>
     <n-button v-if="defaults" size="tiny" quaternary @click="set(defaults.map((name) => ({ name })))">{{ t('prot.cdn_reset') }}</n-button>
   </n-space>
 </template>

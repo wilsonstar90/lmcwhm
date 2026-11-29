@@ -64,7 +64,7 @@ onMounted(load)
           <n-button type="primary" @click="saveSwap">{{ t('common.save') }}</n-button>
           <n-button quaternary size="small" @click="swapMB = suggestSwap">{{ t('tb.swap_suggest', { n: suggestSwap }) }}</n-button>
         </n-space>
-        <p class="hint">{{ t('tb.swap_hint') }}</p>
+        <HintIcon><p class="hint">{{ t('tb.swap_hint') }}</p></HintIcon>
       </n-card>
       <n-card size="small" :title="t('tb.hostname')" style="margin-top: 16px">
         <n-space><n-input v-model:value="host" style="width: 260px" /><n-button type="primary" :disabled="host === sys.hostname" @click="act(put('/toolbox/hostname', { hostname: host }))">{{ t('common.save') }}</n-button></n-space>
@@ -89,7 +89,7 @@ onMounted(load)
           <n-switch :value="sys.ntp" @update:value="(v: boolean) => act(put('/toolbox/time', { ntp: v }))" /> {{ t('tb.ntp') }}
           <n-button size="small" @click="act(post('/toolbox/time/sync'))">{{ t('tb.sync_now') }}</n-button>
         </n-space>
-        <p class="hint">{{ t('tb.tz_hint') }}</p>
+        <HintIcon><p class="hint">{{ t('tb.tz_hint') }}</p></HintIcon>
       </n-card>
     </n-gi>
   </n-grid>

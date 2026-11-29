@@ -444,7 +444,7 @@ function taskDone() {
               </n-space>
               <div class="section">
                 <n-space align="center"><b>{{ t('dbs.oom') }}</b><n-switch :value="svc.oom_protect" @update:value="setOOM" /></n-space>
-                <p class="hint">{{ t('dbs.oom_hint') }}</p>
+                <HintIcon><p class="hint">{{ t('dbs.oom_hint') }}</p></HintIcon>
               </div>
             </template>
             <div class="section danger">
@@ -462,7 +462,7 @@ function taskDone() {
 
           <!-- config file -->
           <template v-else-if="name === 'config'">
-            <p class="hint" style="margin-top: 0">{{ t(isMy ? 'dbs.config_hint_my' : 'dbs.config_hint_redis') }}</p>
+            <HintIcon><p class="hint" style="margin-top: 0">{{ t(isMy ? 'dbs.config_hint_my' : 'dbs.config_hint_redis') }}</p></HintIcon>
             <CodeEditor v-model="config" :language="isMy ? 'my.cnf' : 'redis.conf'" height="440px" />
             <n-space style="margin-top: 12px"><n-button type="primary" @click="saveConfig">{{ t('app.save_restart') }}</n-button></n-space>
           </template>
@@ -473,7 +473,7 @@ function taskDone() {
               <n-input-number v-model:value="port" :min="1024" :max="65535" style="width: 160px" />
               <n-button type="primary" :disabled="!svc || port === svc.port" @click="savePort">{{ t('dbs.change') }}</n-button>
             </n-space>
-            <p class="hint">{{ t('dbs.port_hint') }}</p>
+            <HintIcon><p class="hint">{{ t('dbs.port_hint') }}</p></HintIcon>
           </template>
 
           <!-- status -->
@@ -505,7 +505,7 @@ function taskDone() {
               <template v-for="f in shownTune" :key="f.key">
                 <span class="mono k">{{ f.key }}</span>
                 <n-input-number v-model:value="tune[f.key]" :min="0" size="small" style="width: 150px" />
-                <span class="hint u">{{ f.unit === 'M' ? 'MB' : f.unit === 'K' ? t('dbs.kb_per_conn') : '' }} {{ t(`dbs.t.${f.key}`) }}</span>
+                <HintIcon><span class="hint u">{{ f.unit === 'M' ? 'MB' : f.unit === 'K' ? t('dbs.kb_per_conn') : '' }} {{ t(`dbs.t.${f.key}`) }}</span></HintIcon>
               </template>
             </div>
             <n-space style="margin-top: 12px"><n-button type="primary" @click="saveTune">{{ t('app.save_restart') }}</n-button></n-space>
@@ -514,22 +514,22 @@ function taskDone() {
           <!-- Redis performance -->
           <template v-else-if="name === 'tuning' && isRedis && rs">
             <div class="grid">
-              <span class="mono k">port</span><n-input-number v-model:value="rs.port" :min="1024" :max="65535" size="small" style="width: 150px" /><span class="hint u">{{ t('dbs.rt.port') }}</span>
-              <span class="mono k">timeout</span><n-input v-model:value="rs.timeout" size="small" style="width: 150px" /><span class="hint u">{{ t('dbs.rt.timeout') }}</span>
-              <span class="mono k">maxclients</span><n-input v-model:value="rs.maxclients" size="small" style="width: 150px" /><span class="hint u">{{ t('dbs.rt.maxclients') }}</span>
-              <span class="mono k">databases</span><n-input v-model:value="rs.databases" size="small" style="width: 150px" /><span class="hint u">{{ t('dbs.rt.databases') }}</span>
+              <span class="mono k">port</span><n-input-number v-model:value="rs.port" :min="1024" :max="65535" size="small" style="width: 150px" /><HintIcon><span class="hint u">{{ t('dbs.rt.port') }}</span></HintIcon>
+              <span class="mono k">timeout</span><n-input v-model:value="rs.timeout" size="small" style="width: 150px" /><HintIcon><span class="hint u">{{ t('dbs.rt.timeout') }}</span></HintIcon>
+              <span class="mono k">maxclients</span><n-input v-model:value="rs.maxclients" size="small" style="width: 150px" /><HintIcon><span class="hint u">{{ t('dbs.rt.maxclients') }}</span></HintIcon>
+              <span class="mono k">databases</span><n-input v-model:value="rs.databases" size="small" style="width: 150px" /><HintIcon><span class="hint u">{{ t('dbs.rt.databases') }}</span></HintIcon>
               <span class="mono k">requirepass</span>
               <n-space :size="6" :wrap="false" align="center">
                 <n-input v-model:value="redisPw" type="password" show-password-on="click" size="small" :placeholder="t('dbs.rp.none')" style="width: 150px" />
                 <n-button size="tiny" quaternary @click="redisPw = randomPassword()">{{ t('dbs.rp.random') }}</n-button>
                 <n-button size="small" :disabled="redisPw === rs.password" @click="saveRedisPw">{{ t('dbs.rp.change') }}</n-button>
               </n-space>
-              <span class="hint u">{{ t('dbs.rp.hint') }}</span>
-              <span class="mono k">maxmemory</span><n-input-number v-model:value="maxMemMBRedis" :min="0" size="small" style="width: 150px" /><span class="hint u">{{ t('dbs.rt.maxmemory') }}</span>
-              <span class="mono k">maxmemory-policy</span><n-select v-model:value="rs.maxmemory_policy" :options="policies" size="small" style="width: 150px" /><span class="hint u">{{ t('dbs.rt.policy') }}</span>
+              <HintIcon><span class="hint u">{{ t('dbs.rp.hint') }}</span></HintIcon>
+              <span class="mono k">maxmemory</span><n-input-number v-model:value="maxMemMBRedis" :min="0" size="small" style="width: 150px" /><HintIcon><span class="hint u">{{ t('dbs.rt.maxmemory') }}</span></HintIcon>
+              <span class="mono k">maxmemory-policy</span><n-select v-model:value="rs.maxmemory_policy" :options="policies" size="small" style="width: 150px" /><HintIcon><span class="hint u">{{ t('dbs.rt.policy') }}</span></HintIcon>
             </div>
             <n-space style="margin-top: 12px"><n-button type="primary" @click="saveRedis">{{ t('common.save') }}</n-button></n-space>
-            <n-alert type="warning" :show-icon="false" style="margin-top: 12px">{{ t('dbs.redis_note') }}</n-alert>
+            <HintIcon><n-alert type="warning" :show-icon="false" style="margin-top: 12px">{{ t('dbs.redis_note') }}</n-alert></HintIcon>
           </template>
 
           <!-- Redis persistence -->
@@ -537,7 +537,7 @@ function taskDone() {
             <b>{{ t('dbs.aof') }}</b>
             <div class="grid" style="margin-top: 8px">
               <span class="mono k">appendonly</span><n-select v-model:value="rs.appendonly" :options="[{ label: t('fw.on'), value: 'yes' }, { label: t('fw.off'), value: 'no' }]" size="small" style="width: 150px" /><span />
-              <span class="mono k">appendfsync</span><n-select v-model:value="rs.appendfsync" :options="['always', 'everysec', 'no'].map((x) => ({ label: x, value: x }))" size="small" style="width: 150px" /><span class="hint u">{{ t('dbs.fsync_hint') }}</span>
+              <span class="mono k">appendfsync</span><n-select v-model:value="rs.appendfsync" :options="['always', 'everysec', 'no'].map((x) => ({ label: x, value: x }))" size="small" style="width: 150px" /><HintIcon><span class="hint u">{{ t('dbs.fsync_hint') }}</span></HintIcon>
             </div>
             <div class="section">
               <b>{{ t('dbs.rdb') }}</b>
@@ -549,7 +549,7 @@ function taskDone() {
                 </n-space>
                 <n-button size="small" dashed @click="saveRules.push({ sec: 300, changes: 10 })">{{ t('dbs.rdb_add') }}</n-button>
               </n-space>
-              <p class="hint">{{ t('dbs.rdb_hint') }}</p>
+              <HintIcon><p class="hint">{{ t('dbs.rdb_hint') }}</p></HintIcon>
             </div>
             <n-space style="margin-top: 12px">
               <n-button type="primary" @click="saveRedis">{{ t('common.save') }}</n-button>
@@ -596,7 +596,7 @@ function taskDone() {
                 <n-button size="small" :disabled="!bin.enabled" @click="setBin(true)">{{ t('app.save_restart') }}</n-button>
               </n-space>
             </n-space>
-            <p class="hint">{{ t('dbs.binlog_hint') }}</p>
+            <HintIcon><p class="hint">{{ t('dbs.binlog_hint') }}</p></HintIcon>
             <n-data-table v-if="bin.enabled" size="small" :columns="binCols" :data="[...bin.files].reverse()" :max-height="380" />
           </template>
         </n-tab-pane>

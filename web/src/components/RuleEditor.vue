@@ -161,10 +161,10 @@ const placeholderFor = (c: Cond) => t(`rules.examples.${c.field}`)
           <n-button size="tiny" quaternary :disabled="r.conditions.length === 1" @click="r.conditions.splice(i, 1)">✕</n-button>
         </div>
         <n-button size="small" dashed :disabled="r.conditions.length >= 10" @click="r.conditions.push(blank())">{{ t('rules.add_cond') }}</n-button>
-        <p class="hint">{{ t('rules.values_hint') }}</p>
+        <HintIcon><p class="hint">{{ t('rules.values_hint') }}</p></HintIcon>
       </template>
       <template v-else>
-        <p class="hint">{{ t('rules.code_hint') }}</p>
+        <HintIcon><p class="hint">{{ t('rules.code_hint') }}</p></HintIcon>
         <CodeEditor v-model="code" language="json" height="260px" />
         <n-alert v-if="codeErr" type="error" :show-icon="false" style="margin-top: 8px">{{ codeErr }}</n-alert>
       </template>

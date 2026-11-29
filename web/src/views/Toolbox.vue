@@ -202,7 +202,7 @@ onMounted(() => {
         <div v-for="j in junk" :key="j.key" class="junk">
           <n-checkbox :checked="junkSel.includes(j.key)" @update:checked="(v: boolean) => (junkSel = v ? [...junkSel, j.key] : junkSel.filter((k) => k !== j.key))">
             <b>{{ t(`tb.junk.${j.key}`) }}</b>
-            <div class="hint">{{ t(`tb.junk_hint.${j.key}`) }}</div>
+            <HintIcon><div class="hint">{{ t(`tb.junk_hint.${j.key}`) }}</div></HintIcon>
           </n-checkbox>
           <span>{{ bytes(j.size) }}<span v-if="j.count" class="hint"> · {{ j.count }}</span></span>
         </div>

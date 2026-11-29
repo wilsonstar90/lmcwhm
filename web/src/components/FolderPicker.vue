@@ -156,7 +156,7 @@ const rowProps = (x: FileEntry) => ({
           :max-height="380" class="list"
         />
       </div>
-      <p class="hint">{{ fileMode ? t('fp.hint_file') : t('fp.hint') }}</p>
+      <HintIcon><p class="hint">{{ fileMode ? t('fp.hint_file') : t('fp.hint') }}</p></HintIcon>
       <template #footer>
         <n-space justify="space-between" align="center" :wrap="false">
           <n-space align="center" :wrap="false">

@@ -221,7 +221,7 @@ const countryDetail = computed<DetailRow[]>(() => {
           v-else size="small" :columns="countryCols" :data="countryRows" :max-height="380"
           :row-key="(c: Count) => c.key" :row-props="(c: Count) => ({ style: 'cursor: pointer', onClick: () => (country = c.key) })"
         />
-        <p class="hint">{{ mapMode === 'block' ? t('tr.blocked_hint') : t('tr.visit_hint', { n: n(countryTotal) }) }}</p>
+        <HintIcon><p class="hint">{{ mapMode === 'block' ? t('tr.blocked_hint') : t('tr.visit_hint', { n: n(countryTotal) }) }}</p></HintIcon>
       </n-gi>
     </n-grid>
   </n-card>
@@ -247,7 +247,7 @@ const countryDetail = computed<DetailRow[]>(() => {
           <span class="pct">{{ (s.share * 100).toFixed(1) }}%</span>
         </div>
         <p v-if="!statusRows.length" class="hint">—</p>
-        <p class="hint">{{ t('tr.status_hint') }}</p>
+        <HintIcon><p class="hint">{{ t('tr.status_hint') }}</p></HintIcon>
       </n-card>
     </n-gi>
   </n-grid>

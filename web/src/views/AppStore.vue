@@ -288,14 +288,14 @@ const versionOptions = (a: CatalogApp) =>
         </n-space>
       </n-space>
       <n-data-table size="small" :columns="columns" :data="rows" :loading="loading" :row-key="(r: Row) => r.key" :scroll-x="1350" />
-      <p class="hint">{{ t('app.updates_hint') }}</p>
+      <HintIcon><p class="hint">{{ t('app.updates_hint') }}</p></HintIcon>
     </n-tab-pane>
     <n-tab-pane name="php" tab="PHP" display-directive="show:lazy"><PhpVersions ref="phpRef" @changed="load" /></n-tab-pane>
     <n-tab-pane v-for="k in kinds" :key="k" :name="k" :tab="t(`app.kinds.${k}`)">
       <n-grid cols="1 s:2 m:3" responsive="screen" :x-gap="12" :y-gap="12">
         <n-gi v-for="a in byKind[k]" :key="a.key">
           <n-card size="small" :title="a.name">
-            <p class="desc">{{ t(`app.desc.${a.key}`) }}</p>
+            <HintIcon><p class="desc">{{ t(`app.desc.${a.key}`) }}</p></HintIcon>
             <p v-if="a.min_mem_mb || a.amd64_only" class="desc warn">
               {{ [a.min_mem_mb ? t('app.min_mem', { n: a.min_mem_mb }) : '', a.amd64_only ? t('app.amd64_only') : ''].filter(Boolean).join(' · ') }}
             </p>
@@ -321,7 +321,7 @@ const versionOptions = (a: CatalogApp) =>
           <n-button text type="primary" style="margin-left: 8px" @click="copy(cred.password)">{{ t('common.copy') }}</n-button>
         </n-descriptions-item>
       </n-descriptions>
-      <p class="desc" style="margin-top: 12px">{{ t('app.loopback_hint') }}</p>
+      <HintIcon><p class="desc" style="margin-top: 12px">{{ t('app.loopback_hint') }}</p></HintIcon>
     </n-card>
   </n-modal>
 

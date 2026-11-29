@@ -301,7 +301,7 @@ const catOptions = computed(() => [
   </n-modal>
   <n-modal :show="showOverview" @update:show="(v: boolean) => (showOverview = v)">
     <n-card :title="t('ws.overview')" style="width: min(820px, calc(100vw - 24px))" closable @close="showOverview = false">
-      <p class="hint">{{ t('ws.overview_hint') }}</p>
+      <HintIcon><p class="hint">{{ t('ws.overview_hint') }}</p></HintIcon>
       <n-data-table size="small" :columns="statCols" :data="statRows" :scroll-x="560" />
     </n-card>
   </n-modal>
@@ -353,7 +353,7 @@ const catOptions = computed(() => [
     <n-card v-if="batchDlg" :title="t(`ws.batch.${batchDlg.action}`)" style="width: min(420px, calc(100vw - 32px))" closable @close="batchDlg = null">
       <template v-if="batchDlg.action === 'expiry'">
         <input v-model="batchDlg.date" type="date" class="date" />
-        <p class="hint">{{ t('ws.expiry_hint') }}</p>
+        <HintIcon><p class="hint">{{ t('ws.expiry_hint') }}</p></HintIcon>
       </template>
       <n-select v-else v-model:value="batchDlg.category" :options="categories.map((c) => ({ label: c, value: c }))" filterable tag :placeholder="t('ws.category_ph')" />
       <template #footer>

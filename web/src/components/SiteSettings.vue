@@ -384,7 +384,7 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
               <n-input v-model:value="newHosts" type="textarea" :rows="4" :placeholder="t('ss.hosts_ph')" class="grow" />
               <n-button type="primary" @click="addHosts">{{ t('ss.add') }}</n-button>
             </div>
-            <p class="hint">{{ t('ss.hosts_hint') }} <a class="op" @click="editingDomain = { id: site.id, tab: 'target' }">{{ t('dom.manage_domain') }}</a></p>
+            <HintIcon><p class="hint">{{ t('ss.hosts_hint') }} <a class="op" @click="editingDomain = { id: site.id, tab: 'target' }">{{ t('dom.manage_domain') }}</a></p></HintIcon>
             <n-data-table size="small" :columns="hostCols" :data="hostRows" :row-key="rowHost" :scroll-x="560" />
           </template>
 
@@ -395,7 +395,7 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
               <n-select v-model:value="bind.dir" :options="dirs.map((d) => ({ label: d, value: d }))" filterable tag :placeholder="t('ss.sub_dir')" style="width: 220px" />
               <n-button type="primary" :disabled="!bind.domain || !bind.dir" @click="addBinding">{{ t('ss.add') }}</n-button>
             </div>
-            <p class="hint">{{ t('ss.subdir_hint') }}</p>
+            <HintIcon><p class="hint">{{ t('ss.subdir_hint') }}</p></HintIcon>
             <n-empty v-if="!subdirs.length" />
             <table v-else class="simple">
               <thead><tr><th>{{ t('site.domain') }}</th><th>{{ t('ss.sub_dir') }}</th><th /></tr></thead>
@@ -411,21 +411,21 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
           <!-- 網站目錄 -->
           <template v-else-if="sec === 'dir'">
             <n-form label-placement="left" label-width="120">
-              <n-form-item :label="t('ss.root')" :feedback="t('ss.root_hint')">
+              <n-form-item :label="t('ss.root')" >
                 <n-input :value="site.root" readonly style="max-width: 360px" />
                 <n-button style="margin-left: 8px" @click="router.push({ path: '/files', query: { path: site.root } })">{{ t('ss.open_files') }}</n-button>
-              </n-form-item>
-              <n-form-item :label="t('ss.run_dir')" :feedback="t('ss.run_dir_hint')">
+              <template #feedback><HintIcon :text="t('ss.root_hint')" /></template></n-form-item>
+              <n-form-item :label="t('ss.run_dir')" >
                 <n-input v-model:value="runDir" style="max-width: 360px" placeholder="/public" />
                 <n-button type="primary" style="margin-left: 8px" @click="save({ run_dir: runDir === '/' ? '' : runDir }, t('ss.run_dir'))">{{ t('common.save') }}</n-button>
-              </n-form-item>
-              <n-form-item v-if="isPHP" :label="t('ss.basedir')" :feedback="t('ss.basedir_hint')">
+              <template #feedback><HintIcon :text="t('ss.run_dir_hint')" /></template></n-form-item>
+              <n-form-item v-if="isPHP" :label="t('ss.basedir')" >
                 <n-switch :value="a.open_basedir" @update:value="(v: boolean) => ((a.open_basedir = v), saveAdv(t('ss.basedir')))" />
-              </n-form-item>
-              <n-form-item :label="t('ss.access_log')" :feedback="t('ss.access_log_hint')">
+              <template #feedback><HintIcon :text="t('ss.basedir_hint')" /></template></n-form-item>
+              <n-form-item :label="t('ss.access_log')" >
                 <n-switch :value="!a.no_access_log" @update:value="(v: boolean) => ((a.no_access_log = !v), saveAdv(t('ss.access_log')))" />
-              </n-form-item>
-              <n-form-item :label="t('ss.password')" :feedback="t('ss.password_hint')">
+              <template #feedback><HintIcon :text="t('ss.access_log_hint')" /></template></n-form-item>
+              <n-form-item :label="t('ss.password')" >
                 <n-space vertical>
                   <n-switch :value="authOn" @update:value="setAuth" />
                   <n-space v-if="authOn && a.basic_auth">
@@ -434,7 +434,7 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
                     <n-button type="primary" @click="saveAdv(t('ss.password'))">{{ t('common.save') }}</n-button>
                   </n-space>
                 </n-space>
-              </n-form-item>
+              <template #feedback><HintIcon :text="t('ss.password_hint')" /></template></n-form-item>
             </n-form>
           </template>
 
@@ -443,14 +443,14 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
             <n-tabs type="card" size="small">
               <n-tab-pane name="ip" :tab="t('ss.ip_rules')">
                 <n-form label-placement="top">
-                  <n-form-item :label="t('adv.allow_ips')" :feedback="t('adv.allow_ips_hint')"><n-dynamic-tags v-model:value="a.allow_ips" /></n-form-item>
+                  <n-form-item :label="t('adv.allow_ips')" ><n-dynamic-tags v-model:value="a.allow_ips" /><template #feedback><HintIcon :text="t('adv.allow_ips_hint')" /></template></n-form-item>
                   <n-form-item :label="t('adv.deny_ips')"><n-dynamic-tags v-model:value="a.deny_ips" /></n-form-item>
-                  <n-form-item :label="t('adv.deny_ua')" :feedback="t('adv.deny_ua_hint')"><n-dynamic-tags v-model:value="a.deny_ua" /></n-form-item>
+                  <n-form-item :label="t('adv.deny_ua')" ><n-dynamic-tags v-model:value="a.deny_ua" /><template #feedback><HintIcon :text="t('adv.deny_ua_hint')" /></template></n-form-item>
                 </n-form>
                 <n-button type="primary" @click="saveAdv(t('ss.access'))">{{ t('common.save') }}</n-button>
               </n-tab-pane>
               <n-tab-pane name="dirs" :tab="t('ss.dir_auth')">
-                <p class="hint">{{ t('ss.dir_auth_hint') }}</p>
+                <HintIcon><p class="hint">{{ t('ss.dir_auth_hint') }}</p></HintIcon>
                 <n-dynamic-input v-model:value="a.auth_dirs" :on-create="() => ({ name: '', path: '/admin/', user: 'admin', password: '' })">
                   <template #default="{ value }">
                     <div class="row wrap">
@@ -473,15 +473,15 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
               <n-form-item :label="t('ss.plan')">
                 <n-select :value="plan" :options="Object.keys(plans).map((k) => ({ label: t(`ss.plans.${k}`), value: k }))" style="width: 220px" @update:value="applyPlan" />
               </n-form-item>
-              <n-form-item :label="t('ss.server_conn')" :feedback="t('ss.server_conn_hint')"><n-input-number v-model:value="a.server_conn" :min="0" :max="1000000" style="width: 200px" /></n-form-item>
-              <n-form-item :label="t('ss.ip_conn')" :feedback="t('ss.ip_conn_hint')"><n-input-number v-model:value="a.conn_limit" :min="0" :max="100000" style="width: 200px" /></n-form-item>
-              <n-form-item :label="t('ss.rate')" :feedback="t('ss.rate_hint')"><n-input-number v-model:value="a.limit_rate_kb" :min="0" :max="10000000" style="width: 200px"><template #suffix>KB/s</template></n-input-number></n-form-item>
-              <n-form-item :label="t('adv.rate')" :feedback="t('adv.rate_hint')">
+              <n-form-item :label="t('ss.server_conn')" ><n-input-number v-model:value="a.server_conn" :min="0" :max="1000000" style="width: 200px" /><template #feedback><HintIcon :text="t('ss.server_conn_hint')" /></template></n-form-item>
+              <n-form-item :label="t('ss.ip_conn')" ><n-input-number v-model:value="a.conn_limit" :min="0" :max="100000" style="width: 200px" /><template #feedback><HintIcon :text="t('ss.ip_conn_hint')" /></template></n-form-item>
+              <n-form-item :label="t('ss.rate')" ><n-input-number v-model:value="a.limit_rate_kb" :min="0" :max="10000000" style="width: 200px"><template #suffix>KB/s</template></n-input-number><template #feedback><HintIcon :text="t('ss.rate_hint')" /></template></n-form-item>
+              <n-form-item :label="t('adv.rate')" >
                 <n-space align="center">
                   <n-input-number v-model:value="a.rate_limit" :min="0" :max="10000" style="width: 130px"><template #suffix>r/s</template></n-input-number>
                   <span>{{ t('adv.burst') }}</span><n-input-number v-model:value="a.rate_burst" :min="0" :max="100000" style="width: 110px" />
                 </n-space>
-              </n-form-item>
+              <template #feedback><HintIcon :text="t('adv.rate_hint')" /></template></n-form-item>
               <n-form-item label=" "><n-button type="primary" @click="saveAdv(t('ss.traffic'))">{{ t('ss.save_apply') }}</n-button></n-form-item>
             </n-form>
           </template>
@@ -498,7 +498,7 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
               <n-button type="primary" @click="save({ rewrite }, t('ss.rewrite'))">{{ t('common.save') }}</n-button>
               <n-button @click="saveTemplate">{{ t('ss.rw_save_tpl') }}</n-button>
             </n-space>
-            <ul class="hint"><li>{{ t('ss.rw_hint1') }}</li><li>{{ t('ss.rw_hint2') }}</li></ul>
+            <HintIcon><ul class="hint"><li>{{ t('ss.rw_hint1') }}</li><li>{{ t('ss.rw_hint2') }}</li></ul></HintIcon>
           </template>
 
           <!-- 默認文檔 -->
@@ -507,15 +507,15 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
               <n-input v-model:value="indexText" type="textarea" :rows="8" style="max-width: 420px" />
               <n-button type="primary" @click="save({ index_files: indexText.split(/\s+/).filter(Boolean) }, t('ss.index'))">{{ t('common.save') }}</n-button>
             </div>
-            <ul class="hint"><li>{{ t('ss.index_hint') }}</li></ul>
+            <HintIcon><ul class="hint"><li>{{ t('ss.index_hint') }}</li></ul></HintIcon>
           </template>
 
           <!-- 配置文件 -->
           <template v-else-if="sec === 'config'">
-            <p class="hint">{{ t('ss.custom_hint') }}</p>
+            <HintIcon><p class="hint">{{ t('ss.custom_hint') }}</p></HintIcon>
             <CodeEditor v-model="custom" language="nginx" height="200px" placeholder="add_header X-Frame-Options SAMEORIGIN;" @save="save({ custom_conf: custom }, t('ss.config'))" />
             <n-button type="primary" style="margin: 8px 0 16px" @click="save({ custom_conf: custom }, t('ss.config'))">{{ t('common.save') }}</n-button>
-            <p class="hint">{{ t('ss.generated') }}</p>
+            <HintIcon><p class="hint">{{ t('ss.generated') }}</p></HintIcon>
             <CodeEditor :model-value="vhost" language="nginx" height="320px" readonly />
           </template>
 
@@ -535,20 +535,20 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
           <!-- PHP -->
           <template v-else-if="sec === 'php'">
             <n-form label-placement="left" label-width="120">
-              <n-form-item :label="t('site.php_version')" :feedback="t('site.php_switch_hint')">
+              <n-form-item :label="t('site.php_version')" >
                 <n-select v-model:value="php" :options="phpOptions" style="width: 200px" />
                 <n-button type="primary" style="margin-left: 8px" :disabled="php === site.php_version" @click="save({ php_version: php }, 'PHP ' + php)">{{ t('ss.switch') }}</n-button>
-              </n-form-item>
-              <n-form-item :label="t('adv.php_pool')" :feedback="t('adv.php_pool_hint')">
+              <template #feedback><HintIcon :text="t('site.php_switch_hint')" /></template></n-form-item>
+              <n-form-item :label="t('adv.php_pool')" >
                 <n-space vertical>
                   <n-checkbox v-model:checked="a.php_pool_auto">{{ t('adv.php_auto') }}</n-checkbox>
                   <n-select v-model:value="a.php_pool" :options="[{ label: 'Low', value: 'low' }, { label: 'Busy', value: 'busy' }]" style="width: 180px" />
                   <n-button type="primary" size="small" @click="saveAdv(t('adv.php_pool'))">{{ t('common.save') }}</n-button>
                 </n-space>
-              </n-form-item>
+              <template #feedback><HintIcon :text="t('adv.php_pool_hint')" /></template></n-form-item>
             </n-form>
             <h4>Composer</h4>
-            <p class="hint">{{ t('site.composer_hint') }}</p>
+            <HintIcon><p class="hint">{{ t('site.composer_hint') }}</p></HintIcon>
             <n-space>
               <n-button v-for="c in ['install', 'update', 'dump-autoload', 'validate', 'outdated']" :key="c" size="small" @click="composer(c)">composer {{ c }}</n-button>
             </n-space>
@@ -563,7 +563,7 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
                 </n-form-item>
                 <n-form-item :label="t('site.app_port')"><n-input-number v-model:value="proj.port" :min="1024" :max="65535" :show-button="false" style="width: 140px" /></n-form-item>
               </n-space>
-              <n-form-item :label="t('site.command')" :feedback="t('site.command_hint')"><n-input v-model:value="proj.command" type="textarea" :rows="2" /></n-form-item>
+              <n-form-item :label="t('site.command')" ><n-input v-model:value="proj.command" type="textarea" :rows="2" /><template #feedback><HintIcon :text="t('site.command_hint')" /></template></n-form-item>
               <n-space>
                 <n-button type="primary" @click="save({ runtime_version: proj.runtime, command: proj.command, app_port: proj.port }, t('site.tab_project'))">{{ t('common.save') }}</n-button>
                 <n-popconfirm @positive-click="rollbackProject">
@@ -576,7 +576,7 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
 
           <!-- 重定向 -->
           <template v-else-if="sec === 'redirect'">
-            <p class="hint">{{ t('ss.redirect_hint') }}</p>
+            <HintIcon><p class="hint">{{ t('ss.redirect_hint') }}</p></HintIcon>
             <n-dynamic-input v-model:value="a.redirects" :on-create="() => ({ from: '/', to: 'https://', code: 301, keep_path: false })">
               <template #default="{ value }">
                 <div class="row wrap">
@@ -588,21 +588,21 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
               </template>
             </n-dynamic-input>
             <n-button type="primary" style="margin-top: 8px" @click="saveAdv(t('ss.redirect'))">{{ t('common.save') }}</n-button>
-            <p class="hint" style="margin-top: 12px">{{ t('ss.redirect_domain') }} <a class="op" @click="router.push('/domains')">{{ t('ss.go_domains') }}</a></p>
+            <HintIcon><p class="hint" style="margin-top: 12px">{{ t('ss.redirect_domain') }} <a class="op" @click="router.push('/domains')">{{ t('ss.go_domains') }}</a></p></HintIcon>
           </template>
 
           <!-- 反向代理 -->
           <template v-else-if="sec === 'proxy'">
             <n-space style="margin-bottom: 8px"><n-button type="primary" @click="editProxy(-1)">{{ t('ss.proxy_add') }}</n-button></n-space>
             <n-data-table size="small" :columns="proxyCols" :data="a.proxies ?? []" :scroll-x="600" />
-            <p class="hint" style="margin-top: 8px">{{ t('ss.proxy_hint') }}</p>
+            <HintIcon><p class="hint" style="margin-top: 8px">{{ t('ss.proxy_hint') }}</p></HintIcon>
           </template>
 
           <!-- 防盜鏈 -->
           <template v-else-if="sec === 'hotlink'">
             <n-form label-placement="left" label-width="130">
-              <n-form-item :label="t('ss.hl_ext')" :feedback="t('ss.hl_ext_hint')"><n-dynamic-tags v-model:value="a.hotlink_ext" /></n-form-item>
-              <n-form-item :label="t('ss.hl_domains')" :feedback="t('adv.hotlink_hint')"><n-dynamic-tags v-model:value="a.hotlink" /></n-form-item>
+              <n-form-item :label="t('ss.hl_ext')" ><n-dynamic-tags v-model:value="a.hotlink_ext" /><template #feedback><HintIcon :text="t('ss.hl_ext_hint')" /></template></n-form-item>
+              <n-form-item :label="t('ss.hl_domains')" ><n-dynamic-tags v-model:value="a.hotlink" /><template #feedback><HintIcon :text="t('adv.hotlink_hint')" /></template></n-form-item>
               <n-form-item :label="t('ss.hl_empty')"><n-checkbox :checked="!a.hotlink_deny_empty" @update:checked="(v: boolean) => (a.hotlink_deny_empty = !v)">{{ t('ss.hl_empty_label') }}</n-checkbox></n-form-item>
               <n-form-item label=" "><n-button type="primary" @click="saveAdv(t('ss.hotlink'))">{{ t('common.save') }}</n-button></n-form-item>
             </n-form>
@@ -612,7 +612,7 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
           <template v-else-if="sec === 'tamper'">
             <n-alert v-if="tampers === null" type="info" :show-icon="false">{{ t('ss.no_perm') }}</n-alert>
             <template v-else>
-              <p class="hint">{{ t('ss.tamper_hint') }}</p>
+              <HintIcon><p class="hint">{{ t('ss.tamper_hint') }}</p></HintIcon>
               <n-empty v-if="!siteTampers.length" :description="t('ss.tamper_none')"><template #extra><n-button type="primary" @click="tamperCreate">{{ t('ss.tamper_create') }}</n-button></template></n-empty>
               <table v-else class="simple">
                 <thead><tr><th>{{ t('ss.path') }}</th><th>{{ t('ss.mode') }}</th><th>{{ t('common.status') }}</th><th /></tr></thead>
@@ -659,14 +659,14 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
                   <n-tag v-if="siteProbe" size="small" :type="siteProbe.state === 'up' ? 'success' : siteProbe.state === 'down' ? 'error' : 'default'">{{ siteProbe.state }} · {{ siteProbe.latency }} ms</n-tag>
                 </n-space>
               </n-form-item>
-              <n-form-item :label="t('ss.expiry')" :feedback="t('ss.expiry_hint')">
+              <n-form-item :label="t('ss.expiry')" >
                 <n-space align="center">
                   <input type="date" class="date" :value="expiry ? new Date(expiry).toISOString().slice(0, 10) : ''" @change="(e) => (expiry = (e.target as HTMLInputElement).valueAsNumber || null)" />
                   <n-button type="primary" @click="save({ expires_at: expiry ? Math.floor(expiry / 1000) + 86399 : 0 }, t('ss.expiry'))">{{ t('common.save') }}</n-button>
                   <n-button v-if="site.expires_at" @click="(expiry = null), save({ expires_at: 0 }, t('ss.expiry'))">{{ t('ss.forever') }}</n-button>
                 </n-space>
-              </n-form-item>
-              <n-form-item :label="t('ss.ssl_alert')"><span class="hint">{{ t('ss.ssl_alert_hint') }} <a class="op" @click="router.push('/alerts')">{{ t('ss.go_alerts') }}</a></span></n-form-item>
+              <template #feedback><HintIcon :text="t('ss.expiry_hint')" /></template></n-form-item>
+              <n-form-item :label="t('ss.ssl_alert')"><HintIcon><span class="hint">{{ t('ss.ssl_alert_hint') }} <a class="op" @click="router.push('/alerts')">{{ t('ss.go_alerts') }}</a></span></HintIcon></n-form-item>
             </n-form>
           </template>
 
@@ -710,9 +710,9 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
     <n-card v-if="proxyEdit" :title="proxyEdit.i < 0 ? t('ss.proxy_add') : t('common.edit')" style="width: min(480px, calc(100vw - 32px))" closable @close="proxyEdit = null">
       <n-form label-placement="top">
         <n-form-item :label="t('ss.name')"><n-input v-model:value="proxyEdit.p.name" /></n-form-item>
-        <n-form-item :label="t('ss.path')" :feedback="t('ss.proxy_path_hint')"><n-input v-model:value="proxyEdit.p.path" /></n-form-item>
+        <n-form-item :label="t('ss.path')" ><n-input v-model:value="proxyEdit.p.path" /><template #feedback><HintIcon :text="t('ss.proxy_path_hint')" /></template></n-form-item>
         <n-form-item :label="t('ss.target')"><n-input v-model:value="proxyEdit.p.target" placeholder="http://127.0.0.1:3000" /></n-form-item>
-        <n-form-item :label="t('ss.send_host')" :feedback="t('ss.send_host_hint')"><n-input v-model:value="proxyEdit.p.host" placeholder="$host" /></n-form-item>
+        <n-form-item :label="t('ss.send_host')" ><n-input v-model:value="proxyEdit.p.host" placeholder="$host" /><template #feedback><HintIcon :text="t('ss.send_host_hint')" /></template></n-form-item>
       </n-form>
       <n-space justify="end"><n-button @click="proxyEdit = null">{{ t('common.cancel') }}</n-button><n-button type="primary" @click="saveProxy">{{ t('common.save') }}</n-button></n-space>
     </n-card>

@@ -108,11 +108,11 @@ const ready = computed(() => !!edit.value && edit.value.listen > 0 && edit.value
     <n-button @click="load">{{ t('common.refresh') }}</n-button>
   </n-space>
   <n-data-table size="small" :columns="columns" :data="items" :loading="loading" :row-key="(f: PortForward) => f.id" :scroll-x="1100" />
-  <ul class="notes">
+  <HintIcon><ul class="notes">
     <li>{{ t('fwd.note_proto') }}</li>
     <li>{{ t('fwd.note_firewall') }}</li>
     <li>{{ t('fwd.note_remote') }}</li>
-  </ul>
+  </ul></HintIcon>
 
   <n-modal :show="!!edit" @update:show="(v: boolean) => !v && (edit = null)">
     <n-card v-if="edit" :title="edit.id ? t('common.edit') : t('fwd.add')" style="width: min(560px, calc(100vw - 32px))" closable @close="edit = null">
@@ -147,9 +147,9 @@ const ready = computed(() => !!edit.value && edit.value.listen > 0 && edit.value
             <n-input-number v-model:value="edit.target_port" :min="1" :max="65535" :show-button="false" style="width: 120px" />
           </n-form-item>
         </n-space>
-        <n-form-item :label="t('fw.source')" :feedback="t('fw.source_hint')">
+        <n-form-item :label="t('fw.source')" >
           <n-input v-model:value="edit.source" :placeholder="t('fw.anywhere')" />
-        </n-form-item>
+        <template #feedback><HintIcon :text="t('fw.source_hint')" /></template></n-form-item>
         <n-form-item :label="t('site.remark')"><n-input v-model:value="edit.remark" /></n-form-item>
       </n-form>
       <template #footer>

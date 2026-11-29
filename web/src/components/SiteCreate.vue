@@ -109,9 +109,9 @@ async function submit() {
         <n-form-item :label="t('site.domain')">
           <n-input v-model:value="f.domain" placeholder="example.com" />
         </n-form-item>
-        <n-form-item :label="t('site.aliases')" :feedback="t('site.aliases_hint')">
+        <n-form-item :label="t('site.aliases')" >
           <n-input v-model:value="f.aliases" type="textarea" :rows="2" placeholder="www.example.com" />
-        </n-form-item>
+        <template #feedback><HintIcon :text="t('site.aliases_hint')" /></template></n-form-item>
         <n-space>
           <n-form-item :label="t('site.type')">
             <n-radio-group v-model:value="f.type">
@@ -140,33 +140,33 @@ async function submit() {
             <n-form-item :label="t('site.runtime_version')">
               <n-select v-model:value="f.runtime_version" :options="runtimeOptions" style="width: 180px" />
             </n-form-item>
-            <n-form-item :label="t('site.app_port')" :feedback="t('site.app_port_hint')">
+            <n-form-item :label="t('site.app_port')" >
               <n-input-number v-model:value="f.app_port" :min="1024" :max="65535" :show-button="false" :placeholder="t('site.auto')" style="width: 140px" />
-            </n-form-item>
+            <template #feedback><HintIcon :text="t('site.app_port_hint')" /></template></n-form-item>
           </n-space>
-          <n-form-item :label="t('site.command')" :feedback="t('site.command_hint')">
+          <n-form-item :label="t('site.command')" >
             <n-input v-model:value="f.command" :placeholder="defaultCommand[f.type]" />
-          </n-form-item>
+          <template #feedback><HintIcon :text="t('site.command_hint')" /></template></n-form-item>
         </template>
         <template v-if="f.type === 'proxy'">
-          <n-form-item :label="t('site.proxy_target')" :feedback="f.passthrough ? t('site.passthrough_hint') : t('site.proxy_target_hint')">
+          <n-form-item :label="t('site.proxy_target')" >
             <n-input v-model:value="f.proxy_target" :placeholder="f.passthrough ? '127.0.0.1:8443' : 'http://127.0.0.1:8081'" />
-          </n-form-item>
+          <template #feedback><HintIcon :text="f.passthrough ? t('site.passthrough_hint') : t('site.proxy_target_hint')" /></template></n-form-item>
           <n-checkbox v-model:checked="f.passthrough" style="margin-bottom: 12px">{{ t('site.passthrough') }}</n-checkbox>
         </template>
-        <n-form-item :label="t('site.dns')" :feedback="hasCF ? t('site.dns_hint') : t('site.need_cf')">
+        <n-form-item :label="t('site.dns')" >
           <n-space align="center">
             <n-switch v-model:value="f.dns" :disabled="!hasCF" />
             <n-checkbox v-if="f.dns" v-model:checked="f.dns_proxied">{{ t('site.cf_proxied') }}</n-checkbox>
           </n-space>
-        </n-form-item>
-        <n-form-item label="SSL" :feedback="f.ssl === 'http' ? t('site.ssl_http_hint') : f.ssl === 'dns' ? t('site.ssl_dns_hint') : ''">
+        <template #feedback><HintIcon :text="hasCF ? t('site.dns_hint') : t('site.need_cf')" /></template></n-form-item>
+        <n-form-item label="SSL" >
           <n-radio-group v-model:value="f.ssl" :disabled="f.type === 'proxy' && f.passthrough">
             <n-radio-button value="none">{{ t('site.ssl_none') }}</n-radio-button>
             <n-radio-button value="http">HTTP-01</n-radio-button>
             <n-radio-button value="dns" :disabled="!hasCF">DNS-01 (Cloudflare)</n-radio-button>
           </n-radio-group>
-        </n-form-item>
+        <template #feedback><HintIcon :text="f.ssl === 'http' ? t('site.ssl_http_hint') : f.ssl === 'dns' ? t('site.ssl_dns_hint') : ''" /></template></n-form-item>
         <n-space v-if="f.ssl !== 'none'">
           <n-checkbox v-model:checked="f.force_https">{{ t('site.force_https') }}</n-checkbox>
           <n-checkbox v-if="f.ssl === 'dns'" v-model:checked="f.wildcard">{{ t('site.wildcard') }}</n-checkbox>

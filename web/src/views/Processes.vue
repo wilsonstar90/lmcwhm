@@ -95,22 +95,22 @@ const cols = computed<DataTableColumns<Proc>>(() => [
 <template>
   <n-space justify="space-between" style="margin-bottom: 12px">
     <n-button type="primary" @click="f = { id: 0, name: '', command: '', dir: '/', user: 'root', env: [], remark: '' } as unknown as Proc">{{ t('proc.new') }}</n-button>
-    <span class="hint">{{ t('proc.intro') }}</span>
+    <HintIcon><span class="hint">{{ t('proc.intro') }}</span></HintIcon>
   </n-space>
   <n-data-table size="small" :columns="cols" :data="procs" :row-key="(p: Proc) => p.id" :scroll-x="1200" />
 
   <n-modal :show="!!f" @update:show="(v: boolean) => !v && (f = null)">
     <n-card v-if="f" :title="f.id ? t('common.edit') : t('proc.new')" style="width: min(620px, calc(100vw - 32px))" closable @close="f = null">
       <n-form label-placement="top">
-        <n-form-item :label="t('proc.name')" :feedback="t('proc.name_hint')"><n-input v-model:value="f.name" placeholder="queue-worker" /></n-form-item>
-        <n-form-item :label="t('proc.command')" :feedback="t('proc.command_hint')">
+        <n-form-item :label="t('proc.name')" ><n-input v-model:value="f.name" placeholder="queue-worker" /><template #feedback><HintIcon :text="t('proc.name_hint')" /></template></n-form-item>
+        <n-form-item :label="t('proc.command')" >
           <CodeEditor v-model="f.command" language="shell" height="140px" placeholder="exec php artisan queue:work" />
-        </n-form-item>
+        <template #feedback><HintIcon :text="t('proc.command_hint')" /></template></n-form-item>
         <n-space>
           <n-form-item :label="t('proc.dir')"><div style="width: 320px"><PathInput v-model:value="f.dir" /></div></n-form-item>
           <n-form-item :label="t('proc.user')"><n-input v-model:value="f.user" style="width: 140px" /></n-form-item>
         </n-space>
-        <n-form-item :label="t('proc.env')" :feedback="t('proc.env_hint')"><n-dynamic-tags v-model:value="f.env" /></n-form-item>
+        <n-form-item :label="t('proc.env')" ><n-dynamic-tags v-model:value="f.env" /><template #feedback><HintIcon :text="t('proc.env_hint')" /></template></n-form-item>
         <n-form-item :label="t('site.remark')"><n-input v-model:value="f.remark" /></n-form-item>
       </n-form>
       <template #footer>

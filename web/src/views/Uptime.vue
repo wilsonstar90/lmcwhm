@@ -108,7 +108,7 @@ const cols = computed<DataTableColumns<Probe>>(() => [
 <template>
   <n-space justify="space-between" style="margin-bottom: 12px">
     <n-button type="primary" @click="openNew">{{ t('probe.new') }}</n-button>
-    <span class="hint">{{ t('probe.alert_hint') }}</span>
+    <HintIcon><span class="hint">{{ t('probe.alert_hint') }}</span></HintIcon>
   </n-space>
   <n-data-table size="small" :columns="cols" :data="probes" :row-key="(p: Probe) => p.id" :scroll-x="1100" />
 
@@ -121,10 +121,10 @@ const cols = computed<DataTableColumns<Probe>>(() => [
           </n-radio-group>
         </n-form-item>
         <n-form-item :label="t('probe.name')"><n-input v-model:value="f.name" /></n-form-item>
-        <n-form-item :label="t('probe.target')" :feedback="t(`probe.target_hint.${f.type}`)"><n-input v-model:value="f.target" /></n-form-item>
+        <n-form-item :label="t('probe.target')" ><n-input v-model:value="f.target" /><template #feedback><HintIcon :text="t(`probe.target_hint.${f.type}`)" /></template></n-form-item>
         <template v-if="f.type === 'http'">
-          <n-form-item :label="t('probe.keyword')" :feedback="t('probe.keyword_hint')"><n-input v-model:value="f.keyword" /></n-form-item>
-          <n-form-item :label="t('probe.expect')" :feedback="t('probe.expect_hint')"><n-input-number v-model:value="f.expect_status" :min="0" :max="599" style="width: 120px" /></n-form-item>
+          <n-form-item :label="t('probe.keyword')" ><n-input v-model:value="f.keyword" /><template #feedback><HintIcon :text="t('probe.keyword_hint')" /></template></n-form-item>
+          <n-form-item :label="t('probe.expect')" ><n-input-number v-model:value="f.expect_status" :min="0" :max="599" style="width: 120px" /><template #feedback><HintIcon :text="t('probe.expect_hint')" /></template></n-form-item>
         </template>
         <n-space>
           <n-form-item :label="t('probe.interval')"><n-input-number v-model:value="f.interval" :min="30" :max="86400" style="width: 130px"><template #suffix>s</template></n-input-number></n-form-item>

@@ -113,7 +113,7 @@ const zoneCols: DataTableColumns<Zone> = [
 </script>
 
 <template>
-  <n-alert type="info" :show-icon="false" style="margin-bottom: 16px">{{ t('fw.sync_scope') }}</n-alert>
+  <HintIcon><n-alert type="info" :show-icon="false" style="margin-bottom: 16px">{{ t('fw.sync_scope') }}</n-alert></HintIcon>
 
   <n-card size="small" :title="t('fw.sync')">
     <template #header-extra>
@@ -132,7 +132,7 @@ const zoneCols: DataTableColumns<Zone> = [
     <template #header-extra>
       <n-tag size="small" :type="fw?.has_linode_token ? 'success' : 'default'">{{ fw?.has_linode_token ? t('apis.set') : t('apis.not_set') }}</n-tag>
     </template>
-    <p class="hint" style="margin-top: 0">{{ t('fw.linode_intro') }}</p>
+    <HintIcon><p class="hint" style="margin-top: 0">{{ t('fw.linode_intro') }}</p></HintIcon>
     <n-space v-if="fw && !fw.has_linode_token" align="center" style="margin-top: 10px">
       <span>{{ t('apis.need_token', { name: 'Linode' }) }}</span>
       <n-button size="small" @click="toSettings">{{ t('apis.open') }} →</n-button>
@@ -148,7 +148,7 @@ const zoneCols: DataTableColumns<Zone> = [
         <n-checkbox :checked="fw.linode_sync" :disabled="!fw.linode_firewall" @update:checked="(v: boolean) => saveCfg({ linode_sync: v })">{{ t('fw.linode_sync2') }}</n-checkbox>
         <n-checkbox :checked="fw.linode_ports" :disabled="!fw.linode_firewall" @update:checked="(v: boolean) => saveCfg({ linode_ports: v })">{{ t('fw.linode_ports', { ports: fw.protected_ports.join(', ') }) }}</n-checkbox>
       </n-space>
-      <p v-if="chosen" class="hint">{{ t('fw.linode_rules', { n: chosen.rules.inbound.length, policy: chosen.rules.inbound_policy }) }}</p>
+      <HintIcon v-if="chosen"><p class="hint">{{ t('fw.linode_rules', { n: chosen.rules.inbound.length, policy: chosen.rules.inbound_policy }) }}</p></HintIcon>
     </template>
   </n-card>
 
@@ -162,7 +162,7 @@ const zoneCols: DataTableColumns<Zone> = [
     </n-space>
     <template v-else-if="fw">
       <n-checkbox :checked="fw.cf_sync" @update:checked="(v: boolean) => saveCfg({ cf_sync: v })">{{ t('fw.cf_sync2') }}</n-checkbox>
-      <p class="hint">{{ t('fw.cf_hint') }}</p>
+      <HintIcon><p class="hint">{{ t('fw.cf_hint') }}</p></HintIcon>
       <n-alert v-if="cfErr" type="warning" :show-icon="false" style="margin: 8px 0">{{ cfErr }}</n-alert>
       <n-data-table size="small" :columns="zoneCols" :data="zones" :loading="cfLoading" :row-key="(z: Zone) => z.id" style="margin-top: 8px" />
     </template>

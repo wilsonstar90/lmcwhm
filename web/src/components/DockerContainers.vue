@@ -198,19 +198,19 @@ async function create() {
           <n-gi><n-form-item :label="t('docker.image')"><n-input v-model:value="f.image" placeholder="nginx:latest" /></n-form-item></n-gi>
           <n-gi><n-form-item :label="t('docker.name')"><n-input v-model:value="f.name" :placeholder="t('docker.optional')" /></n-form-item></n-gi>
           <n-gi>
-            <n-form-item :label="t('docker.ports')" :feedback="t('docker.ports_hint')">
+            <n-form-item :label="t('docker.ports')" >
               <n-input v-model:value="f.ports" type="textarea" :rows="3" placeholder="127.0.0.1:8081:80" />
-            </n-form-item>
+            <template #feedback><HintIcon :text="t('docker.ports_hint')" /></template></n-form-item>
           </n-gi>
           <n-gi span="1 s:2">
-            <n-form-item :label="t('docker.volumes')" :feedback="t('docker.volumes_hint')">
+            <n-form-item :label="t('docker.volumes')" >
               <DockerVolumes v-model:value="f.volumes" />
-            </n-form-item>
+            <template #feedback><HintIcon :text="t('docker.volumes_hint')" /></template></n-form-item>
           </n-gi>
           <n-gi>
-            <n-form-item :label="t('docker.env')" :feedback="t('docker.env_hint')">
+            <n-form-item :label="t('docker.env')" >
               <n-input v-model:value="f.env" type="textarea" :rows="3" placeholder="TZ=Asia/Hong_Kong" />
-            </n-form-item>
+            <template #feedback><HintIcon :text="t('docker.env_hint')" /></template></n-form-item>
           </n-gi>
           <n-gi>
             <n-form-item :label="t('docker.restart_policy')"><n-select v-model:value="f.restart" :options="restartOptions" /></n-form-item>

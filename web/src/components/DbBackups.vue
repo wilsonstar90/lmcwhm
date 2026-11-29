@@ -144,7 +144,7 @@ const columns = computed<DataTableColumns<Rec>>(() => [
         :max-height="420"
         :pagination="items.length > 20 ? { pageSize: 20 } : false"
       />
-      <p class="note">• {{ t('dbb.cron_hint') }} <a class="link" @click="router.push({ name: 'cron' }); emit('close')">{{ t('dbb.cron_link') }}</a></p>
+      <HintIcon><p class="note">• {{ t('dbb.cron_hint') }} <a class="link" @click="router.push({ name: 'cron' }); emit('close')">{{ t('dbb.cron_link') }}</a></p></HintIcon>
     </n-card>
   </n-modal>
 </template>

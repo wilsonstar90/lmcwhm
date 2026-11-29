@@ -225,14 +225,14 @@ const evRowProps = (e: Ev) => ({ style: 'cursor: pointer', onClick: () => openEv
           <n-form-item :label="t('alert.to')"><n-dynamic-tags v-model:value="cf.config.to" /></n-form-item>
         </template>
         <template v-else-if="cf.kind === 'telegram'">
-          <n-form-item label="Bot token" :feedback="t('alert.tg_hint')"><n-input v-model:value="cf.config.bot_token" type="password" show-password-on="click" placeholder="123456:ABC..." /></n-form-item>
+          <n-form-item label="Bot token" ><n-input v-model:value="cf.config.bot_token" type="password" show-password-on="click" placeholder="123456:ABC..." /><template #feedback><HintIcon :text="t('alert.tg_hint')" /></template></n-form-item>
           <n-form-item label="Chat ID"><n-input v-model:value="cf.config.chat_id" /></n-form-item>
         </template>
         <template v-else-if="cf.kind === 'app_push'">
           <PushDevices v-model="cf.config.device_ids" />
         </template>
         <template v-else>
-          <n-form-item :label="t('alert.webhook_url')" :feedback="cf.kind === 'webhook' ? t('alert.webhook_hint') : ''"><n-input v-model:value="cf.config.url" placeholder="https://" /></n-form-item>
+          <n-form-item :label="t('alert.webhook_url')" ><n-input v-model:value="cf.config.url" placeholder="https://" /><template #feedback><HintIcon :text="cf.kind === 'webhook' ? t('alert.webhook_hint') : ''" /></template></n-form-item>
           <n-form-item v-if="cf.kind === 'dingtalk'" :label="t('alert.sign_secret')"><n-input v-model:value="cf.config.secret" type="password" show-password-on="click" placeholder="SEC..." /></n-form-item>
         </template>
         <n-form-item :label="t('alert.enabled')"><n-switch v-model:value="cf.enabled" /></n-form-item>
@@ -255,9 +255,9 @@ const evRowProps = (e: Ev) => ({ style: 'cursor: pointer', onClick: () => openEv
             <n-input-number v-model:value="rf.params[p]" :min="p === 'threshold' && rf.kind === 'load' ? 0.1 : 1" :step="p === 'threshold' && rf.kind === 'load' ? 0.5 : 1" style="width: 130px" />
           </n-form-item>
         </n-space>
-        <p class="hint" style="margin-top: -8px">{{ describe(rf) }}</p>
+        <HintIcon><p class="hint" style="margin-top: -8px">{{ describe(rf) }}</p></HintIcon>
         <n-form-item :label="t('alert.channels')"><n-select v-model:value="rf.channels" multiple :options="channels.map((c) => ({ label: c.name, value: c.id }))" /></n-form-item>
-        <n-form-item :label="t('alert.cooldown')" :feedback="t('alert.cooldown_hint')"><n-input-number v-model:value="rf.cooldown" :min="1" :max="10080" style="width: 140px" /></n-form-item>
+        <n-form-item :label="t('alert.cooldown')" ><n-input-number v-model:value="rf.cooldown" :min="1" :max="10080" style="width: 140px" /><template #feedback><HintIcon :text="t('alert.cooldown_hint')" /></template></n-form-item>
       </n-form>
       <template #footer>
         <n-space justify="end"><n-button @click="rf = null">{{ t('common.cancel') }}</n-button><n-button type="primary" :disabled="!rf.channels.length" @click="saveRule">{{ t('common.save') }}</n-button></n-space>

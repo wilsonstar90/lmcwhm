@@ -141,7 +141,7 @@ const detailRows = computed<DetailRow[]>(() => {
         <n-button size="small" type="primary" :disabled="!dirty" :loading="saving" @click="save">{{ t('common.save') }}</n-button>
       </n-space>
     </template>
-    <p class="hint" style="margin-top: 0">{{ t(`${p}.intro`) }}</p>
+    <HintIcon><p class="hint" style="margin-top: 0">{{ t(`${p}.intro`) }}</p></HintIcon>
     <div class="facts">
       <div><span class="k">{{ t(`${p}.count`) }}</span><b>{{ count.toLocaleString() }}</b></div>
       <div><span class="k">{{ t('fwfeed.selected_n') }}</span><b>{{ selected }}</b></div>

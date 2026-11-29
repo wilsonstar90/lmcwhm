@@ -91,7 +91,7 @@ async function test(device: Device) {
 </script>
 
 <template>
-  <n-alert v-if="needsInstall" type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('push.ios_install') }}</n-alert>
+  <HintIcon v-if="needsInstall"><n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('push.ios_install') }}</n-alert></HintIcon>
   <n-alert v-else-if="!supported" type="warning" :show-icon="false" style="margin-bottom: 12px">{{ t('push.unsupported') }}</n-alert>
   <n-form-item :label="t('push.devices')">
     <n-select :value="modelValue ?? []" multiple :options="options" @update:value="(v: number[]) => emit('update:modelValue', v)" />

@@ -112,7 +112,7 @@ const statusOptions = [400, 401, 403, 404, 405, 406, 410, 418, 429, 444, 451, 50
         </div>
         <n-button type="primary" style="margin-top: 12px" @click="save">{{ t('waf.save_apply') }}</n-button>
       </n-card>
-      <n-alert type="default" :show-icon="false" style="margin-top: 12px">{{ t('waf.layers') }}</n-alert>
+      <HintIcon><n-alert type="default" :show-icon="false" style="margin-top: 12px">{{ t('waf.layers') }}</n-alert></HintIcon>
     </n-tab-pane>
     <n-tab-pane name="rules" :tab="t('waf.tabs.rules')" display-directive="show:lazy">
       <SecRules :paranoia="s?.paranoia ?? 1" @changed="load(); emit('changed')" />

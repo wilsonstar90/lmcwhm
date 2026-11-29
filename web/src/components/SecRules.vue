@@ -136,10 +136,10 @@ const columns = computed<DataTableColumns<Rule>>(() => [
   </n-space>
   <n-alert v-if="!rulesOn" type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('rules.off_hint') }}</n-alert>
   <n-data-table size="small" :columns="columns" :data="rules" :loading="loading" :row-key="(r: Rule) => r.id" :row-class-name="(r: Rule) => (r.level > paranoia ? 'dim' : '')" :pagination="{ pageSize: 100 }" :scroll-x="1300" />
-  <ul class="notes">
+  <HintIcon><ul class="notes">
     <li>{{ t('rules.note_scope') }}</li>
     <li>{{ t('rules.note_log') }}</li>
-  </ul>
+  </ul></HintIcon>
   <RuleEditor :rule="editing" :before-save="beforeSave" @close="editing = null" @saved="editing = null; load(); emit('changed')" />
   <TaskModal :task-id="task?.id ?? null" :title="task?.title ?? ''" @close="task = null; load(); emit('changed')" @done="load(); emit('changed')" />
 </template>

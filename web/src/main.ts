@@ -5,6 +5,7 @@ import { i18n, setLang, storedLang, type Lang } from './i18n'
 import { router } from './router'
 import { setUnauthorizedHandler } from './api/client'
 import { useSession } from './stores/session'
+import HintIcon from './components/HintIcon.vue'
 
 const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
 function resetStandaloneViewport() {
@@ -18,6 +19,7 @@ window.addEventListener('pageshow', resetStandaloneViewport)
 const app = createApp(App)
 const pinia = createPinia()
 app.use(pinia).use(i18n).use(router)
+app.component('HintIcon', HintIcon)
 
 let authRedirecting = false
 setUnauthorizedHandler((kind) => {

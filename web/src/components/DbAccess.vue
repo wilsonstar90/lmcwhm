@@ -71,11 +71,11 @@ async function save() {
         <n-form-item :label="t('dba.mode')">
           <n-select v-model:value="mode" :options="modeOptions" />
         </n-form-item>
-        <n-form-item v-if="mode === 'ips'" :label="t('dba.ip_list')" :feedback="t('dba.ip_hint')">
+        <n-form-item v-if="mode === 'ips'" :label="t('dba.ip_list')" >
           <n-input v-model:value="ipsText" type="textarea" :autosize="{ minRows: 3, maxRows: 8 }" placeholder="203.0.113.7&#10;2001:db8::7&#10;10.0.0.0/24" />
-        </n-form-item>
+        <template #feedback><HintIcon :text="t('dba.ip_hint')" /></template></n-form-item>
       </n-form>
-      <p class="hint">{{ t(`dba.explain_${mode}`, { port: db.port, engine }) }}</p>
+      <HintIcon><p class="hint">{{ t(`dba.explain_${mode}`, { port: db.port, engine }) }}</p></HintIcon>
       <n-alert v-if="mode !== 'local' && (!fw.available || !fw.enabled)" type="warning" :show-icon="false" class="gap">
         {{ t('dba.fw_off') }}
         <n-button text type="primary" @click="emit('close'); router.push({ path: '/security', query: { tab: 'firewall' } })">{{ t('dba.fw_open') }} →</n-button>

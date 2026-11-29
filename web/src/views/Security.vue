@@ -141,7 +141,7 @@ const comps = { overview: SecTraffic, firewall: SecFirewall, ips: SecIPs, lists:
     <section class="main">
       <header class="head">
         <h2>{{ t(`sec.s.${tab}.title`) }}</h2>
-        <p>{{ t(`sec.s.${tab}.desc`) }}</p>
+        <p><HintIcon :text="t(`sec.s.${tab}.desc`)" /></p>
       </header>
       <KeepAlive>
         <component :is="comps[tab]" :key="tab" @changed="loadOverview" />
