@@ -70,7 +70,7 @@ async function boot() {
   // Installable app (PWA). Browsers refuse service workers on untrusted
   // certificates (the self-signed panel SSL), which is harmless.
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {})
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {})
   }
 }
 boot()

@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -401,6 +402,109 @@ type Plugin struct {
 	UpdateVersion string `json:"update_version"`
 }
 
+func rootReadDir(root *os.Root, path string) ([]os.DirEntry, error) {
+	f, err := root.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return f.ReadDir(-1)
+}
+
+func fileMetadata(root *os.Root, path, titleKey string) (string, string, error) {
+	f, err := root.Open(path)
+	if err != nil {
+		return "", "", err
+	}
+	defer f.Close()
+	body, err := io.ReadAll(io.LimitReader(f, 8<<10))
+	if err != nil {
+		return "", "", err
+	}
+	value := func(key string) string {
+		re := regexp.MustCompile(`(?im)^[ \t/*#]*` + regexp.QuoteMeta(key) + `[ \t]*:[ \t]*(.+)$`)
+		m := re.FindSubmatch(body)
+		if m == nil {
+			return ""
+		}
+		return strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(string(m[1])), "*/"))
+	}
+	return value(titleKey), value("Version"), nil
+}
+
+func filesystemPlugins(siteRoot string) ([]Plugin, error) {
+	dir := filepath.Join(siteRoot, "wp-content", "plugins")
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	entries, err := rootReadDir(root, ".")
+	if err != nil {
+		return nil, err
+	}
+	out := []Plugin{}
+	for _, entry := range entries {
+		name, title, version := entry.Name(), "", ""
+		if !entry.IsDir() {
+			if filepath.Ext(name) != ".php" {
+				continue
+			}
+			title, version, err = fileMetadata(root, name, "Plugin Name")
+			name = strings.TrimSuffix(name, ".php")
+		} else {
+			files, readErr := rootReadDir(root, name)
+			if readErr != nil {
+				continue
+			}
+			sort.Slice(files, func(i, j int) bool {
+				iPreferred := files[i].Name() == name+".php"
+				jPreferred := files[j].Name() == name+".php"
+				return iPreferred != jPreferred && iPreferred || iPreferred == jPreferred && files[i].Name() < files[j].Name()
+			})
+			for _, file := range files {
+				if file.IsDir() || filepath.Ext(file.Name()) != ".php" {
+					continue
+				}
+				title, version, err = fileMetadata(root, filepath.Join(name, file.Name()), "Plugin Name")
+				if err == nil && title != "" {
+					break
+				}
+			}
+		}
+		if err == nil && title != "" {
+			out = append(out, Plugin{Name: name, Title: title, Status: "unknown", Version: version})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}
+
+func filesystemThemes(siteRoot string) ([]Plugin, error) {
+	dir := filepath.Join(siteRoot, "wp-content", "themes")
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	entries, err := rootReadDir(root, ".")
+	if err != nil {
+		return nil, err
+	}
+	out := []Plugin{}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		title, version, readErr := fileMetadata(root, filepath.Join(entry.Name(), "style.css"), "Theme Name")
+		if readErr == nil && title != "" {
+			out = append(out, Plugin{Name: entry.Name(), Title: title, Status: "unknown", Version: version})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}
+
 type Info struct {
 	WPSite
 	SiteURL     string   `json:"site_url"`
@@ -444,10 +548,20 @@ func (sv *Service) Info(ctx context.Context, id int64) (Info, error) {
 		in.CoreUpdates = append(in.CoreUpdates, c.Version)
 	}
 	if err := sv.wpJSON(ctx, s, &in.Plugins, "plugin", "list", "--fields=name,title,status,version,update,update_version"); err != nil {
-		in.Warnings = append(in.Warnings, "plugins_unavailable")
+		if list, fsErr := filesystemPlugins(s.Root); fsErr == nil {
+			in.Plugins = list
+			in.Warnings = append(in.Warnings, "plugins_filesystem")
+		} else {
+			in.Warnings = append(in.Warnings, "plugins_unavailable")
+		}
 	}
 	if err := sv.wpJSON(ctx, s, &in.Themes, "theme", "list", "--fields=name,title,status,version,update,update_version"); err != nil {
-		in.Warnings = append(in.Warnings, "themes_unavailable")
+		if list, fsErr := filesystemThemes(s.Root); fsErr == nil {
+			in.Themes = list
+			in.Warnings = append(in.Warnings, "themes_filesystem")
+		} else {
+			in.Warnings = append(in.Warnings, "themes_unavailable")
+		}
 	}
 	fe, _ := sv.wp(ctx, s, "config", "get", "DISALLOW_FILE_EDIT")
 	in.FileEdit = strings.TrimSpace(fe) != "1"

@@ -82,10 +82,21 @@ func newTestWP(t *testing.T, withCLI bool) (*Service, int64, *store.Store) {
 	return New(site.NewService(st, env, nil, nil, tasks.NewManager()), nil, env, tasks.NewManager()), id, st
 }
 
-func TestInfoReturnsSiteWhenPluginListFails(t *testing.T) {
+func TestInfoFallsBackToFilesystemWhenWPBootstrapFails(t *testing.T) {
 	sv, id, _ := newTestWP(t, true)
+	root := filepath.Join(sv.Env.WWWRoot, "example.com", "wp-content")
+	if err := os.MkdirAll(filepath.Join(root, "plugins", "broken-cache"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "themes", "example-theme"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	plugin := "<?php\n/*\n * Plugin Name: Broken Cache\n * Version: 9.9\n */\n"
+	theme := "/*\nTheme Name: Example Theme\nVersion: 1.2.3\n*/\n"
+	os.WriteFile(filepath.Join(root, "plugins", "broken-cache", "broken-cache.php"), []byte(plugin), 0o644)
+	os.WriteFile(filepath.Join(root, "themes", "example-theme", "style.css"), []byte(theme), 0o644)
 	bin := t.TempDir()
-	script := "#!/bin/sh\ncase \"$*\" in\n  *\"option get siteurl\"*) printf 'https://example.com' ;;\n  *\"plugin list\"*) echo 'plugin query failed' >&2; exit 1 ;;\n  *\"config get\"*) exit 1 ;;\n  *) printf '[]' ;;\nesac\n"
+	script := "#!/bin/sh\ncase \"$*\" in\n  *\"option get siteurl\"*) printf 'https://example.com' ;;\n  *\"plugin list\"*) echo 'W3 Total Cache db.php fatal' >&2; exit 1 ;;\n  *\"theme list\"*) echo 'W3 Total Cache db.php fatal' >&2; exit 1 ;;\n  *\"config get\"*) exit 1 ;;\n  *) printf '[]' ;;\nesac\n"
 	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -94,8 +105,14 @@ func TestInfoReturnsSiteWhenPluginListFails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("plugin list failure hid the whole site: %v", err)
 	}
-	if info.Domain != "example.com" || info.SiteURL != "https://example.com" || !slices.Contains(info.Warnings, "plugins_unavailable") {
+	if info.Domain != "example.com" || info.SiteURL != "https://example.com" || !slices.Contains(info.Warnings, "plugins_filesystem") || !slices.Contains(info.Warnings, "themes_filesystem") {
 		t.Fatalf("partial WordPress info: %+v", info)
+	}
+	if len(info.Plugins) != 1 || info.Plugins[0].Name != "broken-cache" || info.Plugins[0].Title != "Broken Cache" || info.Plugins[0].Version != "9.9" || info.Plugins[0].Status != "unknown" {
+		t.Fatalf("filesystem plugins: %+v", info.Plugins)
+	}
+	if len(info.Themes) != 1 || info.Themes[0].Name != "example-theme" || info.Themes[0].Title != "Example Theme" || info.Themes[0].Version != "1.2.3" || info.Themes[0].Status != "unknown" {
+		t.Fatalf("filesystem themes: %+v", info.Themes)
 	}
 }
 

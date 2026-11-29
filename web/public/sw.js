@@ -1,7 +1,7 @@
 // lmcwhm service worker: installable PWA with an offline-capable app shell.
 // The API is never cached; hashed /assets/* are cache-first; pages are
 // network-first with the cached shell as fallback.
-const CACHE = 'lmcwhm-shell-v4'
+const CACHE = 'lmcwhm-shell-v5'
 const PUSH_DEDUPE = 'lmcwhm-push-dedupe-v1'
 const recentPushes = new Map()
 

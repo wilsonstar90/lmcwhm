@@ -69,7 +69,7 @@ async function refreshPWA() {
     }
     if ('serviceWorker' in navigator) {
       const registrations = await navigator.serviceWorker.getRegistrations()
-      await Promise.all(registrations.map((registration) => registration.update()))
+      await Promise.all(registrations.map((registration) => registration.unregister()))
     }
   } catch {
     /* Reload even if this browser blocks Cache Storage or service workers. */

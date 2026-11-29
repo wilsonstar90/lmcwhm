@@ -67,12 +67,12 @@ const adminName = ref<string | null>(null)
 const pluginCols = computed<DataTableColumns<Plugin>>(() => [
   { title: () => t('wp.plugin'), key: 'title', render: (p) => h('div', [h('b', p.title || p.name), h('div', { style: 'font-size:12px;opacity:.6' }, p.name)]) },
   { title: () => t('wp.version'), key: 'version', width: 140, render: (p) => (p.update === 'available' ? h(NTag, { size: 'small', type: 'warning' }, () => `${p.version} → ${p.update_version}`) : p.version) },
-  { title: () => t('common.status'), key: 'status', width: 100, render: (p) => h(NTag, { size: 'small', type: p.status === 'active' ? 'success' : 'default' }, () => p.status) },
+  { title: () => t('common.status'), key: 'status', width: 100, render: (p) => h(NTag, { size: 'small', type: p.status === 'active' ? 'success' : 'default' }, () => p.status === 'unknown' ? t('wp.status_unknown') : p.status) },
   {
     title: () => t('common.actions'),
     key: 'a',
     width: 210,
-    render: (p) =>
+    render: (p) => p.status === 'unknown' ? null :
       h(NSpace, { size: 4 }, () => [
         p.update === 'available' ? h(NButton, { size: 'tiny', type: 'warning', onClick: () => action('plugin_update', { name: p.name }) }, () => t('wp.update')) : null,
         p.status === 'active'
@@ -85,8 +85,8 @@ const pluginCols = computed<DataTableColumns<Plugin>>(() => [
 const themeCols = computed<DataTableColumns<Plugin>>(() => [
   { title: () => t('wp.theme'), key: 'title', render: (p) => p.title || p.name },
   { title: () => t('wp.version'), key: 'version', width: 140, render: (p) => (p.update === 'available' ? h(NTag, { size: 'small', type: 'warning' }, () => `${p.version} → ${p.update_version}`) : p.version) },
-  { title: () => t('common.status'), key: 'status', width: 100 },
-  { title: '', key: 'a', width: 120, render: (p) => (p.status !== 'active' ? h(NButton, { size: 'tiny', onClick: () => action('theme_activate', { name: p.name }) }, () => t('wp.activate')) : null) },
+  { title: () => t('common.status'), key: 'status', width: 100, render: (p) => p.status === 'unknown' ? t('wp.status_unknown') : p.status },
+  { title: '', key: 'a', width: 120, render: (p) => (p.status !== 'active' && p.status !== 'unknown' ? h(NButton, { size: 'tiny', onClick: () => action('theme_activate', { name: p.name }) }, () => t('wp.activate')) : null) },
 ])
 const updates = computed(() => (info.value ? info.value.plugins.filter((p) => p.update === 'available').length + info.value.themes.filter((p) => p.update === 'available').length : 0))
 </script>
