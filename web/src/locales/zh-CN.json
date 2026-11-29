@@ -228,6 +228,9 @@
     "ssl": {
       "invalid_pair": "证书与私钥不匹配或格式错误"
     },
+    "monitor": {
+      "invalid_date_range": "日期范围无效：请选择最近 30 天内最多 30 天，且不可选择未来日期"
+    },
     "common": {
       "bad_request": "请求格式错误",
       "not_found": "找不到资源",
@@ -1912,6 +1915,8 @@
     "title": "网站监控",
     "intro": "以 Nginx 原始 access log 汇总 HTTP 请求；UV 以独立 IP 估算。可用性为非 5xx 比例，实际外部可用性请配合网站拨测。CDN 真实 IP、WAF、防火墙及 GeoIP／ASN 共用现有设置。",
     "all_sites": "全部 HTTP 网站",
+    "date_start": "开始日期",
+    "date_end": "结束日期",
     "tcp_only": "纯 TCP / 无 HTTP 指标",
     "requests": "请求数",
     "request": "请求",

@@ -228,6 +228,9 @@
     "ssl": {
       "invalid_pair": "証明書と鍵が一致しないか不正です"
     },
+    "monitor": {
+      "invalid_date_range": "期間が無効です。過去 30 日以内の最大 30 日間を選択してください。未来の日付は選択できません"
+    },
     "common": {
       "bad_request": "不正なリクエスト",
       "not_found": "見つかりません",
@@ -1912,6 +1915,8 @@
     "title": "サイトモニタリング",
     "intro": "Nginx の生 access log を HTTP リクエストに集約します。UV はユニーク IP の推定値です。可用性は非 5xx 割合で、外部からの可用性は死活監視を併用してください。CDN の実 IP、WAF、ファイアウォール、GeoIP／ASN は既存設定を共用します。",
     "all_sites": "すべての HTTP サイト",
+    "date_start": "開始日",
+    "date_end": "終了日",
     "tcp_only": "TCP のみ / HTTP 指標なし",
     "requests": "リクエスト数",
     "request": "リクエスト",

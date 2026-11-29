@@ -3,7 +3,7 @@ import { computed, h, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  NAlert, NButton, NCard, NDataTable, NEmpty, NGi, NGrid, NRadioButton, NRadioGroup, NSelect, NSpace, NSpin,
+  NAlert, NButton, NCard, NDataTable, NDatePicker, NEmpty, NGi, NGrid, NRadioButton, NRadioGroup, NSelect, NSpace, NSpin,
   NTabPane, NTabs, NTag, type DataTableColumns,
 } from 'naive-ui'
 import { get, ApiError } from '../api/client'
@@ -33,7 +33,15 @@ const route = useRoute()
 const router = useRouter()
 const sites = ref<Site[]>([])
 const domain = ref(typeof route.query.domain === 'string' ? route.query.domain : '')
-const days = ref(typeof route.query.days === 'string' && [1, 2, 7, 30].includes(Number(route.query.days)) ? Number(route.query.days) : 1)
+const routeDate = (key: string) => {
+  const value = route.query[key]
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : ''
+}
+const timestamp = (value: string) => new Date(`${value}T00:00:00`).getTime()
+const initialFrom = routeDate('from'), initialTo = routeDate('to')
+const initialRange: [number, number] | null = initialFrom && initialTo ? [timestamp(initialFrom), timestamp(initialTo)] : null
+const days = ref(initialRange ? 0 : typeof route.query.days === 'string' && [1, 2, 7, 30].includes(Number(route.query.days)) ? Number(route.query.days) : 1)
+const dateRange = ref<[number, number] | null>(initialRange)
 const rep = ref<Report | null>(null)
 const live = ref<Live | null>(null)
 const recent = ref<Access[]>([])
@@ -45,6 +53,12 @@ let timer: number | undefined
 const num = (n: number) => n.toLocaleString(locale.value)
 const ms = (n: number) => n > 0 ? `${n.toFixed(1)} ms` : '—'
 const fail = (e: unknown) => { error.value = e instanceof ApiError ? e.text : String(e) }
+const midnight = (ts: number) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime() }
+const dateDisabled = (ts: number) => ts > Date.now() || midnight(ts) < midnight(Date.now()) - 29 * 86400000
+const dateStamp = (ts: number) => {
+  const d = new Date(ts)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 const siteOptions = computed(() => [
   { label: t('smon.all_sites'), value: '', disabled: false },
@@ -74,19 +88,37 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const query = `domain=${encodeURIComponent(domain.value)}&days=${days.value}`
+    const range = dateRange.value
+    const from = range ? dateStamp(range[0]) : ''
+    const to = range ? dateStamp(range[1]) : ''
+    const query = range
+      ? `domain=${encodeURIComponent(domain.value)}&from=${from}&to=${to}`
+      : `domain=${encodeURIComponent(domain.value)}&days=${days.value}`
     const [r, logs] = await Promise.all([
       get<Report>(`/sitemonitor?${query}`),
       get<{ items: Access[] }>(`/sitemonitor/logs?domain=${encodeURIComponent(domain.value)}`),
     ])
     rep.value = r
     recent.value = logs.items
-    router.replace({ query: { ...(domain.value ? { domain: domain.value } : {}), ...(days.value !== 1 ? { days: String(days.value) } : {}) } }).catch(() => {})
+    router.replace({ query: {
+      ...(domain.value ? { domain: domain.value } : {}),
+      ...(range ? { from, to } : days.value !== 1 ? { days: String(days.value) } : {}),
+    } }).catch(() => {})
   } catch (e) {
     fail(e)
   } finally {
     loading.value = false
   }
+}
+function selectDays(value: number) {
+  days.value = value
+  dateRange.value = null
+  void load()
+}
+function selectRange(value: [number, number] | null) {
+  dateRange.value = value
+  days.value = value ? 0 : 1
+  void load()
 }
 async function poll() {
   try {
@@ -162,9 +194,14 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
     <n-space vertical :size="12">
       <n-space align="center" :size="8" style="flex-wrap: wrap">
         <n-select v-model:value="domain" :options="siteOptions" filterable size="small" style="min-width: 240px" @update:value="load" />
-        <n-radio-group v-model:value="days" size="small" @update:value="load">
+        <n-radio-group v-model:value="days" size="small" @update:value="selectDays">
           <n-radio-button v-for="n in [1, 2, 7, 30]" :key="n" :value="n">{{ n === 1 ? t('stats.today') : t('stats.days', { n }) }}</n-radio-button>
         </n-radio-group>
+        <n-date-picker
+          v-model:value="dateRange" type="daterange" size="small" clearable class="dates"
+          :is-date-disabled="dateDisabled" :start-placeholder="t('smon.date_start')" :end-placeholder="t('smon.date_end')"
+          @update:value="selectRange"
+        />
         <n-button size="small" :loading="loading" @click="load">{{ t('common.refresh') }}</n-button>
       </n-space>
       <n-alert type="default" :show-icon="false">{{ t('smon.intro') }}</n-alert>
@@ -206,6 +243,7 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
 </template>
 
 <style scoped>
+.dates { width: 260px; max-width: 100%; }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; }
 .metric { padding: 12px 14px; border: 1px solid rgba(128,128,128,.18); border-radius: 8px; box-shadow: inset 3px 0 #2a78d6; min-width: 0; }
 .metric.bad { box-shadow: inset 3px 0 #d03050; }

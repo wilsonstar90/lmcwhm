@@ -96,12 +96,26 @@ func (sv *Service) Monitor(ctx context.Context, domain string, days int, country
 	days = max(1, min(days, keepDays))
 	now := sv.now().In(sv.Loc)
 	from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, sv.Loc).AddDate(0, 0, -(days - 1))
-	rep := MonitorReport{Domain: domain, From: from.Unix(), To: now.Unix(), Daily: days > 2, Series: []MonitorPoint{}, Top: map[string][]MonitorTop{}, Countries: []MonitorTop{}, Bots: []MonitorBot{}}
+	return sv.monitor(ctx, domain, from, now, country, allowed...)
+}
+
+// MonitorRange returns a report for [from, to), capped at the current time.
+func (sv *Service) MonitorRange(ctx context.Context, domain string, from, to time.Time, country func(string) string, allowed ...[]string) (MonitorReport, error) {
+	now := sv.now().In(sv.Loc)
+	from, to = from.In(sv.Loc), to.In(sv.Loc)
+	if to.After(now) {
+		to = now
+	}
+	return sv.monitor(ctx, domain, from, to, country, allowed...)
+}
+
+func (sv *Service) monitor(ctx context.Context, domain string, from, to time.Time, country func(string) string, allowed ...[]string) (MonitorReport, error) {
+	rep := MonitorReport{Domain: domain, From: from.Unix(), To: to.Unix(), Daily: to.Sub(from) > 48*time.Hour, Series: []MonitorPoint{}, Top: map[string][]MonitorTop{}, Countries: []MonitorTop{}, Bots: []MonitorBot{}}
 	scope, scopeArgs := "domain = ?", []any{domain}
 	if domain == "" {
 		scope, scopeArgs = "1=1", nil
 	}
-	if domain == "" && len(allowed) > 0 {
+	if domain == "" && len(allowed) > 0 && allowed[0] != nil {
 		domains := allowed[0]
 		if len(domains) == 0 {
 			scope, scopeArgs = "1=0", nil
@@ -118,7 +132,7 @@ func (sv *Service) Monitor(ctx context.Context, domain string, days int, country
 	withScope := func(extra ...any) []any { return append(append([]any{}, scopeArgs...), extra...) }
 
 	rows, err := sv.st.DB.QueryContext(ctx, `SELECT hour, pv, bytes, s2xx, s3xx, s4xx, s5xx, spider, blocked, duration_us, max_duration_us, fake_spider
-		FROM site_stats_hourly WHERE `+scope+` AND hour >= ? ORDER BY hour`, withScope(from.Unix())...)
+		FROM site_stats_hourly WHERE `+scope+` AND hour >= ? AND hour < ? ORDER BY hour`, withScope(from.Unix(), to.Unix())...)
 	if err != nil {
 		return rep, err
 	}
@@ -150,9 +164,9 @@ func (sv *Service) Monitor(ctx context.Context, domain string, days int, country
 		rep.Availability = 100 * float64(rep.Total.Requests-rep.Total.S5xx) / float64(rep.Total.Requests)
 		rep.ErrorRate = 100 * float64(rep.Total.S4xx+rep.Total.S5xx) / float64(rep.Total.Requests)
 	}
-	rep.AvgQPS = float64(rep.Total.Requests) / float64(max(1, now.Unix()-from.Unix()))
+	rep.AvgQPS = float64(rep.Total.Requests) / float64(max(1, to.Unix()-from.Unix()))
 
-	uvRows, err := sv.st.DB.QueryContext(ctx, `SELECT day, COUNT(*) FROM site_stats_keys WHERE `+scope+` AND day >= ? AND kind = 'ip' AND key != '(other)' GROUP BY day`, withScope(from.Unix())...)
+	uvRows, err := sv.st.DB.QueryContext(ctx, `SELECT day, COUNT(*) FROM site_stats_keys WHERE `+scope+` AND day >= ? AND day < ? AND kind = 'ip' AND key != '(other)' GROUP BY day`, withScope(from.Unix(), to.Unix())...)
 	if err == nil {
 		for uvRows.Next() {
 			var day, n int64
@@ -163,7 +177,7 @@ func (sv *Service) Monitor(ctx context.Context, domain string, days int, country
 		}
 		uvRows.Close()
 	}
-	sv.st.DB.QueryRowContext(ctx, `SELECT COUNT(DISTINCT key) FROM site_stats_keys WHERE `+scope+` AND day >= ? AND kind = 'ip' AND key != '(other)'`, withScope(from.Unix())...).Scan(&rep.IPs)
+	sv.st.DB.QueryRowContext(ctx, `SELECT COUNT(DISTINCT key) FROM site_stats_keys WHERE `+scope+` AND day >= ? AND day < ? AND kind = 'ip' AND key != '(other)'`, withScope(from.Unix(), to.Unix())...).Scan(&rep.IPs)
 	rep.Total.UV = rep.IPs
 	sort.Slice(order, func(i, j int) bool { return order[i] < order[j] })
 	for _, t := range order {
@@ -173,8 +187,8 @@ func (sv *Service) Monitor(ctx context.Context, domain string, days int, country
 	}
 
 	for _, kind := range []string{"ip", "url", "ref", "spider", "status"} {
-		rows, err := sv.st.DB.QueryContext(ctx, `SELECT key, SUM(hits), SUM(bytes), SUM(errors), SUM(duration_us) FROM site_stats_keys WHERE `+scope+` AND day >= ? AND kind = ?
-			GROUP BY key ORDER BY SUM(hits) DESC LIMIT 30`, withScope(from.Unix(), kind)...)
+		rows, err := sv.st.DB.QueryContext(ctx, `SELECT key, SUM(hits), SUM(bytes), SUM(errors), SUM(duration_us) FROM site_stats_keys WHERE `+scope+` AND day >= ? AND day < ? AND kind = ?
+			GROUP BY key ORDER BY SUM(hits) DESC LIMIT 30`, withScope(from.Unix(), to.Unix(), kind)...)
 		if err != nil {
 			return rep, err
 		}
@@ -200,8 +214,8 @@ func (sv *Service) Monitor(ctx context.Context, domain string, days int, country
 		country = func(ip string) string { return sv.Geo(ip).Country }
 	}
 	if country != nil {
-		rows, err := sv.st.DB.QueryContext(ctx, `SELECT key, SUM(hits) FROM site_stats_keys WHERE `+scope+` AND day >= ? AND kind = 'ip' AND key != '(other)'
-			GROUP BY key ORDER BY SUM(hits) DESC LIMIT 20000`, withScope(from.Unix())...)
+		rows, err := sv.st.DB.QueryContext(ctx, `SELECT key, SUM(hits) FROM site_stats_keys WHERE `+scope+` AND day >= ? AND day < ? AND kind = 'ip' AND key != '(other)'
+			GROUP BY key ORDER BY SUM(hits) DESC LIMIT 20000`, withScope(from.Unix(), to.Unix())...)
 		if err == nil {
 			agg := map[string]int64{}
 			for rows.Next() {
@@ -228,8 +242,8 @@ func (sv *Service) Monitor(ctx context.Context, domain string, days int, country
 		}
 	}
 
-	rows, err = sv.st.DB.QueryContext(ctx, `SELECT kind, key, SUM(hits) FROM site_stats_keys WHERE `+scope+` AND day >= ? AND kind IN ('bot_verified', 'bot_fake', 'bot_unverified')
-		GROUP BY kind, key ORDER BY SUM(hits) DESC LIMIT 200`, withScope(from.Unix())...)
+	rows, err = sv.st.DB.QueryContext(ctx, `SELECT kind, key, SUM(hits) FROM site_stats_keys WHERE `+scope+` AND day >= ? AND day < ? AND kind IN ('bot_verified', 'bot_fake', 'bot_unverified')
+		GROUP BY kind, key ORDER BY SUM(hits) DESC LIMIT 200`, withScope(from.Unix(), to.Unix())...)
 	if err == nil {
 		bots := map[string]*MonitorBot{}
 		for rows.Next() {
@@ -277,7 +291,7 @@ func (sv *Service) RecentRequests(ctx context.Context, domain, ip string, limit 
 		limit = 100
 	}
 	domains := []string{domain}
-	if domain == "" && len(allowed) > 0 {
+	if domain == "" && len(allowed) > 0 && allowed[0] != nil {
 		domains = allowed[0]
 	} else if domain == "" && sv.Sites != nil {
 		domains = sv.Sites(ctx)

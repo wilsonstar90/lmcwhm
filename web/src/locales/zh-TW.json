@@ -228,6 +228,9 @@
     "ssl": {
       "invalid_pair": "憑證與私鑰不相符或格式錯誤"
     },
+    "monitor": {
+      "invalid_date_range": "日期範圍無效：請選擇最近 30 日內最多 30 日，且不可選擇未來日期"
+    },
     "common": {
       "bad_request": "請求格式錯誤",
       "not_found": "找不到資源",
@@ -1912,6 +1915,8 @@
     "title": "網站監控",
     "intro": "以 Nginx 原始 access log 彙總 HTTP 請求；UV 以獨立 IP 估算。可用性為非 5xx 比例，實際外部可用性請配合網站監測。CDN 真實 IP、WAF、防火牆及 GeoIP／ASN 共用現有設定。",
     "all_sites": "全部 HTTP 網站",
+    "date_start": "開始日期",
+    "date_end": "結束日期",
     "tcp_only": "純 TCP / 無 HTTP 指標",
     "requests": "請求數",
     "request": "請求",

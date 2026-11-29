@@ -99,14 +99,50 @@ func (s *Server) handleSiteMonitorSites(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
+func (s *Server) siteMonitorRange(r *http.Request) (time.Time, time.Time, error) {
+	loc := s.Stats.Loc
+	if loc == nil {
+		loc = time.Local
+	}
+	q := r.URL.Query()
+	fromText, toText := q.Get("from"), q.Get("to")
+	if date := q.Get("date"); fromText == "" && toText == "" && date != "" {
+		fromText, toText = date, date
+	}
+	if fromText == "" && toText == "" {
+		return time.Time{}, time.Time{}, nil
+	}
+	from, fromErr := time.ParseInLocation("2006-01-02", fromText, loc)
+	to, toErr := time.ParseInLocation("2006-01-02", toText, loc)
+	if fromErr != nil || toErr != nil || to.Before(from) || from.AddDate(0, 0, 30).Before(to.AddDate(0, 0, 1)) {
+		return time.Time{}, time.Time{}, errors.New("monitor.invalid_date_range")
+	}
+	now := time.Now().In(loc)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	if from.Before(today.AddDate(0, 0, -29)) || to.After(today) {
+		return time.Time{}, time.Time{}, errors.New("monitor.invalid_date_range")
+	}
+	return from, to.AddDate(0, 0, 1), nil
+}
+
 func (s *Server) handleSiteMonitor(w http.ResponseWriter, r *http.Request) {
 	domain, err := s.monitorDomain(r)
 	if err != nil {
 		writeErr(w, http.StatusForbidden, err)
 		return
 	}
+	from, to, err := s.siteMonitorRange(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
 	s.freshStats(r.Context())
-	rep, err := s.Stats.Monitor(r.Context(), domain, intParam(r, "days", 1, 30), nil, s.monitorAllowedDomains(r))
+	var rep sitestats.MonitorReport
+	if from.IsZero() {
+		rep, err = s.Stats.Monitor(r.Context(), domain, intParam(r, "days", 1, 30), nil, s.monitorAllowedDomains(r))
+	} else {
+		rep, err = s.Stats.MonitorRange(r.Context(), domain, from, to, nil, s.monitorAllowedDomains(r))
+	}
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return

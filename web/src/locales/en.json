@@ -228,6 +228,9 @@
     "ssl": {
       "invalid_pair": "Certificate and key do not match or are invalid"
     },
+    "monitor": {
+      "invalid_date_range": "Invalid date range: choose up to 30 days within the last 30 days, without future dates"
+    },
     "common": {
       "bad_request": "Bad request",
       "not_found": "Not found",
@@ -1912,6 +1915,8 @@
     "title": "Website monitoring",
     "intro": "HTTP requests are aggregated from raw Nginx access logs; UV is estimated from unique IPs. Availability is the non-5xx ratio; use uptime probes for external availability. CDN real IP, WAF, firewall and GeoIP/ASN use the existing shared settings.",
     "all_sites": "All HTTP sites",
+    "date_start": "Start date",
+    "date_end": "End date",
     "tcp_only": "TCP only / no HTTP metrics",
     "requests": "Requests",
     "request": "Request",

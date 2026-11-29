@@ -94,8 +94,51 @@ func TestMonitorReportAndIPActivity(t *testing.T) {
 	if err != nil || none.Total.Requests != 0 {
 		t.Fatalf("empty site scope: %+v %v", none.Total, err)
 	}
+	unrestricted, err := sv.Monitor(ctx, "", 1, nil, []string(nil))
+	if err != nil || unrestricted.Total.Requests != 5 {
+		t.Fatalf("nil unrestricted scope: %+v %v", unrestricted.Total, err)
+	}
 }
 
+func TestMonitorRange(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "panel.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	loc := time.FixedZone("HKT", 8*60*60)
+	now := time.Date(2026, 11, 29, 12, 30, 0, 0, loc)
+	sv := New(st, dir, loc)
+	sv.now = func() time.Time { return now }
+	body := timedLine(time.Date(2026, 11, 27, 10, 0, 0, 0, loc), "203.0.113.1", "/one", 200, "Mozilla", 0.1) +
+		timedLine(time.Date(2026, 11, 27, 11, 0, 0, 0, loc), "203.0.113.2", "/two", 200, "Mozilla", 0.1) +
+		timedLine(time.Date(2026, 11, 28, 10, 0, 0, 0, loc), "203.0.113.3", "/three", 200, "Mozilla", 0.1) +
+		timedLine(time.Date(2026, 11, 29, 10, 0, 0, 0, loc), "203.0.113.4", "/four", 200, "Mozilla", 0.1)
+	if err := os.WriteFile(filepath.Join(dir, "a.com.log"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := sv.Ingest(ctx, "a.com"); err != nil {
+		t.Fatal(err)
+	}
+	day := time.Date(2026, 11, 27, 0, 0, 0, 0, loc)
+	one, err := sv.MonitorRange(ctx, "", day, day.AddDate(0, 0, 1), nil, []string(nil))
+	if err != nil || one.Total.Requests != 2 || one.Total.UV != 2 || len(one.Series) != 2 {
+		t.Fatalf("single-day range: total=%+v series=%+v err=%v", one.Total, one.Series, err)
+	}
+	if one.From != day.Unix() || one.To != day.AddDate(0, 0, 1).Unix() {
+		t.Fatalf("single-day boundaries: from=%d to=%d", one.From, one.To)
+	}
+	next, err := sv.MonitorRange(ctx, "", day.AddDate(0, 0, 1), day.AddDate(0, 0, 2), nil)
+	if err != nil || next.Total.Requests != 1 || next.Total.UV != 1 {
+		t.Fatalf("next-day range: %+v %v", next.Total, err)
+	}
+	all, err := sv.MonitorRange(ctx, "", day, day.AddDate(0, 0, 3), nil)
+	if err != nil || all.Total.Requests != 4 || !all.Daily || len(all.Series) != 3 {
+		t.Fatalf("multi-day range: total=%+v daily=%v series=%+v err=%v", all.Total, all.Daily, all.Series, err)
+	}
+}
 
 func BenchmarkIngest(b *testing.B) {
 	dir := b.TempDir()
