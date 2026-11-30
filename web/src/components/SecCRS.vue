@@ -7,6 +7,7 @@ import {
   NAlert, NButton, NCard, NDataTable, NInput, NModal, NSelect, NSpace, NSwitch, NTag, useMessage, type DataTableColumns,
 } from 'naive-ui'
 import { get, patch, put, ApiError } from '../api/client'
+import { Icon } from './icons'
 
 interface CRSRule { id: string; message: string; severity: string; level: number; phase: number; hits: number }
 interface Category { code: string; file: string; rules: CRSRule[] }
@@ -64,9 +65,10 @@ const shown = computed(() => {
     (!s || r.id.includes(s) || r.message.toLowerCase().includes(s)))
 })
 const catOptions = computed(() => [
-  { label: `${t('db.all')} (${all.value.length})`, value: '' },
-  ...cats.value.map((c) => ({ label: `${c.code} · ${catName(c)} (${c.rules.length}${hitsOf(c) ? ` · ${hitsOf(c)} ⚑` : ''})`, value: c.code })),
+  { label: `${t('db.all')} (${all.value.length})`, value: '', flagged: false },
+  ...cats.value.map((c) => ({ label: `${c.code} · ${catName(c)} (${c.rules.length}${hitsOf(c) ? ` · ${hitsOf(c)}` : ''})`, value: c.code, flagged: hitsOf(c) > 0 })),
 ])
+const renderCatLabel = (option: { label: string; flagged?: boolean }) => h('span', [option.label, option.flagged ? h(Icon, { name: 'flag', size: 14, style: 'margin-left: 6px' }) : null])
 const hitsOf = (c: Category) => c.rules.reduce((n, r) => n + r.hits, 0)
 
 async function setDisabled(id: string, off: boolean) {
@@ -130,7 +132,7 @@ const columns = computed<DataTableColumns<CRSRule & { cat: string }>>(() => [
   <n-alert v-if="!available" type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('crs.unavailable') }}</n-alert>
   <template v-else>
     <div class="bar">
-      <n-select v-model:value="cat" :options="catOptions" size="small" class="cat" />
+      <n-select v-model:value="cat" :options="catOptions" :render-label="renderCatLabel" size="small" class="cat" />
       <n-select v-model:value="level" :options="[{ label: t('crs.any_level'), value: 0 }, ...[1, 2, 3, 4].map((n) => ({ label: `PL${n}`, value: n }))]" size="small" style="width: 120px" />
       <n-input v-model:value="q" size="small" clearable :placeholder="t('crs.search')" style="width: 220px" />
       <n-button size="small" :type="hitOnly ? 'primary' : 'default'" @click="hitOnly = !hitOnly">{{ t('crs.hit_only') }}</n-button>

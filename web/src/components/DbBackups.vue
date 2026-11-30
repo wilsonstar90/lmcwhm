@@ -10,6 +10,7 @@ import {
 import { ApiError, get, post } from '../api/client'
 import type { Database } from '../api/types'
 import { bytes, datetime } from '../format'
+import { Icon } from './icons'
 
 interface Rec { id: number; name: string; size: number; dest: string; dest_name: string; job_id: number; created_at: number }
 interface Dest { value: string; name: string; kind: string }
@@ -122,7 +123,7 @@ const columns = computed<DataTableColumns<Rec>>(() => [
         <n-button-group>
           <n-button type="primary" @click="run()">{{ t('dbb.backup') }}</n-button>
           <n-dropdown v-if="destOptions.length > 1" :options="destOptions" trigger="click" @select="run">
-            <n-button type="primary" :aria-label="t('dbb.backup_to')">▾</n-button>
+            <n-button type="primary" :aria-label="t('dbb.backup_to')"><template #icon><Icon name="chevron" /></template></n-button>
           </n-dropdown>
         </n-button-group>
         <n-space align="center">
@@ -144,7 +145,7 @@ const columns = computed<DataTableColumns<Rec>>(() => [
         :max-height="420"
         :pagination="items.length > 20 ? { pageSize: 20 } : false"
       />
-      <HintIcon><p class="note">• {{ t('dbb.cron_hint') }} <a class="link" @click="router.push({ name: 'cron' }); emit('close')">{{ t('dbb.cron_link') }}</a></p></HintIcon>
+      <HintIcon><p class="note">• {{ t('dbb.cron_hint') }} <a class="link" @click="router.push({ name: 'cron' }); emit('close')">{{ t('dbb.cron_link') }} <Icon name="arrow-right" /></a></p></HintIcon>
     </n-card>
   </n-modal>
 </template>

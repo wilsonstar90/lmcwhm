@@ -5,6 +5,7 @@ import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NInput, NSpace, useMessage } from 'naive-ui'
 import RemarkCell from './RemarkCell.vue'
+import { Icon } from './icons'
 
 export interface CdnHeader { name: string; remark?: string }
 
@@ -78,8 +79,8 @@ const setRemark = (i: number) => async (r: string) => set(list.value.map((x, k) 
       </span>
       <span class="rm"><RemarkCell :value="hd.remark ?? ''" :auto="note(hd.name)" :maxlength="100" :save="setRemark(i)" /></span>
       <span class="ops">
-        <n-button size="tiny" quaternary :disabled="i === 0" :aria-label="t('menucfg.up')" @click="move(i, -1)">↑</n-button>
-        <n-button size="tiny" quaternary :disabled="i === list.length - 1" :aria-label="t('menucfg.down')" @click="move(i, 1)">↓</n-button>
+        <n-button size="tiny" quaternary :disabled="i === 0" :aria-label="t('menucfg.up')" @click="move(i, -1)"><template #icon><Icon name="arrow-up" /></template></n-button>
+        <n-button size="tiny" quaternary :disabled="i === list.length - 1" :aria-label="t('menucfg.down')" @click="move(i, 1)"><template #icon><Icon name="arrow-down" /></template></n-button>
         <n-button size="tiny" quaternary @click="startEdit(i)">{{ t('common.edit') }}</n-button>
         <n-button size="tiny" quaternary type="error" :disabled="list.length === 1" @click="remove(i)">{{ t('common.delete') }}</n-button>
       </span>

@@ -9,6 +9,7 @@ import type { WebConfig, WebStatus } from '../api/types'
 import { useRouter } from 'vue-router'
 import TaskModal from './TaskModal.vue'
 import VarnishCard from './VarnishCard.vue'
+import { Icon } from './icons'
 
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
@@ -92,7 +93,7 @@ const stateType = (s: string) => (s === 'running' ? 'success' : s ? 'warning' : 
             <n-tag size="small" :type="cfg.has_cf_token ? 'success' : 'default'">{{ cfg.has_cf_token ? t('apis.set') : t('apis.not_set') }}</n-tag>
           </template>
           <HintIcon><p class="hint" style="margin-top: 0">{{ t('apis.moved') }}</p></HintIcon>
-          <n-button size="small" style="margin-top: 8px" @click="router.push({ name: 'settings', query: { tab: 'api' } })">{{ t('apis.open') }} →</n-button>
+          <n-button size="small" style="margin-top: 8px" @click="router.push({ name: 'settings', query: { tab: 'api' } })">{{ t('apis.open') }} <Icon name="arrow-right" /></n-button>
         </n-card>
         <n-card size="small" :title="t('web.server_ip')" style="margin-top: 16px">
           <n-form label-placement="top">

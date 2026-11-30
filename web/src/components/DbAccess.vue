@@ -9,6 +9,7 @@ import { useRouter } from 'vue-router'
 import { NAlert, NButton, NCard, NForm, NFormItem, NInput, NModal, NSelect, NSpace, useMessage } from 'naive-ui'
 import { get, put, ApiError } from '../api/client'
 import type { Database } from '../api/types'
+import { Icon } from './icons'
 
 interface Access { mode: 'local' | 'all' | 'ips'; ips: string[]; rule_id: number; rule_owned: boolean; public: boolean }
 
@@ -78,7 +79,7 @@ async function save() {
       <HintIcon><p class="hint">{{ t(`dba.explain_${mode}`, { port: db.port, engine }) }}</p></HintIcon>
       <n-alert v-if="mode !== 'local' && (!fw.available || !fw.enabled)" type="warning" :show-icon="false" class="gap">
         {{ t('dba.fw_off') }}
-        <n-button text type="primary" @click="emit('close'); router.push({ path: '/security', query: { tab: 'firewall' } })">{{ t('dba.fw_open') }} →</n-button>
+        <n-button text type="primary" @click="emit('close'); router.push({ path: '/security', query: { tab: 'firewall' } })">{{ t('dba.fw_open') }} <Icon name="arrow-right" /></n-button>
       </n-alert>
       <n-alert v-if="restarts && changed" type="info" :show-icon="false" class="gap">{{ t('dba.restart', { engine }) }}</n-alert>
       <p v-if="cur && cur.rule_id && cur.mode !== 'local'" class="hint">

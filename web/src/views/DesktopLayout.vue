@@ -20,11 +20,13 @@ const session = useSession()
 const msg = useMessage()
 const collapsed = ref(false)
 
-const items = ['home', 'website', 'domains', 'database', 'docker', 'appstore', 'files', 'ftp', 'terminal', 'cron', 'processes', 'backup', 'security', 'monitor', 'sitemonitor', 'uptime', 'alerts', 'logs', 'mail', 'toolbox', 'ai', 'settings']
+const items = ['home', 'website', 'domains', 'database', 'docker', 'appstore', 'files', 'ftp', 'terminal', 'cron', 'backup', 'security', 'monitor', 'sitemonitor', 'alerts', 'logs', 'mail', 'toolbox', 'ai', 'settings']
 const can = (key: string) => {
   const u = session.user
   if (!u || u.is_admin || key === 'home' || key === 'settings') return true
-  return (u.perms ?? []).includes(key)
+  const perms = u.perms ?? []
+  if (key === 'toolbox') return ['toolbox', 'processes', 'uptime'].some((p) => perms.includes(p))
+  return perms.includes(key)
 }
 const ips = ref({ ipv4: '', ipv6: '' })
 onMounted(() => {

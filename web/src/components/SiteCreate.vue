@@ -8,6 +8,7 @@ import {
 } from 'naive-ui'
 import { get, post, ApiError } from '../api/client'
 import type { InstalledApp, SiteType } from '../api/types'
+import { Icon } from './icons'
 
 type Preset = Partial<{ domain: string; type: SiteType; proxy_target: string; passthrough: boolean; remark: string }>
 const props = defineProps<{ show: boolean; phpVersions: string[]; hasCF: boolean; preset?: Preset }>()
@@ -129,12 +130,12 @@ async function submit() {
         </n-space>
         <n-alert v-if="noPHP" type="warning" :show-icon="false" style="margin-bottom: 12px">
           {{ t('site.need_php') }}
-          <n-button text type="primary" @click="emit('close'); router.push({ name: 'appstore', query: { tab: 'php' } })">{{ t('menu.appstore') }} →</n-button>
+          <n-button text type="primary" @click="emit('close'); router.push({ name: 'appstore', query: { tab: 'php' } })">{{ t('menu.appstore') }} <Icon name="arrow-right" /></n-button>
         </n-alert>
         <template v-if="isProject">
           <n-alert v-if="!runtimeOptions.length" type="warning" :show-icon="false" style="margin-bottom: 12px">
             {{ t('site.need_runtime') }}
-            <n-button text type="primary" @click="emit('close'); router.push({ name: 'appstore' })">{{ t('menu.appstore') }} →</n-button>
+            <n-button text type="primary" @click="emit('close'); router.push({ name: 'appstore' })">{{ t('menu.appstore') }} <Icon name="arrow-right" /></n-button>
           </n-alert>
           <n-space>
             <n-form-item :label="t('site.runtime_version')">

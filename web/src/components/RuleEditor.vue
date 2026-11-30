@@ -10,6 +10,7 @@ import {
 import { post, put, ApiError } from '../api/client'
 import CodeEditor from './CodeEditor.vue'
 import TaskModal from './TaskModal.vue'
+import { Icon } from './icons'
 
 export interface Cond { field: string; op: string; negate: boolean; values: string[] }
 export interface Rule {
@@ -158,7 +159,7 @@ const placeholderFor = (c: Cond) => t(`rules.examples.${c.field}`)
           <n-checkbox v-model:checked="c.negate">{{ t('rules.negate') }}</n-checkbox>
           <n-select v-model:value="c.op" :options="opOptions" size="small" style="width: 120px" />
           <n-dynamic-tags v-model:value="c.values" size="small" class="values" :input-props="{ placeholder: placeholderFor(c) }" />
-          <n-button size="tiny" quaternary :disabled="r.conditions.length === 1" @click="r.conditions.splice(i, 1)">✕</n-button>
+          <n-button size="tiny" quaternary :disabled="r.conditions.length === 1" :aria-label="t('common.delete')" @click="r.conditions.splice(i, 1)"><template #icon><Icon name="close" /></template></n-button>
         </div>
         <n-button size="small" dashed :disabled="r.conditions.length >= 10" @click="r.conditions.push(blank())">{{ t('rules.add_cond') }}</n-button>
         <HintIcon><p class="hint">{{ t('rules.values_hint') }}</p></HintIcon>

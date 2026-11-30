@@ -10,6 +10,7 @@ import {
 } from 'naive-ui'
 import { get, post, put, ApiError } from '../api/client'
 import { datetime } from '../format'
+import { Icon } from '../components/icons'
 
 interface Step { tool: string; input: string; error?: string }
 interface Turn { role: 'user' | 'assistant'; text: string; steps?: Step[] }
@@ -202,7 +203,7 @@ onMounted(() => {
   <n-tabs v-model:value="tab" type="line" animated>
     <n-tab-pane name="chat" :tab="t('ai.tab_chat')">
       <n-alert v-if="cfg && !cfg.has_key" type="info" :show-icon="false" style="margin-bottom: 12px">
-        {{ t('ai.no_key') }} <n-button text type="primary" @click="router.push({ name: 'settings', query: { tab: 'api' } })">{{ t('apis.open') }} →</n-button>
+        {{ t('ai.no_key') }} <n-button text type="primary" @click="router.push({ name: 'settings', query: { tab: 'api' } })">{{ t('apis.open') }} <Icon name="arrow-right" /></n-button>
       </n-alert>
       <div ref="box" class="chat">
         <div v-if="!turns.length" class="empty">
@@ -247,7 +248,7 @@ onMounted(() => {
         </n-space>
       </n-card>
       <n-card size="small" :title="t('ai.tokens')" style="margin-top: 16px">
-        <template #header-extra><router-link :to="{ name: 'apidocs' }">{{ t('api.docs') }} →</router-link></template>
+        <template #header-extra><router-link :to="{ name: 'apidocs' }">{{ t('api.docs') }} <Icon name="arrow-right" /></router-link></template>
         <n-data-table size="small" :columns="tokenCols" :data="tokens" :row-key="(x: Token) => x.id" :scroll-x="900" />
       </n-card>
       <n-card v-if="info" size="small" :title="t('ai.tools', { n: info.tools.length })" style="margin-top: 16px">

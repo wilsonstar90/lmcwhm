@@ -8,6 +8,8 @@ import { NButton, NCard, NDataTable, NInput, NModal, NSpace, useMessage, type Da
 import { get, post, ApiError } from '../api/client'
 import type { FileEntry } from '../api/types'
 import { datetime } from '../format'
+import { Icon } from './icons'
+import FileIcon from './files/FileIcon.vue'
 
 const props = defineProps<{ show: boolean; value?: string; mode?: 'dir' | 'file' }>()
 const emit = defineEmits<{ pick: [path: string]; close: [] }>()
@@ -113,7 +115,7 @@ function confirm() {
 const cols = computed<DataTableColumns<FileEntry>>(() => [
   {
     title: () => t('fp.name'), key: 'name',
-    render: (x) => h('span', { class: 'name' }, [h('span', { class: x.is_dir ? 'ico dir' : 'ico file' }, x.is_dir ? '📁' : '📄'), x.name]),
+    render: (x) => h('span', { class: 'name' }, [h(FileIcon, { name: x.name, dir: x.is_dir, size: 16 }), x.name]),
   },
   { title: () => t('fp.modified'), key: 'mtime', width: 180, render: (x) => datetime(x.mtime, locale.value) },
   { title: () => t('fp.perm'), key: 'mode', width: 130, render: (x) => `${x.mode} / ${x.owner}` },
@@ -130,11 +132,11 @@ const rowProps = (x: FileEntry) => ({
   <n-modal :show="show" @update:show="(v: boolean) => !v && emit('close')">
     <n-card :title="fileMode ? t('fp.title_file') : t('fp.title')" style="width: min(820px, calc(100vw - 32px))" closable content-style="padding: 0" @close="emit('close')">
       <div class="bar">
-        <n-button size="small" :disabled="!history.length" @click="back">←</n-button>
+        <n-button size="small" :disabled="!history.length" :aria-label="t('fp.up')" @click="back"><template #icon><Icon name="back" /></template></n-button>
         <div class="crumbs">
           <a v-for="c in crumbs" :key="c.path" @click="open(c.path)">{{ c.name }}</a>
         </div>
-        <n-button size="small" @click="open(dir, false)">⟳</n-button>
+        <n-button size="small" :aria-label="t('common.refresh')" @click="open(dir, false)"><template #icon><Icon name="refresh" /></template></n-button>
         <n-input v-model:value="q" size="small" clearable :placeholder="t('fp.filter')" style="width: 180px" />
       </div>
       <div class="bar" style="padding-top: 0">

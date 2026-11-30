@@ -563,7 +563,7 @@ const columns = computed<DataTableColumns<FileEntry>>(() => [
     key: 'protected',
     width: 96,
     render: (e) => h('a', { class: ['tamper', { on: e.protected }], onClick: (ev: MouseEvent) => (ev.stopPropagation(), router.push('/security?tab=tamper')) },
-      e.protected ? `🔒 ${t('fm.protected')}` : t('fm.unprotected')),
+      e.protected ? [h(Icon, { name: 'lock' }), ` ${t('fm.protected')}`] : t('fm.unprotected')),
   },
   { title: () => `${t('files.mode')} / ${t('files.owner')}`, key: 'mode', width: 120, render: (e) => `${e.mode.padStart(3, '0')}/${e.owner}` },
   { title: () => t('files.size'), key: 'size', width: 100, sorter: (a, b) => a.size - b.size, render: sizeCell },
@@ -724,35 +724,56 @@ onBeforeUnmount(cancelPress)
     </div>
 
     <div class="toolbar">
-      <n-dropdown :options="upMenu" trigger="click" @select="onToolbar">
-        <n-button size="small"><template #icon><Icon name="updown" /></template>{{ t('fm.updown') }}<Icon name="chevron" class="caret" /></n-button>
-      </n-dropdown>
-      <n-dropdown :options="newMenu" trigger="click" @select="onToolbar">
-        <n-button size="small" type="primary" ghost><template #icon><Icon name="plus" /></template>{{ t('fm.new') }}<Icon name="chevron" class="caret" /></n-button>
-      </n-dropdown>
-      <FilesExtras ref="extras" :cwd="cwd" @open="openFromExtras" @changed="load(cwd, false)" />
-      <n-button size="small" @click="router.push({ path: '/terminal', query: { cwd } })"><template #icon><Icon name="terminal" /></template>{{ t('fm.terminal') }}</n-button>
-      <n-button v-if="disk" size="small" quaternary :title="disk.mount"><template #icon><Icon name="disk" /></template>{{ disk.mount }} {{ bytes(disk.free) }}</n-button>
-      <n-dropdown :options="moreMenu" trigger="click" @select="onToolbar">
-        <n-button size="small"><template #icon><Icon name="more" /></template>{{ t('fm.more_functions') }}<Icon name="chevron" class="caret" /></n-button>
-      </n-dropdown>
-      <n-tag v-if="clipboard" size="small" closable type="info" @close="clipboard = null">
-        <a @click="paste">{{ t(clipboard.mode === 'copy' ? 'fm.paste_copy' : 'fm.paste_cut', { n: clipboard.paths.length }) }}</a>
-      </n-tag>
+      <div class="main-tools">
+        <n-dropdown :options="upMenu" trigger="click" @select="onToolbar">
+          <n-button size="small"><template #icon><Icon name="updown" /></template>{{ t('fm.updown') }}<Icon name="chevron" class="caret" /></n-button>
+        </n-dropdown>
+        <n-dropdown :options="newMenu" trigger="click" @select="onToolbar">
+          <n-button size="small" type="primary" ghost><template #icon><Icon name="plus" /></template>{{ t('fm.new') }}<Icon name="chevron" class="caret" /></n-button>
+        </n-dropdown>
+      </div>
+      <div class="extra-tools"><FilesExtras ref="extras" :cwd="cwd" @open="openFromExtras" @changed="load(cwd, false)" /></div>
+      <div class="utility-tools">
+        <n-button size="small" @click="router.push({ path: '/terminal', query: { cwd } })"><template #icon><Icon name="terminal" /></template>{{ t('fm.terminal') }}</n-button>
+        <n-button v-if="disk" size="small" quaternary class="disk-button" :title="disk.mount"><template #icon><Icon name="disk" /></template>{{ disk.mount }} {{ bytes(disk.free) }}</n-button>
+        <n-dropdown :options="moreMenu" trigger="click" @select="onToolbar">
+          <n-button size="small"><template #icon><Icon name="more" /></template>{{ t('fm.more_functions') }}<Icon name="chevron" class="caret" /></n-button>
+        </n-dropdown>
+        <n-tag v-if="clipboard" size="small" closable type="info" @close="clipboard = null">
+          <a @click="paste">{{ t(clipboard.mode === 'copy' ? 'fm.paste_copy' : 'fm.paste_cut', { n: clipboard.paths.length }) }}</a>
+        </n-tag>
+      </div>
       <span class="grow" />
-      <span v-if="selected.length" class="muted">{{ t('fm.selected_n', { n: selected.length }) }}</span>
-      <n-button size="small" @click="emit('trash')"><template #icon><Icon name="trash" /></template>{{ t('files.trash') }}</n-button>
-      <n-button-group size="small">
-        <n-button :type="view === 'list' ? 'primary' : 'default'" :title="t('fm.list')" @click="view = 'list'"><Icon name="list" /></n-button>
-        <n-button :type="view === 'grid' ? 'primary' : 'default'" :title="t('fm.grid')" @click="view = 'grid'"><Icon name="grid" /></n-button>
-      </n-button-group>
+      <span v-if="selected.length" class="muted selection-count">{{ t('fm.selected_n', { n: selected.length }) }}</span>
+      <div class="list-tools">
+        <n-button size="small" @click="emit('trash')"><template #icon><Icon name="trash" /></template>{{ t('files.trash') }}</n-button>
+        <n-button-group size="small">
+          <n-button :type="view === 'list' ? 'primary' : 'default'" :title="t('fm.list')" @click="view = 'list'"><Icon name="list" /></n-button>
+          <n-button :type="view === 'grid' ? 'primary' : 'default'" :title="t('fm.grid')" @click="view = 'grid'"><Icon name="grid" /></n-button>
+        </n-button-group>
+      </div>
     </div>
 
     <div class="area" @contextmenu="onContext(null, $event)" @click.self="selected = []" @touchstart.self="onTouchStart(null, $event)" @touchend="cancelPress">
-      <n-data-table
-        v-if="view === 'list'" size="small" class="list" flex-height :columns="columns" :data="shown" :loading="loading"
-        :row-key="(r: FileEntry) => r.path" :row-props="rowProps" :scroll-x="1180" :pagination="shown.length > 200 ? { pageSize: 200 } : false"
-      />
+      <template v-if="view === 'list'">
+        <n-data-table
+          size="small" class="list desktop-list" flex-height :columns="columns" :data="shown" :loading="loading"
+          :row-key="(r: FileEntry) => r.path" :row-props="rowProps" :scroll-x="1180" :pagination="shown.length > 200 ? { pageSize: 200 } : false"
+        />
+        <div class="grid mobile-grid" @click.self="selected = []">
+          <div
+            v-for="e in shown" :key="e.path" class="cell" :class="{ on: selected.includes(e.path) }" :title="e.remark || autoText(e) || e.name"
+            @pointerdown="onPointerDown" @click="clickItem(e, $event)" @dblclick="open(e)" @contextmenu="onContext(e, $event)"
+            @touchstart="onTouchStart(e, $event)" @touchend="cancelPress" @touchmove="cancelPress"
+          >
+            <img v-if="thumb(e)" :src="thumb(e)" loading="lazy" alt="" class="thumb" />
+            <FileIcon v-else class="big" :name="e.name" :dir="e.is_dir" :size="44" />
+            <span class="cname">{{ e.name }}</span>
+            <span class="cell-meta">{{ e.is_dir ? t('fm.folder') : bytes(e.size) }}</span>
+          </div>
+          <p v-if="!shown.length && !loading" class="muted">{{ t('fm.empty') }}</p>
+        </div>
+      </template>
       <div v-else class="grid" @click.self="selected = []">
         <div
           v-for="e in shown" :key="e.path" class="cell" :class="{ on: selected.includes(e.path) }" :title="e.remark || autoText(e) || e.name"
@@ -944,8 +965,116 @@ ul.conflicts {
   gap: 6px;
   align-items: center;
 }
+.main-tools,
+.extra-tools,
+.utility-tools,
+.list-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.mobile-grid {
+  display: none;
+}
 .grow {
   flex: 1;
+}
+@media (max-width: 767px) {
+  .pathbar {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) 40px;
+    gap: 6px;
+    padding: 6px;
+    border-color: var(--lm-border);
+    border-radius: 10px;
+    background: var(--lm-surface);
+  }
+  .pathbar > .n-button {
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+  .crumbs,
+  .crumbs-input {
+    grid-column: 2;
+  }
+  .pathbar .search {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .main-tools,
+  .extra-tools,
+  .utility-tools {
+    display: grid;
+    gap: 8px;
+  }
+  .main-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .extra-tools {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .utility-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .main-tools :deep(.n-button),
+  .extra-tools :deep(.n-button),
+  .utility-tools :deep(.n-button) {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 8px;
+  }
+  .extra-tools :deep(.n-button) {
+    font-size: 14px;
+  }
+  .disk-button,
+  .utility-tools .n-tag {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+  .grow {
+    display: none;
+  }
+  .list-tools {
+    justify-content: space-between;
+    flex-wrap: nowrap;
+  }
+  .desktop-list {
+    display: none;
+  }
+  .grid.mobile-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 2px;
+    overflow: auto;
+  }
+  .mobile-grid .cell {
+    min-height: 132px;
+    padding: 14px 10px;
+    border-color: var(--lm-border);
+    border-radius: 12px;
+    background: var(--lm-surface);
+  }
+  .mobile-grid .cname {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .cell-meta {
+    color: var(--lm-text-muted);
+    font-size: 12px;
+  }
+  .mobile-grid > .muted {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
 }
 .area {
   position: relative;

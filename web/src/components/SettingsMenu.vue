@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { NAlert, NButton, NCard, NSpace, NSwitch, useMessage } from 'naive-ui'
 import { ApiError } from '../api/client'
 import { arrange, loadMenu, menuConfig, menuKeys, saveMenu } from '../menu'
+import { Icon } from './icons'
 
 const { t } = useI18n()
 const msg = useMessage()
@@ -67,10 +68,10 @@ async function save() {
         v-for="(k, i) in order" :key="k" class="row" :class="{ off: hidden.has(k), drag: dragging === i }" draggable="true"
         @dragstart="dragging = i" @dragover.prevent @drop="drop(i)" @dragend="dragging = null"
       >
-        <span class="grip" aria-hidden="true">⋮⋮</span>
+        <span class="grip" aria-hidden="true"><Icon name="grip" /></span>
         <span class="name">{{ t(`menu.${k}`) }}</span>
-        <n-button size="tiny" quaternary :disabled="i === 0" :aria-label="t('menucfg.up')" @click="move(i, -1)">↑</n-button>
-        <n-button size="tiny" quaternary :disabled="i === order.length - 1" :aria-label="t('menucfg.down')" @click="move(i, 1)">↓</n-button>
+        <n-button size="tiny" quaternary :disabled="i === 0" :aria-label="t('menucfg.up')" @click="move(i, -1)"><template #icon><Icon name="arrow-up" /></template></n-button>
+        <n-button size="tiny" quaternary :disabled="i === order.length - 1" :aria-label="t('menucfg.down')" @click="move(i, 1)"><template #icon><Icon name="arrow-down" /></template></n-button>
         <n-switch size="small" :value="!hidden.has(k)" :disabled="pinned.has(k)" @update:value="(on: boolean) => toggle(k, on)" />
       </div>
     </div>

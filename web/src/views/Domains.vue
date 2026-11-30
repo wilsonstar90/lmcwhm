@@ -19,6 +19,7 @@ import DomainEditor from '../components/DomainEditor.vue'
 import DomainCreate, { type DomainPreset } from '../components/DomainCreate.vue'
 import PortForwards from '../components/PortForwards.vue'
 import RemarkCell from '../components/RemarkCell.vue'
+import { Icon } from '../components/icons'
 
 const { t, locale } = useI18n()
 const msg = useMessage()
@@ -158,17 +159,17 @@ function sslCell(e: Entry) {
   })
 }
 type TagType = 'default' | 'success' | 'info' | 'warning' | 'error'
-const dnsTag = (r: Route): { type: TagType; label: string } => {
-  if (r.wildcard || !checked.value) return { type: 'default', label: r.dns_managed ? (r.dns_proxied ? 'Cloudflare ☁' : 'Cloudflare') : '—' }
+const dnsTag = (r: Route): { type: TagType; label: string; cloud: boolean } => {
+  if (r.wildcard || !checked.value) return { type: 'default', label: r.dns_managed ? 'Cloudflare' : '—', cloud: !!r.dns_proxied }
   const type: TagType = r.dns === 'ok' ? 'success' : r.dns === 'cloudflare' ? 'info' : r.dns === 'other' ? 'warning' : 'error'
-  return { type, label: r.dns === 'cloudflare' ? 'Cloudflare ☁' : t(`route.dns.${r.dns || 'none'}`) }
+  return { type, label: r.dns === 'cloudflare' ? 'Cloudflare' : t(`route.dns.${r.dns || 'none'}`), cloud: r.dns === 'cloudflare' }
 }
 const rank = (ty: TagType) => ({ error: 3, warning: 2, info: 1, success: 0, default: 0 })[ty]
 function dnsCell(e: Entry) {
   const worst = [...e.hosts].sort((a, b) => rank(dnsTag(b).type) - rank(dnsTag(a).type))[0]
   const tag = dnsTag(worst)
   return h(NTooltip, null, {
-    trigger: () => h(NTag, { size: 'small', type: tag.type }, () => tag.label),
+    trigger: () => h(NTag, { size: 'small', type: tag.type }, { default: () => tag.label, icon: () => tag.cloud ? h(Icon, { name: 'cloud' }) : null }),
     default: () => h('div', e.hosts.map((r) => h('div', `${r.host}: ${dnsTag(r).label}${r.dns_addrs?.length ? ' (' + r.dns_addrs.join(', ') + ')' : ''}`))),
   })
 }
@@ -179,8 +180,8 @@ function warnings(e: Entry) {
 }
 const hostCols = computed<DataTableColumns<Route>>(() => [
   { title: () => t('route.host'), key: 'host', render: (r) => h(NSpace, { size: 4 }, () => [h('span', r.host), r.wildcard ? h(NTag, { size: 'tiny', type: 'info' }, () => t('route.wildcard')) : null, !r.primary ? h(NTag, { size: 'tiny' }, () => t('route.alias')) : null]) },
-  { title: 'SSL', key: 'cert', width: 120, render: (r) => (r.mode === 'passthrough' ? '—' : h(NTag, { size: 'tiny', type: r.cert_covers ? 'success' : 'default' }, () => (r.cert_covers ? '✓' : t('route.cert_none')))) },
-  { title: 'DNS', key: 'dns', width: 300, render: (r) => h('span', [h(NTag, { size: 'tiny', type: dnsTag(r).type }, () => dnsTag(r).label), ' ', h(NText, { depth: 3 }, () => (r.dns_addrs ?? []).join(', '))]) },
+  { title: 'SSL', key: 'cert', width: 120, render: (r) => (r.mode === 'passthrough' ? '—' : h(NTag, { size: 'tiny', type: r.cert_covers ? 'success' : 'default' }, () => (r.cert_covers ? h(Icon, { name: 'check', 'aria-label': 'SSL' }) : t('route.cert_none')))) },
+  { title: 'DNS', key: 'dns', width: 300, render: (r) => h('span', [h(NTag, { size: 'tiny', type: dnsTag(r).type }, { default: () => dnsTag(r).label, icon: () => dnsTag(r).cloud ? h(Icon, { name: 'cloud' }) : null }), ' ', h(NText, { depth: 3 }, () => (r.dns_addrs ?? []).join(', '))]) },
   { title: () => t('route.warnings'), key: 'warnings', render: (r) => h(NSpace, { size: 4 }, () => r.warnings.map((w) => h(NTag, { size: 'tiny', type: 'warning' }, () => t(`${w}.short`)))) },
 ])
 const columns = computed<DataTableColumns<Entry>>(() => [
@@ -205,8 +206,8 @@ const columns = computed<DataTableColumns<Entry>>(() => [
     ellipsis: { tooltip: true },
     render: (e) =>
       h(NSpace, { size: 4, align: 'center', wrap: false }, () => [
-        e.primary.health ? h('span', { style: `color:${e.primary.health === 'up' ? '#18a058' : '#d03050'}` }, '●') : null,
-        e.primary.target === 'docker' ? h('span', '🐳') : null,
+        e.primary.health ? h('span', { style: `display:inline-block;width:8px;height:8px;border-radius:50%;background:${e.primary.health === 'up' ? '#18a058' : '#d03050'}` }) : null,
+        e.primary.target === 'docker' ? h(Icon, { name: 'box' }) : null,
         h('span', targetLabel(e.primary)),
       ]),
   },

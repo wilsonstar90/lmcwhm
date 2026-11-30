@@ -232,22 +232,22 @@ svg {
   color: var(--text-secondary);
 }
 :global(.mobile-ui .legend) {
-    font-size: 16px;
-    gap: 18px;
+    font-size: 14px;
+    gap: 12px;
     margin-bottom: 8px;
   }
 :global(.mobile-ui .area) {
-    margin-left: 64px;
+    margin-left: 56px;
   }
 :global(.mobile-ui .ylab),
   :global(.mobile-ui .xlab) {
-    font-size: 15px;
+    font-size: 12px;
   }
 :global(.mobile-ui .ylab) {
-    width: 58px;
+    width: 52px;
   }
 :global(.mobile-ui .tip) {
     padding: 8px 10px;
-    font-size: 15px;
+    font-size: 13px;
   }
 </style>

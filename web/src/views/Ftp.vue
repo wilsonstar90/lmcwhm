@@ -10,6 +10,7 @@ import type { Site } from '../api/types'
 import { datetime } from '../format'
 import TaskModal from '../components/TaskModal.vue'
 import PathInput from '../components/PathInput.vue'
+import { Icon } from '../components/icons'
 
 interface Account { id: number; kind: 'ftp' | 'sftp'; username: string; dir: string; site_id: number; enabled: boolean; remark: string; created_at: number }
 interface Status { enabled: boolean; state: string; public_ip: string; ports: string; sftp_ready: boolean }
@@ -143,7 +144,7 @@ const cols = computed<DataTableColumns<Account>>(() => [
         <n-form-item :label="t('route.site')"><n-select :value="f.site_id" :options="sites.filter((s) => !s.passthrough).map((s) => ({ label: s.domain, value: s.id }))" filterable @update:value="pickSite" /></n-form-item>
         <n-form-item :label="t('ftp.dir')"><PathInput v-model:value="f.dir" placeholder="/www/wwwroot/example.com" /></n-form-item>
         <n-form-item :label="t('ftp.username')" ><n-input v-model:value="f.username" /><template #feedback><HintIcon :text="t('ftp.username_hint')" /></template></n-form-item>
-        <n-form-item :label="t('ftp.password')"><n-input v-model:value="f.password"><template #suffix><n-button text size="tiny" @click="f.password = genPass()">↻</n-button></template></n-input></n-form-item>
+        <n-form-item :label="t('ftp.password')"><n-input v-model:value="f.password"><template #suffix><n-button text size="tiny" @click="f.password = genPass()" :aria-label="t('common.refresh')"><Icon name="refresh" /></n-button></template></n-input></n-form-item>
         <n-form-item :label="t('site.remark')"><n-input v-model:value="f.remark" /></n-form-item>
       </n-form>
       <template #footer>
@@ -162,7 +163,7 @@ const cols = computed<DataTableColumns<Account>>(() => [
 
   <n-modal :show="!!pw" @update:show="(v: boolean) => !v && (pw = null)">
     <n-card v-if="pw" :title="`${t('ftp.password')} · ${pw.a.username}`" style="width: min(440px, calc(100vw - 32px))" closable @close="pw = null">
-      <n-input v-model:value="pw.value"><template #suffix><n-button text size="tiny" @click="pw.value = genPass()">↻</n-button></template></n-input>
+      <n-input v-model:value="pw.value"><template #suffix><n-button text size="tiny" @click="pw.value = genPass()" :aria-label="t('common.refresh')"><Icon name="refresh" /></n-button></template></n-input>
       <template #footer><n-space justify="end"><n-button type="primary" @click="changePassword">{{ t('ftp.change_password') }}</n-button></n-space></template>
     </n-card>
   </n-modal>

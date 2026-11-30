@@ -18,6 +18,7 @@ import { CodeEditor } from './code-editor'
 import DomainEditor from './DomainEditor.vue'
 import SiteWordPress from './SiteWordPress.vue'
 import SecEvents from './SecEvents.vue'
+import { Icon } from './icons'
 
 const props = defineProps<{ site: Site | null; section?: string; phpVersions: string[]; hasCF: boolean }>()
 const emit = defineEmits<{ close: []; task: [id: string, title: string]; changed: [] }>()
@@ -109,9 +110,9 @@ async function probe(host: string) {
   probes.value[host] = '…'
   try {
     const r = await post<{ ok: boolean; status?: number; ms?: number; error?: string }>(`/sites/${s.value.id}/probe`, { host, https: s.value.ssl_mode !== 'none' })
-    probes.value[host] = r.ok ? `${r.status} · ${r.ms} ms` : `✕ ${r.error ?? ''}`
+    probes.value[host] = r.ok ? `${r.status} · ${r.ms} ms` : (r.error ?? '—')
   } catch (e) {
-    probes.value[host] = '✕'
+    probes.value[host] = '—'
     fail(e)
   }
 }
@@ -206,10 +207,11 @@ function loadRewrites() {
   return rewriteRequest
 }
 const rwOptions = computed(() => [
-  { label: t('ss.rw_current'), value: '0.current' },
-  ...(rewrites.value?.names ?? []).map((n) => ({ label: n, value: 'b:' + n })),
-  ...Object.keys(rewrites.value?.custom ?? {}).map((n) => ({ label: `★ ${n}`, value: 'c:' + n })),
+  { label: t('ss.rw_current'), value: '0.current', custom: false },
+  ...(rewrites.value?.names ?? []).map((n) => ({ label: n, value: 'b:' + n, custom: false })),
+  ...Object.keys(rewrites.value?.custom ?? {}).map((n) => ({ label: n, value: 'c:' + n, custom: true })),
 ])
+const renderRwLabel = (option: { label: string; custom?: boolean }) => h('span', [option.custom ? h(Icon, { name: 'star', size: 14, style: 'margin-right: 6px' }) : null, option.label])
 async function pickRewrite(v: string) {
   rwPick.value = v
   try {
@@ -489,7 +491,7 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
           <!-- 偽靜態 -->
           <template v-else-if="sec === 'rewrite'">
             <div class="row wrap">
-              <n-select :value="rwPick" :options="rwOptions" :loading="rewritesLoading" style="width: 220px" filterable @update:value="pickRewrite" />
+              <n-select :value="rwPick" :options="rwOptions" :render-label="renderRwLabel" :loading="rewritesLoading" style="width: 220px" filterable @update:value="pickRewrite" />
               <span class="grow" />
               <a class="op" href="https://www.winginx.com/en/htaccess" target="_blank" rel="noopener">{{ t('ss.rw_convert') }}</a>
             </div>
@@ -730,7 +732,7 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
   display: flex;
   flex-direction: column;
 }
-.win :deep(.n-card__content) {
+.win :deep(.n-card-content) {
   flex: 1;
   min-width: 0;
   overflow: hidden;

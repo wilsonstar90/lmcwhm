@@ -11,8 +11,8 @@ import (
 // The order of the main menu and the entries hidden from it (Panel settings
 // → Interface); hidden pages stay reachable by their address.
 
-var menuKeys = []string{"home", "website", "domains", "database", "docker", "appstore", "files", "ftp", "terminal", "cron", "processes",
-	"backup", "security", "monitor", "sitemonitor", "uptime", "alerts", "logs", "mail", "toolbox", "ai", "settings"}
+var menuKeys = []string{"home", "website", "domains", "database", "docker", "appstore", "files", "ftp", "terminal", "cron",
+	"backup", "security", "monitor", "sitemonitor", "alerts", "logs", "mail", "toolbox", "ai", "settings"}
 
 // pinned menu entries cannot be hidden: without them there is no way back.
 var pinned = map[string]bool{"home": true, "settings": true}

@@ -67,13 +67,17 @@ const { route, session, menu, pageTitle, drawerOpen, drawerWidth, ips, viewportD
   gap: 4px;
 }
 .leading {
+  flex: 1 1 auto;
   min-width: 0;
+  gap: 0;
+  overflow: hidden;
 }
 .trailing {
   flex: none;
 }
 .identity {
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
   justify-content: center;
   min-width: 0;
@@ -85,6 +89,7 @@ const { route, session, menu, pageTitle, drawerOpen, drawerWidth, ips, viewportD
   max-width: 96px;
 }
 .identity :deep(.logo-text) {
+  display: block;
   font-size: 20px;
   letter-spacing: -0.03em;
 }
@@ -97,9 +102,15 @@ const { route, session, menu, pageTitle, drawerOpen, drawerWidth, ips, viewportD
   white-space: nowrap;
 }
 .menu-button {
+  flex: 0 0 44px;
+  width: 44px;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 10px;
+  margin-right: 8px;
+  padding: 0;
+}
+.menu-button:focus-visible {
+  box-shadow: 0 0 0 2px rgba(32, 165, 58, 0.2);
 }
 .mobile-content {
   flex: 1;

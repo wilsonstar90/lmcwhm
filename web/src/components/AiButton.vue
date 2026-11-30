@@ -3,6 +3,7 @@
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { NButton } from 'naive-ui'
+import { Icon } from './icons'
 
 const props = defineProps<{ prompt: string; size?: 'tiny' | 'small' | 'medium' }>()
 const { t } = useI18n()
@@ -10,5 +11,7 @@ const router = useRouter()
 </script>
 
 <template>
-  <n-button :size="props.size ?? 'small'" secondary type="info" @click="router.push({ name: 'ai', query: { q: props.prompt } })">✨ {{ t('ai.analyze') }}</n-button>
+  <n-button :size="props.size ?? 'small'" secondary type="info" @click="router.push({ name: 'ai', query: { q: props.prompt } })">
+    <template #icon><Icon name="sparkles" /></template>{{ t('ai.analyze') }}
+  </n-button>
 </template>

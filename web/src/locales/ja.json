@@ -749,7 +749,7 @@
     "search": "名前 / イメージを検索",
     "optional": "任意",
     "ports_hint": "1 行に 1 つ：[IP:]ホスト:コンテナ[/udp]。127.0.0.1: にしてドメインを紐付けると HTTPS で公開できます。",
-    "volumes_hint": "ホストのフォルダー（📁 で選択）またはボリューム名と、コンテナー内のパス",
+    "volumes_hint": "ホストのフォルダー（フォルダーボタンで選択）またはボリューム名と、コンテナー内のパス",
     "env": "環境変数",
     "env_hint": "1 行に 1 つ KEY=value",
     "restart_policy": "再起動ポリシー",
@@ -986,7 +986,7 @@
       "ok": "このサーバー",
       "other": "別の場所",
       "none": "レコードなし",
-      "cloudflare": "Cloudflare ☁"
+      "cloudflare": "Cloudflare"
     },
     "no_cert": {
       "short": "証明書なし",
@@ -3704,7 +3704,7 @@
     "delete_n": "選択を削除 ({n})",
     "delete_n_confirm": "選択した {n} 件のバックアップを削除しますか？",
     "cron_hint": "定期バックアップは「スケジュール」で「データベースのバックアップ」を追加してください。",
-    "cron_link": "定期バックアップを設定 →"
+    "cron_link": "定期バックアップを設定"
   },
   "dbi": {
     "title": "{name} にインポート",

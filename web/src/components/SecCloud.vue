@@ -7,6 +7,7 @@ import { fwConfig } from '../api/firewall'
 import { get, post, put, ApiError } from '../api/client'
 import type { FirewallView, SyncReport } from '../api/types'
 import { datetime } from '../format'
+import { Icon } from './icons'
 
 // Pushes the manually added block / allow entries (permanent ones) to the
 // Linode Cloud Firewall and Cloudflare. API tokens live in Panel settings.
@@ -135,7 +136,7 @@ const zoneCols: DataTableColumns<Zone> = [
     <HintIcon><p class="hint" style="margin-top: 0">{{ t('fw.linode_intro') }}</p></HintIcon>
     <n-space v-if="fw && !fw.has_linode_token" align="center" style="margin-top: 10px">
       <span>{{ t('apis.need_token', { name: 'Linode' }) }}</span>
-      <n-button size="small" @click="toSettings">{{ t('apis.open') }} →</n-button>
+      <n-button size="small" @click="toSettings">{{ t('apis.open') }} <Icon name="arrow-right" /></n-button>
     </n-space>
     <template v-else-if="fw">
       <n-alert v-if="linodeErr" type="warning" :show-icon="false" style="margin-top: 12px">{{ linodeErr }}</n-alert>
@@ -158,7 +159,7 @@ const zoneCols: DataTableColumns<Zone> = [
     </template>
     <n-space v-if="fw && !fw.has_cf_token" align="center">
       <span>{{ t('apis.need_token', { name: 'Cloudflare' }) }}</span>
-      <n-button size="small" @click="toSettings">{{ t('apis.open') }} →</n-button>
+      <n-button size="small" @click="toSettings">{{ t('apis.open') }} <Icon name="arrow-right" /></n-button>
     </n-space>
     <template v-else-if="fw">
       <n-checkbox :checked="fw.cf_sync" @update:checked="(v: boolean) => saveCfg({ cf_sync: v })">{{ t('fw.cf_sync2') }}</n-checkbox>

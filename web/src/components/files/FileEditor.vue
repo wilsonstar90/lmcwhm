@@ -13,6 +13,7 @@ import { bytes, datetime } from '../../format'
 import { CodeEditor } from '../code-editor'
 import { useDark } from '../../theme'
 import FileIcon from './FileIcon.vue'
+import { Icon } from '../icons'
 import { baseName, editorBus, join, parentOf } from './state'
 
 const { t, locale } = useI18n()
@@ -260,29 +261,29 @@ const editorHeight = computed(() => '100%')
       <div class="titlebar" @pointerdown="startDrag" @pointermove="onDrag" @pointerup="endDrag" @dblclick="state = state === 'max' ? 'normal' : 'max'">
         <span class="title">{{ t('fe.title') }}</span>
         <span class="grow" />
-        <button type="button" :title="t('fe.minimise')" @click="state = 'min'">—</button>
-        <button v-if="!narrow" type="button" :title="t('fe.maximise')" @click="state = state === 'max' ? 'normal' : 'max'">{{ state === 'max' ? '❐' : '□' }}</button>
-        <button type="button" :title="t('common.close')" @click="closeAll">✕</button>
+        <button type="button" :title="t('fe.minimise')" :aria-label="t('fe.minimise')" @click="state = 'min'"><Icon name="minimize" /></button>
+        <button v-if="!narrow" type="button" :title="t('fe.maximise')" :aria-label="t('fe.maximise')" @click="state = state === 'max' ? 'normal' : 'max'"><Icon name="maximize" /></button>
+        <button type="button" :title="t('common.close')" :aria-label="t('common.close')" @click="closeAll"><Icon name="close" /></button>
       </div>
       <div class="tools">
-        <button type="button" :disabled="!cur || !dirty(cur)" @click="save()">✓ {{ t('common.save') }}</button>
-        <button type="button" :disabled="!docs.some(dirty)" @click="saveAll">⧉ {{ t('fe.save_all') }}</button>
-        <button type="button" :disabled="!cur" @click="reload">⟳ {{ t('common.refresh') }}</button>
-        <button type="button" :disabled="!cur" @click="ed?.search()">⌕ {{ t('fe.search') }}</button>
-        <button type="button" :disabled="!cur" @click="ed?.search()">⇄ {{ t('fe.replace') }}</button>
-        <button type="button" :disabled="!cur" @click="ed?.gotoLine()">↧ {{ t('fe.goto') }}</button>
+        <button type="button" :disabled="!cur || !dirty(cur)" @click="save()"><Icon name="save" /> {{ t('common.save') }}</button>
+        <button type="button" :disabled="!docs.some(dirty)" @click="saveAll"><Icon name="save-all" /> {{ t('fe.save_all') }}</button>
+        <button type="button" :disabled="!cur" @click="reload"><Icon name="refresh" /> {{ t('common.refresh') }}</button>
+        <button type="button" :disabled="!cur" @click="ed?.search()"><Icon name="search" /> {{ t('fe.search') }}</button>
+        <button type="button" :disabled="!cur" @click="ed?.search()"><Icon name="replace" /> {{ t('fe.replace') }}</button>
+        <button type="button" :disabled="!cur" @click="ed?.gotoLine()"><Icon name="goto" /> {{ t('fe.goto') }}</button>
         <n-dropdown :options="fonts" trigger="click" @select="(k: number) => (prefs.font = k)"><button type="button">A {{ t('fe.font') }}</button></n-dropdown>
-        <n-dropdown :options="themes" trigger="click" @select="(k: 'auto' | 'light' | 'dark') => (prefs.theme = k)"><button type="button">◐ {{ t('fe.theme') }}</button></n-dropdown>
-        <button type="button" :disabled="!cur" @click="openHistory">🕘 {{ t('fe.history') }}</button>
-        <button type="button" @click="showKeys = true">⌨ {{ t('fe.keys') }}</button>
+        <n-dropdown :options="themes" trigger="click" @select="(k: 'auto' | 'light' | 'dark') => (prefs.theme = k)"><button type="button"><Icon name="monitor" /> {{ t('fe.theme') }}</button></n-dropdown>
+        <button type="button" :disabled="!cur" @click="openHistory"><Icon name="history" /> {{ t('fe.history') }}</button>
+        <button type="button" @click="showKeys = true"><Icon name="keyboard" /> {{ t('fe.keys') }}</button>
       </div>
       <div class="body">
         <aside v-if="prefs.tree" class="tree">
           <div class="dir" :title="treeDir">{{ t('fe.dir') }}: {{ treeDir }}</div>
           <div class="treetools">
-            <button type="button" @click="treeDir = parentOf(treeDir)">↑ {{ t('fe.up') }}</button>
-            <button type="button" @click="loadTree">⟳</button>
-            <button type="button" @click="newInTree">＋ {{ t('fm.new') }}</button>
+            <button type="button" @click="treeDir = parentOf(treeDir)"><Icon name="arrow-up" /> {{ t('fe.up') }}</button>
+            <button type="button" :aria-label="t('common.refresh')" @click="loadTree"><Icon name="refresh" /></button>
+            <button type="button" @click="newInTree"><Icon name="plus" /> {{ t('fm.new') }}</button>
           </div>
           <n-input v-model:value="treeFilter" size="tiny" clearable :placeholder="t('fe.filter')" style="margin: 4px 0" />
           <n-tree
@@ -290,12 +291,12 @@ const editorHeight = computed(() => '100%')
             expand-on-click virtual-scroll style="height: calc(100% - 92px)"
           />
         </aside>
-        <button type="button" class="toggle" :class="{ closed: !prefs.tree }" :title="t('fe.toggle_tree')" @click="prefs.tree = !prefs.tree">{{ prefs.tree ? '‹' : '›' }}</button>
+        <button type="button" class="toggle" :class="{ closed: !prefs.tree }" :title="t('fe.toggle_tree')" :aria-label="t('fe.toggle_tree')" @click="prefs.tree = !prefs.tree"><Icon :name="prefs.tree ? 'chevron-left' : 'chevron-right'" /></button>
         <section class="main">
           <div class="tabs">
             <div v-for="d in docs" :key="d.path" class="tab" :class="{ on: d.path === active }" :title="d.path" @click="active = d.path" @auxclick.middle="closeDoc(d.path)">
-              <span><FileIcon :name="baseName(d.path)" :size="14" /> {{ baseName(d.path) }}<b v-if="dirty(d)" class="dot">●</b></span>
-              <a class="x" @click.stop="closeDoc(d.path)">✕</a>
+              <span><FileIcon :name="baseName(d.path)" :size="14" /> {{ baseName(d.path) }}<b v-if="dirty(d)" class="dot" /></span>
+              <a class="x" :aria-label="t('common.close')" @click.stop="closeDoc(d.path)"><Icon name="close" /></a>
             </div>
           </div>
           <div class="editor">
@@ -318,7 +319,7 @@ const editorHeight = computed(() => '100%')
       </div>
     </div>
     <div v-if="visible && state === 'min'" class="minbar" @click="state = 'normal'">
-      📝 {{ t('fe.title') }} · {{ docs.length }}<b v-if="docs.some(dirty)" class="dot">●</b>
+      <Icon name="edit" /> {{ t('fe.title') }} · {{ docs.length }}<b v-if="docs.some(dirty)" class="dot" />
     </div>
 
     <n-modal :show="showKeys" @update:show="(v: boolean) => (showKeys = v)">
@@ -416,6 +417,9 @@ const editorHeight = computed(() => '100%')
   cursor: default;
 }
 .titlebar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 0;
   background: transparent;
   color: inherit;
@@ -441,6 +445,9 @@ const editorHeight = computed(() => '100%')
 }
 .tools button,
 .treetools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   border: 0;
   background: transparent;
   color: #eee;
@@ -548,6 +555,8 @@ const editorHeight = computed(() => '100%')
   border-bottom-color: #20a53a;
 }
 .x {
+  display: inline-flex;
+  align-items: center;
   opacity: 0.6;
   font-size: 11px;
 }
@@ -555,9 +564,12 @@ const editorHeight = computed(() => '100%')
   opacity: 1;
 }
 .dot {
-  color: #e8b339;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e8b339;
   margin-left: 4px;
-  font-size: 10px;
 }
 .editor {
   flex: 1;
@@ -594,6 +606,9 @@ const editorHeight = computed(() => '100%')
   text-decoration: underline dotted;
 }
 .minbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   position: fixed;
   z-index: 1800;
   right: 16px;

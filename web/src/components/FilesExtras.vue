@@ -11,6 +11,7 @@ import {
 import { get, post, ApiError } from '../api/client'
 import { bytes, datetime } from '../format'
 import TaskModal from './TaskModal.vue'
+import FileIcon from './files/FileIcon.vue'
 
 const props = defineProps<{ cwd: string }>()
 const emit = defineEmits<{ open: [path: string, dir: boolean]; changed: [] }>()
@@ -66,7 +67,7 @@ const hitCols = computed<DataTableColumns<Hit>>(() => [
     key: 'path',
     render: (x) =>
       h('div', [
-        h('a', { class: 'link', onClick: () => ((search.value = null), emit('open', x.path, x.is_dir)) }, (x.is_dir ? '📁 ' : '📄 ') + x.path),
+        h('a', { class: 'link', onClick: () => ((search.value = null), emit('open', x.path, x.is_dir)) }, [h(FileIcon, { name: x.path, dir: x.is_dir, size: 16 }), ` ${x.path}`]),
         x.text ? h('div', { class: 'sub' }, `${x.line}: ${x.text}`) : null,
       ]),
   },

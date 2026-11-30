@@ -18,6 +18,7 @@ import DbImport from '../components/DbImport.vue'
 import DbTools from '../components/DbTools.vue'
 import DbAccess from '../components/DbAccess.vue'
 import { useUpdates } from '../stores/updates'
+import { Icon } from '../components/icons'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -232,11 +233,11 @@ const columns: DataTableColumns<Database> = [
 <template>
   <n-alert v-if="!loading && !services.length" type="info" :show-icon="false" style="margin-bottom: 12px">
     {{ t('db.no_engine') }}
-    <n-button text type="primary" @click="router.push({ name: 'appstore' })">{{ t('menu.appstore') }} →</n-button>
+    <n-button text type="primary" @click="router.push({ name: 'appstore' })">{{ t('menu.appstore') }} <Icon name="arrow-right" /></n-button>
   </n-alert>
   <n-alert v-if="!loading && current && isMySQL(current.app) && !hasPMA" type="default" :show-icon="false" style="margin-bottom: 12px">
     {{ t('db.pma_hint') }}
-    <n-button text type="primary" @click="router.push({ name: 'appstore' })">{{ t('menu.appstore') }} →</n-button>
+    <n-button text type="primary" @click="router.push({ name: 'appstore' })">{{ t('menu.appstore') }} <Icon name="arrow-right" /></n-button>
   </n-alert>
   <n-tabs v-if="services.length" :value="engine ?? undefined" type="line" @update:value="(v: number) => { engine = v; page = 1 }" style="margin-bottom: 12px">
     <n-tab v-for="e in services" :key="e.id" :name="e.id">{{ e.name }} {{ e.version }}</n-tab>

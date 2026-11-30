@@ -749,7 +749,7 @@
     "search": "Search name / image",
     "optional": "Optional",
     "ports_hint": "One per line: [IP:]host:container[/udp]. Use 127.0.0.1: and bind a domain to publish through HTTPS.",
-    "volumes_hint": "Host folder (📁 to choose) or volume name, and the path inside the container",
+    "volumes_hint": "Host folder (use the folder button to choose) or volume name, and the path inside the container",
     "env": "Environment",
     "env_hint": "One KEY=value per line",
     "restart_policy": "Restart policy",
@@ -986,7 +986,7 @@
       "ok": "This server",
       "other": "Elsewhere",
       "none": "No record",
-      "cloudflare": "Cloudflare ☁"
+      "cloudflare": "Cloudflare"
     },
     "no_cert": {
       "short": "No certificate",
@@ -3655,7 +3655,7 @@
     "delete_n": "Delete selected ({n})",
     "delete_n_confirm": "Delete the {n} selected backups?",
     "cron_hint": "For scheduled backups, add a \"Back up databases\" task in Cron.",
-    "cron_link": "Schedule backups →"
+    "cron_link": "Schedule backups"
   },
   "dbi": {
     "title": "Import into {name}",

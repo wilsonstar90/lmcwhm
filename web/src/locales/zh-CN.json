@@ -749,7 +749,7 @@
     "search": "搜索名称 / 镜像",
     "optional": "可选",
     "ports_hint": "每行一个：[IP:]主机端口:容器端口[/udp]。使用 127.0.0.1: 并绑定域名即可通过 HTTPS 对外。",
-    "volumes_hint": "主机目录（📁 选择）或存储卷名称，以及容器内的路径",
+    "volumes_hint": "主机目录（用文件夹按钮选择）或存储卷名称，以及容器内的路径",
     "env": "环境变量",
     "env_hint": "每行一个 KEY=value",
     "restart_policy": "重启策略",
@@ -986,7 +986,7 @@
       "ok": "本机",
       "other": "其他地址",
       "none": "无记录",
-      "cloudflare": "Cloudflare ☁"
+      "cloudflare": "Cloudflare"
     },
     "no_cert": {
       "short": "无证书",
@@ -3704,7 +3704,7 @@
     "delete_n": "删除选中 ({n})",
     "delete_n_confirm": "删除选中的 {n} 个备份？",
     "cron_hint": "定时备份请前往【计划任务】增加【备份数据库】。",
-    "cron_link": "设置定时备份 →"
+    "cron_link": "设置定时备份"
   },
   "dbi": {
     "title": "导入数据库【{name}】",

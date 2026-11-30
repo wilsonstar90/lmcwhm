@@ -57,14 +57,3 @@ export async function droppedFiles(dt: DataTransfer): Promise<QueuedFile[]> {
   for (const e of entries) await walk(e, '')
   return out
 }
-
-// Icon for an entry (emoji keeps it light and works everywhere).
-export function iconOf(name: string, dir: boolean): string {
-  if (dir) return '📁'
-  if (isImage(name) || /\.svg$/i.test(name)) return '🖼️'
-  if (isArchive(name) || /\.(rar|7z|bz2|xz)$/i.test(name)) return '🗜️'
-  if (/\.(php|js|ts|py|go|java|rb|sh|vue|css|scss|html?|json|ya?ml|xml|sql|conf|ini|env)$/i.test(name)) return '📝'
-  if (/\.(mp4|webm|mov|mkv|avi|mp3|wav|flac|ogg)$/i.test(name)) return '🎞️'
-  if (isDoc(name)) return '📄'
-  return '📄'
-}

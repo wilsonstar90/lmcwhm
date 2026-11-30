@@ -9,6 +9,7 @@ import WorldMap from './WorldMap.vue'
 import Treemap from './Treemap.vue'
 import IpGeo from './IpGeo.vue'
 import DetailDrawer, { type DetailRow } from './DetailDrawer.vue'
+import { Icon } from './icons'
 
 // Traffic overview of every website (aaPanel 防火牆總覽): requests and
 // intercepted requests against the day before, the last minute live, the
@@ -101,7 +102,7 @@ const regionName = computed(() => {
   }
 })
 const cname = (code: string) => (code ? regionName.value?.of(code) ?? code : t('tr.unknown'))
-const flag = (code: string) => (code.length === 2 ? String.fromCodePoint(...[...code.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '🌐')
+const flag = (code: string) => (code.length === 2 ? String.fromCodePoint(...[...code.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '')
 const countryRows = computed(() => ((mapMode.value === 'block' ? tr.value?.blocked_countries : tr.value?.countries) ?? []).slice(0, 12))
 const countryTotal = computed(() => countryRows.value.reduce((a, b) => a + b.hits, 0) || 1)
 const countryCols = computed<DataTableColumns<Count>>(() => [
@@ -174,7 +175,7 @@ const countryDetail = computed<DetailRow[]>(() => {
       <div class="k">{{ t(`tr.cards.${c.key}`) }}</div>
       <div class="v">{{ c.value }}</div>
       <div class="s">
-        <span v-if="c.delta" class="d" :class="{ up: c.delta.up }">{{ c.delta.up ? '↑' : '↓' }} {{ c.delta.text }}</span>
+        <span v-if="c.delta" class="d" :class="{ up: c.delta.up }"><Icon :name="c.delta.up ? 'arrow-up' : 'arrow-down'" /> {{ c.delta.text }}</span>
         <span>{{ c.sub }}</span>
       </div>
     </div>
@@ -343,25 +344,25 @@ const countryDetail = computed<DetailRow[]>(() => {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 :global(.mobile-ui .card) {
-    min-height: 148px;
-    padding: 16px;
+    min-height: 128px;
+    padding: 14px;
   }
 :global(.mobile-ui .card .k) {
-    font-size: 18px;
+    font-size: 14px;
   }
 :global(.mobile-ui .card .v) {
-    font-size: clamp(32px, 9cqw, 38px);
-    line-height: 1.3;
-    margin: 8px 0;
+    font-size: 30px;
+    line-height: 1.25;
+    margin: 7px 0;
   }
 :global(.mobile-ui .card .s),
   :global(.mobile-ui .hint) {
-    font-size: 16px;
+    font-size: 13px;
     line-height: 1.45;
   }
 :global(.mobile-ui .bar-row) {
     grid-template-columns: 44px minmax(0, 1fr) 72px 52px;
-    font-size: 17px;
+    font-size: 14px;
     padding: 8px 0;
   }
 </style>

@@ -12,6 +12,7 @@ import { bytes, datetime } from '../format'
 import DockerContainer from './DockerContainer.vue'
 import DockerVolumes from './DockerVolumes.vue'
 import RemarkCell from './RemarkCell.vue'
+import { Icon } from './icons'
 
 // Containers as cards with live CPU / memory; click one for its settings.
 const emit = defineEmits<{ task: [id: string, title: string]; bind: [port: number, name: string]; changed: [] }>()
@@ -176,7 +177,7 @@ async function create() {
           <n-button v-else size="tiny" type="primary" @click="action(c, 'start')">{{ t('docker.start') }}</n-button>
           <n-button size="tiny" @click="open = { c }">{{ t('docker.settings') }}</n-button>
           <n-dropdown :options="menu(c)" trigger="click" @select="(k: string) => onMenu(c, k)">
-            <n-button size="tiny">⋯</n-button>
+            <n-button size="tiny" :aria-label="t('common.actions')"><template #icon><Icon name="more" /></template></n-button>
           </n-dropdown>
         </div>
       </div>

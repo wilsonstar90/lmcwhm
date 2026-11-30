@@ -10,6 +10,7 @@ import { get, getCsrf, ApiError } from '../../api/client'
 import type { FileEntry } from '../../api/types'
 import { bytes } from '../../format'
 import { changed, droppedFiles, join, uploadBus, type QueuedFile } from './state'
+import { Icon } from '../icons'
 
 const { t } = useI18n()
 const msg = useMessage()
@@ -158,7 +159,7 @@ async function close() {
   <n-modal :show="show" :mask-closable="false" @update:show="(v: boolean) => !v && close()">
     <n-card :title="t('up.title', { dir })" style="width: min(760px, calc(100vw - 24px))" closable @close="close">
       <n-space justify="space-between" style="margin-bottom: 10px">
-        <n-dropdown :options="pickMenu" trigger="click" @select="onPick"><n-button>{{ t('up.files') }} ▾</n-button></n-dropdown>
+        <n-dropdown :options="pickMenu" trigger="click" @select="onPick"><n-button><template #icon><Icon name="chevron" /></template>{{ t('up.files') }}</n-button></n-dropdown>
         <n-button :disabled="running || !queue.length" @click="queue = []">{{ t('up.clear') }}</n-button>
       </n-space>
       <input ref="fileInput" type="file" multiple hidden @change="picked" />

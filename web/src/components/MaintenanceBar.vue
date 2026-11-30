@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NAlert, NBadge, NButton, NCard, NCheckbox, NCode, NDropdown, NInput, NModal, NRadio, NRadioGroup, NSelect, NSpace, NSpin, NTag, NText, useMessage } from 'naive-ui'
 import { get, post, ApiError } from '../api/client'
+import { Icon } from './icons'
 
 // compact: the header's version, 更新, 修復 and 重啟 (a menu on narrow screens);
 // otherwise the full bar in 面板設定 with the channel and rollback.
@@ -137,14 +138,14 @@ const changed = computed(() => done.value && progress.value!.version !== started
   <div v-if="props.compact" class="compact">
     <span v-if="!narrow" class="ver" :title="rel?.newer ? t('maint.available', { v: rel.latest }) : ''">{{ rel?.current }}</span>
     <n-dropdown v-if="narrow" :options="menu" trigger="click" @select="pick">
-      <n-badge dot :show="!!rel?.newer" :offset="[-4, 4]"><n-button size="small" quaternary>⋯</n-button></n-badge>
+      <n-badge dot :show="!!rel?.newer" :offset="[-4, 4]"><n-button size="small" quaternary :aria-label="t('maint.update')"><template #icon><Icon name="more" /></template></n-button></n-badge>
     </n-dropdown>
     <template v-else>
       <n-badge dot :show="!!rel?.newer" :offset="[-4, 4]">
-        <n-button size="small" quaternary :disabled="!rel?.newer" @click="pick('update')">⟳ {{ t('maint.update') }}</n-button>
+        <n-button size="small" quaternary :disabled="!rel?.newer" @click="pick('update')"><template #icon><Icon name="refresh" /></template>{{ t('maint.update') }}</n-button>
       </n-badge>
-      <n-button size="small" quaternary @click="pick('repair')">🔧 {{ t('maint.repair') }}</n-button>
-      <n-button size="small" quaternary @click="restart">⏻ {{ t('maint.restart') }}</n-button>
+      <n-button size="small" quaternary @click="pick('repair')"><template #icon><Icon name="wrench" /></template>{{ t('maint.repair') }}</n-button>
+      <n-button size="small" quaternary @click="restart"><template #icon><Icon name="power" /></template>{{ t('maint.restart') }}</n-button>
     </template>
   </div>
   <n-card v-else size="small" style="margin-bottom: 16px">

@@ -11,6 +11,7 @@ import { get, post, put, ApiError } from '../api/client'
 import type { PortForward } from '../api/types'
 import { bytes } from '../format'
 import IpGeo from './IpGeo.vue'
+import { Icon } from './icons'
 
 const { t } = useI18n()
 const msg = useMessage()
@@ -81,7 +82,7 @@ const columns: DataTableColumns<PortForward> = [
     title: () => t('fwd.target'),
     key: 'target',
     minWidth: 220,
-    render: (f) => h(NSpace, { size: 4, align: 'center' }, () => [h('code', dest(f)), containerOf(f.target_port) && !f.target_host ? h(NTag, { size: 'tiny', type: 'info' }, () => `🐳 ${containerOf(f.target_port)}`) : null]),
+    render: (f) => h(NSpace, { size: 4, align: 'center' }, () => [h('code', dest(f)), containerOf(f.target_port) && !f.target_host ? h(NTag, { size: 'tiny', type: 'info' }, () => [h(Icon, { name: 'box' }), ` ${containerOf(f.target_port)}`]) : null]),
   },
   { title: () => t('fw.source'), key: 'source', width: 240, render: (f) => (f.source ? h(IpGeo, { ip: f.source }) : t('fw.anywhere')) },
   { title: () => t('fwd.traffic'), key: 'bytes', width: 150, render: (f) => `${bytes(f.bytes)} · ${f.packets.toLocaleString()} pkt` },

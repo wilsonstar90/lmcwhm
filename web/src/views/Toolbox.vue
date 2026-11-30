@@ -8,6 +8,10 @@ import {
 } from 'naive-ui'
 import { get, post, ApiError } from '../api/client'
 import { bytes, datetime } from '../format'
+import { Icon } from '../components/icons'
+import Processes from './Processes.vue'
+import Uptime from './Uptime.vue'
+import { useSession } from '../stores/session'
 
 interface Proc { pid: number; ppid: number; name: string; user: string; cpu: number; mem: number; rss: number; status: string; started: number; cmd: string; threads: number }
 interface Conn { proto: string; local: string; remote: string; status: string; pid: number; name: string }
@@ -135,7 +139,10 @@ async function clean() {
 }
 const junkTotal = computed(() => junk.value.filter((j) => junkSel.value.includes(j.key)).reduce((a, j) => a + j.size, 0))
 
-const loaders: Record<string, () => void> = { processes: loadProcs, connections: loadConns, disks: () => (loadDisks(), loadDu('/')), cleanup: loadJunk }
+const session = useSession()
+const canModule = (key: string) => !!session.user?.is_admin || (session.user?.perms ?? []).includes(key)
+const defaultTab = () => canModule('toolbox') ? 'processes' : canModule('processes') ? 'guard' : 'uptime'
+const loaders: Record<string, () => void> = { processes: loadProcs, connections: loadConns, disks: () => (loadDisks(), loadDu('/')), cleanup: loadJunk, guard: () => {}, uptime: () => {} }
 const loaded = new Set<string>()
 function onTab(v: string) {
   tab.value = v
@@ -144,7 +151,7 @@ function onTab(v: string) {
     loaders[v]?.()
   }
 }
-// ?tab=cleanup comes from the dashboard's disk card (立即清理).
+// Old /processes and /uptime URLs redirect to the corresponding tool tab.
 const route = useRoute()
 const router = useRouter()
 onMounted(() => {
@@ -153,18 +160,20 @@ onMounted(() => {
     router.replace({ name: 'settings', query: { tab: 'system' } })
     return
   }
-  onTab(typeof q === 'string' && q in loaders ? q : 'processes')
+  const wanted = typeof q === 'string' && q in loaders ? q : defaultTab()
+  const allowed = wanted === 'guard' ? canModule('processes') : wanted === 'uptime' ? canModule('uptime') : canModule('toolbox')
+  onTab(allowed ? wanted : defaultTab())
 })
 </script>
 
 <template>
   <n-tabs :value="tab" type="line" animated @update:value="onTab">
-    <n-tab-pane name="processes" :tab="t('tb.processes')">
+    <n-tab-pane v-if="canModule('toolbox')" name="processes" :tab="t('tb.processes')">
       <n-space style="margin-bottom: 12px"><n-input v-model:value="procQ" :placeholder="t('tb.search')" clearable style="width: 260px" /><n-button @click="loadProcs">{{ t('common.refresh') }}</n-button></n-space>
       <n-data-table size="small" :columns="procCols" :data="procRows" :row-key="(p: Proc) => p.pid" :max-height="600" virtual-scroll :scroll-x="1100" />
     </n-tab-pane>
 
-    <n-tab-pane name="connections" :tab="t('tb.connections')">
+    <n-tab-pane v-if="canModule('toolbox')" name="connections" :tab="t('tb.connections')">
       <n-space align="center" style="margin-bottom: 12px">
         <n-checkbox v-model:checked="listenOnly">{{ t('tb.listen_only') }}</n-checkbox>
         <n-button @click="loadConns">{{ t('common.refresh') }}</n-button>
@@ -173,7 +182,7 @@ onMounted(() => {
       <n-data-table size="small" :columns="connCols" :data="connRows" :max-height="600" virtual-scroll :scroll-x="900" />
     </n-tab-pane>
 
-    <n-tab-pane name="disks" :tab="t('tb.disks')">
+    <n-tab-pane v-if="canModule('toolbox')" name="disks" :tab="t('tb.disks')">
       <n-grid cols="1 m:2 l:3" responsive="screen" :x-gap="12" :y-gap="12" style="margin-bottom: 16px">
         <n-gi v-for="m in mounts" :key="m.mountpoint">
           <n-card size="small">
@@ -187,7 +196,7 @@ onMounted(() => {
         <n-space align="center" style="margin-bottom: 8px">
           <n-input v-model:value="duPath" style="width: 280px" @keyup.enter="loadDu()" />
           <n-button :loading="duLoading" @click="loadDu()">{{ t('tb.analyze') }}</n-button>
-          <n-button v-if="duPath !== '/'" quaternary @click="loadDu(parent(duPath))">↑ {{ t('tb.up') }}</n-button>
+          <n-button v-if="duPath !== '/'" quaternary @click="loadDu(parent(duPath))"><template #icon><Icon name="arrow-up" /></template>{{ t('tb.up') }}</n-button>
         </n-space>
         <div v-for="d in du" :key="d.path" class="du" @click="loadDu(d.path)">
           <span class="du-path">{{ d.path }}</span>
@@ -197,7 +206,7 @@ onMounted(() => {
       </n-card>
     </n-tab-pane>
 
-    <n-tab-pane name="cleanup" :tab="t('tb.cleanup')">
+    <n-tab-pane v-if="canModule('toolbox')" name="cleanup" :tab="t('tb.cleanup')">
       <n-card size="small">
         <div v-for="j in junk" :key="j.key" class="junk">
           <n-checkbox :checked="junkSel.includes(j.key)" @update:checked="(v: boolean) => (junkSel = v ? [...junkSel, j.key] : junkSel.filter((k) => k !== j.key))">
@@ -215,6 +224,9 @@ onMounted(() => {
         </n-space>
       </n-card>
     </n-tab-pane>
+
+    <n-tab-pane v-if="canModule('processes')" name="guard" :tab="t('menu.processes')"><Processes /></n-tab-pane>
+    <n-tab-pane v-if="canModule('uptime')" name="uptime" :tab="t('menu.uptime')"><Uptime /></n-tab-pane>
   </n-tabs>
 </template>
 

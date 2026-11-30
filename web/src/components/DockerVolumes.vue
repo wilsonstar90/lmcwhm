@@ -5,6 +5,7 @@ import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NButton, NCheckbox, NInput } from 'naive-ui'
 import PathInput from './PathInput.vue'
+import { Icon } from './icons'
 
 interface Row { host: string; dest: string; ro: boolean; opts: string[] }
 const props = defineProps<{ value: string[] }>()
@@ -54,9 +55,9 @@ function remove(i: number) {
       <span class="sep">:</span>
       <n-input v-model:value="r.dest" size="small" class="dest" :placeholder="t('docker.c.container_path')" @update:value="sync" />
       <n-checkbox v-model:checked="r.ro" size="small" @update:checked="sync">{{ t('docker.c.read_only') }}</n-checkbox>
-      <n-button size="small" quaternary @click="remove(i)">✕</n-button>
+      <n-button size="small" quaternary :aria-label="t('common.delete')" @click="remove(i)"><template #icon><Icon name="close" /></template></n-button>
     </div>
-    <n-button size="small" dashed @click="add">+ {{ t('docker.c.add_volume') }}</n-button>
+    <n-button size="small" dashed @click="add"><template #icon><Icon name="plus" /></template>{{ t('docker.c.add_volume') }}</n-button>
   </div>
 </template>
 

@@ -7,7 +7,7 @@ import { arrange, loadMenu, menuConfig } from '../../menu'
 import { get } from '../../api/client'
 import { icon, menuIcon } from '../icons'
 
-const modules = ['home', 'website', 'domains', 'database', 'docker', 'appstore', 'files', 'ftp', 'terminal', 'cron', 'processes', 'backup', 'security', 'monitor', 'sitemonitor', 'uptime', 'alerts', 'logs', 'mail', 'toolbox', 'ai', 'settings']
+const modules = ['home', 'website', 'domains', 'database', 'docker', 'appstore', 'files', 'ftp', 'terminal', 'cron', 'backup', 'security', 'monitor', 'sitemonitor', 'alerts', 'logs', 'mail', 'toolbox', 'ai', 'settings']
 
 export function usePortableLayout() {
   const { t, te } = useI18n()
@@ -23,7 +23,9 @@ export function usePortableLayout() {
   const can = (key: string) => {
     const u = session.user
     if (!u || u.is_admin || key === 'home' || key === 'settings') return true
-    return (u.perms ?? []).includes(key)
+    const perms = u.perms ?? []
+    if (key === 'toolbox') return ['toolbox', 'processes', 'uptime'].some((p) => perms.includes(p))
+    return perms.includes(key)
   }
   const menu = computed<MenuOption[]>(() =>
     arrange(modules, menuConfig.value).filter((key) => can(key) && !menuConfig.value.hidden.includes(key)).map((key) => ({

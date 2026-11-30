@@ -11,6 +11,7 @@ import { get, patch, put, ApiError } from '../api/client'
 import SecEvents from './SecEvents.vue'
 import TaskModal from './TaskModal.vue'
 import CdnHeaderList, { type CdnHeader } from './CdnHeaderList.vue'
+import { Icon } from './icons'
 
 interface Prot { on: boolean; fake_spider: boolean; cdn: boolean; cdn_headers?: CdnHeader[] | null; idc: boolean; crawler: boolean; cc: number }
 interface Row { domain: string; aliases: string[]; type: string; supported: boolean; proxied: boolean; protect: Prot; blocked: number; blocked_24h: number }
@@ -176,7 +177,7 @@ const columns = computed<DataTableColumns<Row>>(() => [
       h(NSpace, { size: 4, align: 'center' }, () => [
         h('span', r.domain),
         r.aliases.length ? h(NTag, { size: 'tiny', bordered: false }, () => `+${r.aliases.length}`) : null,
-        r.proxied ? h(NTag, { size: 'tiny', type: 'warning', bordered: false }, () => 'Cloudflare ☁') : null,
+        r.proxied ? h(NTag, { size: 'tiny', type: 'warning', bordered: false }, () => ['Cloudflare ', h(Icon, { name: 'cloud' })]) : null,
         !r.supported ? h(NTag, { size: 'tiny', bordered: false }, () => t('prot.passthrough')) : null,
       ]),
   },

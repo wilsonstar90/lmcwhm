@@ -10,6 +10,7 @@ import { ApiError, get, post } from '../../api/client'
 import type { Overview, SysDetail } from '../../api/types'
 import { bytes } from '../../format'
 import MetricAlert from './MetricAlert.vue'
+import { Icon } from '../icons'
 
 interface Proc { pid: number; name: string; user: string; cpu: number; rss: number; cmdline: string }
 
@@ -107,7 +108,7 @@ const diskDetail = (mount: string) => detail.value?.disks?.find((d) => d.mount =
               </div>
             </n-collapse-item>
           </n-collapse>
-          <a class="more" @click="loadProcs">{{ t('hc.top_cpu') }} {{ showProcs ? '▾' : '▸' }}</a>
+          <a class="more" @click="loadProcs">{{ t('hc.top_cpu') }} <Icon :name="showProcs ? 'chevron' : 'chevron-right'" /></a>
           <table v-if="showProcs" class="procs">
             <tr><th>{{ t('hc.proc') }}</th><th>CPU</th></tr>
             <tr v-for="p in topCPU" :key="p.pid"><td :title="p.cmdline">{{ p.name }}</td><td>{{ p.cpu.toFixed(1) }}%</td></tr>
@@ -141,7 +142,7 @@ const diskDetail = (mount: string) => detail.value?.disks?.find((d) => d.mount =
               </div>
             </n-collapse-item>
           </n-collapse>
-          <a class="more" @click="loadProcs">{{ t('hc.top_cpu') }} {{ showProcs ? '▾' : '▸' }}</a>
+          <a class="more" @click="loadProcs">{{ t('hc.top_cpu') }} <Icon :name="showProcs ? 'chevron' : 'chevron-right'" /></a>
           <table v-if="showProcs" class="procs">
             <tr><th>{{ t('hc.proc') }}</th><th>CPU</th></tr>
             <tr v-for="p in topCPU" :key="p.pid"><td :title="p.cmdline">{{ p.name }}</td><td>{{ p.cpu.toFixed(1) }}%</td></tr>
@@ -175,7 +176,7 @@ const diskDetail = (mount: string) => detail.value?.disks?.find((d) => d.mount =
           </div>
           <n-spin v-else size="small" />
           <MetricAlert kind="mem" class="sec" />
-          <a class="more" @click="loadProcs">{{ t('hc.top_mem') }} {{ showProcs ? '▾' : '▸' }}</a>
+          <a class="more" @click="loadProcs">{{ t('hc.top_mem') }} <Icon :name="showProcs ? 'chevron' : 'chevron-right'" /></a>
           <table v-if="showProcs" class="procs">
             <tr><th>{{ t('hc.proc') }}</th><th>{{ t('hc.memory') }}</th><th></th></tr>
             <tr v-for="p in topMem" :key="p.pid">

@@ -13,6 +13,7 @@ import LogsModal from './LogsModal.vue'
 import { CodeEditor } from './code-editor'
 import UpdateBadge from './UpdateBadge.vue'
 import BuildModeDialog, { type BuildChoice } from './BuildModeDialog.vue'
+import { Icon } from './icons'
 import { useUpdates } from '../stores/updates'
 
 interface Ver { version: string; eol: boolean; state: string; port: number; busy_port: number; extensions: string[]; sites: number; full_version?: string; build?: BuildChoice; source_minutes?: number }
@@ -75,7 +76,7 @@ const cols = computed<DataTableColumns<Ver>>(() => [
     render: (v) =>
       v.state
         ? h(NTag, { size: 'small', bordered: false, type: v.build?.build_mode === 'source' ? 'warning' : 'info', style: 'cursor:pointer', onClick: () => openBuild(v, true), title: t('bm.click_switch') },
-          () => `${v.build?.build_mode === 'source' ? t('bm.source_short') : t('bm.fast_short')} ⇄`)
+          () => [v.build?.build_mode === 'source' ? t('bm.source_short') : t('bm.fast_short'), h(Icon, { name: 'replace', style: 'margin-left: 4px' })])
         : '—',
   },
   { title: () => t('php.extensions'), key: 'extensions', ellipsis: { tooltip: true }, render: (v) => v.extensions.join(', ') || '—' },

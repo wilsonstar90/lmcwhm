@@ -7,6 +7,7 @@ import {
   type DataTableColumns,
 } from 'naive-ui'
 import { get, post, put, ApiError } from '../api/client'
+import { Icon } from './icons'
 
 interface Zone { id: string; name: string }
 interface Rec { id?: string; type: string; name: string; content?: string; ttl: number; proxied: boolean; priority?: number; data?: Record<string, string | number>; comment?: string; proxiable?: boolean }
@@ -105,7 +106,7 @@ const cols = computed<DataTableColumns<Rec>>(() => [
   { title: () => t('dns.name'), key: 'name', width: 220, ellipsis: { tooltip: true }, render: (r) => short(r.name) },
   { title: () => t('dns.value'), key: 'content', ellipsis: { tooltip: true }, render: (r) => h('code', value(r)) },
   { title: 'TTL', key: 'ttl', width: 80, render: (r) => (r.ttl === 1 ? t('dns.auto') : r.ttl) },
-  { title: () => t('dns.proxy'), key: 'proxied', width: 80, render: (r) => (proxiable(r.type) ? h(NTag, { size: 'small', type: r.proxied ? 'warning' : 'default' }, () => (r.proxied ? '☁' : t('dns.dns_only'))) : '') },
+  { title: () => t('dns.proxy'), key: 'proxied', width: 80, render: (r) => (proxiable(r.type) ? h(NTag, { size: 'small', type: r.proxied ? 'warning' : 'default', 'aria-label': r.proxied ? t('dns.proxy') : t('dns.dns_only') }, () => (r.proxied ? h(Icon, { name: 'cloud' }) : t('dns.dns_only'))) : '') },
   {
     title: '',
     key: 'a',

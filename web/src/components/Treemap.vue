@@ -62,6 +62,10 @@ const pct = (v: number) => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`
   --hue: #2a78d6;
   --gap: #fcfcfb;
   position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 8px;
 }
 html[data-theme='dark'] .tm {
   --hue: #3987e5;

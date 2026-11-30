@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // One tab of 黑白名單: IP, User-Agent or URL entries of the allow or block
 // list, added by hand (import / export / clear like aaPanel's WAF lists).
-import { computed, h, onMounted, ref } from 'vue'
+import { computed, h, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  NButton, NDataTable, NForm, NFormItem, NInput, NModal, NCard, NPopconfirm, NSelect, NSpace, NSwitch, NTag, useMessage, type DataTableColumns,
+  NButton, NDataTable, NEmpty, NForm, NFormItem, NInput, NModal, NCard, NPopconfirm, NPagination, NSelect, NSpace, NSwitch, NTag, useMessage, type DataTableColumns,
 } from 'naive-ui'
 import { get, post, put, ApiError } from '../api/client'
 import type { FirewallIP } from '../api/types'
@@ -25,6 +25,7 @@ const fail = (e: unknown) => msg.error(e instanceof ApiError ? e.text : String(e
 const rows = ref<Row[]>([])
 const loading = ref(false)
 const q = ref('')
+const page = ref(1)
 const value = ref('')
 const match = ref<Pattern['match']>(props.kind === 'url' ? 'prefix' : 'contains')
 const minutes = ref(0)
@@ -153,6 +154,8 @@ const shown = computed(() => {
   const s = q.value.trim().toLowerCase()
   return s ? rows.value.filter((r) => r.value.toLowerCase().includes(s) || r.remark.toLowerCase().includes(s)) : rows.value
 })
+const paged = computed(() => shown.value.slice((page.value - 1) * 20, page.value * 20))
+watch(shown, () => { page.value = 1 })
 const matches = computed(() => (['contains', 'prefix', 'regex'] as const).map((m) => ({ label: t(`fwl.match.${m}`), value: m })))
 const durations = computed(() => [
   { label: t('fw.permanent'), value: 0 }, { label: t('fw.dur.h1'), value: 60 }, { label: t('fw.dur.h24'), value: 1440 },
@@ -181,28 +184,67 @@ const columns = computed<DataTableColumns<Row>>(() => [
 </script>
 
 <template>
-  <n-space align="center" :size="8" style="margin-bottom: 8px">
-    <n-select v-if="!isIP" v-model:value="match" :options="matches" size="small" style="width: 120px" />
-    <n-input v-model:value="value" size="small" :placeholder="placeholder" style="width: 320px" @keyup.enter="add" />
-    <n-select v-if="isIP" v-model:value="minutes" :options="durations" size="small" style="width: 120px" />
-    <n-input v-model:value="remark" size="small" :placeholder="t('site.remark')" style="width: 180px" />
-    <n-button type="primary" size="small" :disabled="!value.trim()" @click="add">{{ t('fw.add') }}</n-button>
-    <span class="sep" />
-    <n-button size="small" @click="importing = true">{{ t('fwl.import') }}</n-button>
-    <n-button size="small" :disabled="!rows.length" @click="doExport">{{ t('fwl.export') }}</n-button>
-    <n-popconfirm @positive-click="clear">
-      <template #trigger><n-button size="small" :disabled="!rows.length">{{ t('fwl.clear') }}</n-button></template>
-      {{ t('fwl.clear_confirm', { n: rows.length }) }}
-    </n-popconfirm>
-    <n-input v-model:value="q" size="small" clearable :placeholder="t('logs.filter_kw')" style="width: 180px" />
-  </n-space>
-  <HintIcon><p class="hint">{{ t(`fwl.hint.${kind}_${list}`) }}</p></HintIcon>
-  <HintIcon v-if="kind === 'ip'"><p class="hint prec">{{ t('fwl.precedence') }}</p></HintIcon>
+  <section class="add-panel" :aria-label="t('fw.add')">
+    <div class="panel-head">
+      <strong>{{ t('fw.add') }}</strong>
+      <div class="panel-hints">
+        <HintIcon><div class="hint"><p>{{ t(`fwl.hint.${kind}_${list}`) }}</p><p v-if="kind === 'ip'">{{ t('fwl.precedence') }}</p></div></HintIcon>
+      </div>
+    </div>
+    <div class="add-fields">
+      <n-select v-if="!isIP" v-model:value="match" :options="matches" class="match-field" :aria-label="t('fwl.match_col')" />
+      <n-input v-model:value="value" class="value-field" :placeholder="placeholder" @keyup.enter="add" />
+      <n-select v-if="isIP" v-model:value="minutes" :options="durations" class="duration-field" :aria-label="t('fw.expires')" />
+      <n-input v-model:value="remark" class="remark-field" :placeholder="t('site.remark')" />
+      <n-button type="primary" class="add-button" :disabled="!value.trim()" @click="add">{{ t('fw.add') }}</n-button>
+    </div>
+  </section>
+
+  <section class="manage-panel" :aria-label="t('common.actions')">
+    <n-input v-model:value="q" class="search-field" clearable :placeholder="t('logs.filter_kw')" />
+    <span class="count">{{ t('common.total', { n: shown.length }) }}</span>
+    <div class="manage-actions">
+      <n-button @click="importing = true">{{ t('fwl.import') }}</n-button>
+      <n-button :disabled="!rows.length" @click="doExport">{{ t('fwl.export') }}</n-button>
+      <n-popconfirm @positive-click="clear">
+        <template #trigger><n-button :disabled="!rows.length">{{ t('fwl.clear') }}</n-button></template>
+        {{ t('fwl.clear_confirm', { n: rows.length }) }}
+      </n-popconfirm>
+    </div>
+  </section>
+
   <div v-if="kind === 'ip' && list === 'allow' && system.length" class="system">
-    <HintIcon><span class="hint" style="margin: 0">{{ t('fwl.system_allow') }}</span></HintIcon>
-    <n-tag v-for="a in system" :key="a" size="small" :bordered="false" type="success">{{ a }}</n-tag>
+    <div class="system-head"><span>{{ t('fwl.system_allow') }}</span><HintIcon :text="t('fwl.system_allow')" /></div>
+    <div class="system-tags"><n-tag v-for="a in system" :key="a" size="small" :bordered="false" type="success">{{ a }}</n-tag></div>
   </div>
-  <n-data-table size="small" :columns="columns" :data="shown" :loading="loading" :row-key="(r: Row) => r.id" :pagination="{ pageSize: 20 }" :scroll-x="880" />
+
+  <div class="desktop-list">
+    <n-data-table size="small" :columns="columns" :data="shown" :loading="loading" :row-key="(r: Row) => r.id" :pagination="{ pageSize: 20 }" :scroll-x="880" />
+  </div>
+  <div class="mobile-list">
+    <n-empty v-if="!loading && !shown.length" />
+    <n-card v-for="r in paged" :key="r.id" size="small" class="entry-card">
+      <div class="entry-main">
+        <div class="entry-value"><IpGeo v-if="isIP" :ip="r.value" /><code v-else>{{ r.value }}</code></div>
+        <n-tag v-if="!isIP" size="small" :bordered="false">{{ t(`fwl.match.${r.match}`) }}</n-tag>
+      </div>
+      <dl class="entry-details">
+        <div v-if="isIP"><dt>{{ t('fw.expires') }}</dt><dd>{{ r.expires_at ? datetime(r.expires_at, locale) : t('fw.permanent') }}</dd></div>
+        <div><dt>{{ t('fw.added') }}</dt><dd>{{ datetime(r.created_at, locale) }}</dd></div>
+        <div><dt>{{ t('site.remark') }}</dt><dd><RemarkCell :value="r.remark" :save="saveRemark(r)" /></dd></div>
+      </dl>
+      <div class="entry-actions">
+        <label v-if="!isIP" class="entry-enabled"><n-switch :value="r.enabled" @update:value="(on: boolean) => toggle(r, on)" /><span>{{ t('cron.enabled') }}</span></label>
+        <span class="action-spacer" />
+        <n-button size="small" @click="edit(r)">{{ t('common.edit') }}</n-button>
+        <n-popconfirm @positive-click="remove(r)">
+          <template #trigger><n-button size="small" type="error" ghost>{{ t('common.delete') }}</n-button></template>
+          {{ t('fw.remove_confirm', { ip: r.value }) }}
+        </n-popconfirm>
+      </div>
+    </n-card>
+    <n-pagination v-if="shown.length > 20" v-model:page="page" :item-count="shown.length" :page-size="20" />
+  </div>
 
   <n-modal :show="!!editing" @update:show="(v: boolean) => !v && (editing = null)">
     <n-card v-if="editing" :title="t('fwl.edit')" style="width: min(480px, calc(100vw - 32px))" closable @close="editing = null">
@@ -239,21 +281,188 @@ const columns = computed<DataTableColumns<Row>>(() => [
 </template>
 
 <style scoped>
+.add-panel {
+  padding: 14px;
+  border: 1px solid var(--lm-border);
+  border-radius: var(--lm-radius);
+  background: var(--lm-surface);
+}
+.panel-head,
+.panel-hints,
+.system-head {
+  display: flex;
+  align-items: center;
+}
+.panel-head {
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.panel-head strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.panel-hints {
+  gap: 2px;
+}
+.hint {
+  margin: 0;
+  color: var(--lm-text-muted);
+  font-size: 13px;
+}
+.add-fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.value-field {
+  flex: 1 1 280px;
+}
+.match-field,
+.duration-field {
+  flex: 0 0 132px;
+}
+.remark-field {
+  flex: 1 1 170px;
+}
+.add-button {
+  flex: none;
+}
+.manage-panel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0 12px;
+}
+.search-field {
+  flex: 1 1 240px;
+  max-width: 360px;
+}
+.count {
+  margin-left: auto;
+  color: var(--lm-text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.manage-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .system {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--lm-border);
+  border-radius: 10px;
+  background: var(--lm-surface-subtle);
+}
+.system-head {
+  gap: 4px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.system-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  align-items: center;
-  margin: 0 0 10px;
 }
-.hint {
-  font-size: 12px;
-  opacity: 0.65;
-  margin: 0 0 8px;
+.desktop-list {
+  overflow: hidden;
+  border: 1px solid var(--lm-border);
+  border-radius: var(--lm-radius);
 }
-.sep {
-  width: 1px;
-  height: 20px;
-  background: rgba(128, 128, 128, 0.25);
+.mobile-list {
+  display: none;
+}
+@media (max-width: 767px) {
+  .add-panel {
+    padding: 14px;
+  }
+  .add-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .add-fields > * {
+    width: 100%;
+  }
+  .manage-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .search-field {
+    max-width: none;
+  }
+  .count {
+    margin-left: 2px;
+  }
+  .manage-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .manage-actions :deep(.n-button) {
+    width: 100%;
+    padding-inline: 8px;
+  }
+  .desktop-list {
+    display: none;
+  }
+  .mobile-list {
+    display: block;
+  }
+  .entry-card {
+    margin-bottom: 10px;
+  }
+  .entry-main {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .entry-value {
+    min-width: 0;
+    font-size: 16px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .entry-details {
+    display: grid;
+    gap: 8px;
+    margin: 14px 0;
+  }
+  .entry-details > div {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .entry-details dt {
+    color: var(--lm-text-muted);
+  }
+  .entry-details dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .entry-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--lm-border);
+  }
+  .entry-enabled {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .action-spacer {
+    flex: 1;
+  }
+  .mobile-list > .n-pagination {
+    justify-content: center;
+    margin-top: 12px;
+  }
 }
 </style>

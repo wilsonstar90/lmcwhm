@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { NButton, NCard, NDataTable, NModal, NPopconfirm, NSpace, useMessage, type DataTableColumns } from 'naive-ui'
 import { get, post, ApiError } from '../api/client'
 import { bytes, datetime } from '../format'
+import { Icon } from './icons'
 
 const props = defineProps<{ domain: string | null }>()
 const emit = defineEmits<{ close: []; task: [id: string, title: string] }>()
@@ -71,7 +72,7 @@ const cols = computed<DataTableColumns<Rec>>(() => [
     <n-card v-if="domain" :title="t('sb.title', { domain })" style="width: min(900px, calc(100vw - 24px))" closable @close="emit('close')">
       <n-space justify="space-between" style="margin-bottom: 8px">
         <n-button type="primary" @click="backupNow">{{ t('sb.backup_now') }}</n-button>
-        <n-button @click="load">⟳</n-button>
+        <n-button :aria-label="t('common.refresh')" @click="load"><template #icon><Icon name="refresh" /></template></n-button>
       </n-space>
       <n-data-table size="small" :columns="cols" :data="items" :loading="loading" :pagination="{ pageSize: 10 }" :scroll-x="760" />
       <HintIcon><p class="hint">{{ t('sb.hint') }}</p></HintIcon>

@@ -10,6 +10,7 @@ import { get, post, put, ApiError } from '../api/client'
 import type { Site, User } from '../api/types'
 import { datetime } from '../format'
 import { useSession } from '../stores/session'
+import { Icon } from './icons'
 
 const { t, locale } = useI18n()
 const msg = useMessage()
@@ -71,8 +72,8 @@ const cols = computed<DataTableColumns<User>>(() => [
     key: 'perms',
     render: (u) => (u.is_admin ? t('users.all') : (u.perms ?? []).map((p) => t(`menu.${p}`)).join(', ') + ((u.sites ?? []).length ? ` · ${t('users.sites_n', { n: u.sites!.length })}` : '')),
   },
-  { title: () => t('alert.enabled'), key: 'enabled', width: 80, render: (u) => h(NTag, { size: 'small', type: u.enabled ? 'success' : 'default' }, () => (u.enabled ? '✓' : '—')) },
-  { title: '2FA', key: 'totp_enabled', width: 60, render: (u) => (u.totp_enabled ? '✓' : '—') },
+  { title: () => t('alert.enabled'), key: 'enabled', width: 80, render: (u) => h(NTag, { size: 'small', type: u.enabled ? 'success' : 'default' }, () => (u.enabled ? h(Icon, { name: 'check', 'aria-label': t('alert.enabled') }) : '—')) },
+  { title: '2FA', key: 'totp_enabled', width: 60, render: (u) => (u.totp_enabled ? h(Icon, { name: 'check', 'aria-label': '2FA' }) : '—') },
   { title: () => t('common.created'), key: 'created_at', width: 170, render: (u) => datetime(u.created_at ?? 0, locale.value) },
   {
     title: '',
@@ -99,7 +100,7 @@ const cols = computed<DataTableColumns<User>>(() => [
       <n-form label-placement="top">
         <n-form-item :label="t('settings.username')"><n-input v-model:value="f.username" /></n-form-item>
         <n-form-item :label="t('settings.new_password')" >
-          <n-input v-model:value="f.password"><template #suffix><n-button text size="tiny" @click="f.password = genPass()">↻</n-button></template></n-input>
+          <n-input v-model:value="f.password"><template #suffix><n-button text size="tiny" @click="f.password = genPass()" :aria-label="t('common.refresh')"><Icon name="refresh" /></n-button></template></n-input>
         <template #feedback><HintIcon :text="f.id ? t('users.keep_password') : ''" /></template></n-form-item>
         <n-space :size="24" style="margin-bottom: 12px">
           <n-space align="center"><n-switch v-model:value="f.is_admin" :disabled="f.id === session.user?.id" /> {{ t('users.admin') }}</n-space>

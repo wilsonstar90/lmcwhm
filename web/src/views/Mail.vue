@@ -10,6 +10,7 @@ import { get, post, put, ApiError } from '../api/client'
 import { datetime } from '../format'
 import TaskModal from '../components/TaskModal.vue'
 import LogsModal from '../components/LogsModal.vue'
+import { Icon } from '../components/icons'
 
 interface Domain { name: string; created_at: number; dkim: string; accounts: number }
 interface Status { enabled: boolean; hostname: string; state: string; image: string; has_cert: boolean; domains: Domain[]; ports: number[] }
@@ -90,7 +91,7 @@ async function check(d: string) {
 const domCols = computed<DataTableColumns<Domain>>(() => [
   { title: () => t('mail.domain'), key: 'name', render: (d) => h('b', d.name) },
   { title: () => t('mail.mailboxes'), key: 'accounts', width: 100 },
-  { title: 'DKIM', key: 'dkim', width: 90, render: (d) => h(NTag, { size: 'small', type: d.dkim ? 'success' : 'warning' }, () => (d.dkim ? '✓' : '—')) },
+  { title: 'DKIM', key: 'dkim', width: 90, render: (d) => h(NTag, { size: 'small', type: d.dkim ? 'success' : 'warning' }, () => (d.dkim ? h(Icon, { name: 'check', 'aria-label': 'DKIM' }) : '—')) },
   { title: () => t('common.created'), key: 'created_at', width: 170, render: (d) => datetime(d.created_at, locale.value) },
   {
     title: '',
@@ -149,7 +150,7 @@ const copy = (s: string) => navigator.clipboard?.writeText(s).then(() => msg.suc
       <n-space align="center">
         <b>{{ t('menu.mail') }}</b>
         <n-tag size="small" :type="running ? 'success' : st.enabled ? 'error' : 'default'">{{ st.state || t('mail.off') }}</n-tag>
-        <n-tag v-if="st.enabled" size="small" :type="st.has_cert ? 'success' : 'warning'">{{ st.has_cert ? 'TLS ✓' : t('mail.no_tls') }}</n-tag>
+        <n-tag v-if="st.enabled" size="small" :type="st.has_cert ? 'success' : 'warning'"><template v-if="st.has_cert">TLS <Icon name="check" /></template><template v-else>{{ t('mail.no_tls') }}</template></n-tag>
       </n-space>
       <n-space align="center">
         <n-input v-model:value="host" placeholder="mail.example.com" style="width: 220px" />
@@ -194,7 +195,7 @@ const copy = (s: string) => navigator.clipboard?.writeText(s).then(() => msg.suc
       <n-form label-placement="top">
         <n-form-item v-if="!af.edit" :label="t('mail.address')"><n-input v-model:value="af.address" placeholder="user@example.com" /></n-form-item>
         <n-form-item :label="t('ftp.password')" >
-          <n-input v-model:value="af.password"><template #suffix><n-button text size="tiny" @click="af.password = genPass()">↻</n-button></template></n-input>
+          <n-input v-model:value="af.password"><template #suffix><n-button text size="tiny" @click="af.password = genPass()" :aria-label="t('common.refresh')"><Icon name="refresh" /></n-button></template></n-input>
         <template #feedback><HintIcon :text="af.edit ? t('users.keep_password') : ''" /></template></n-form-item>
         <n-form-item :label="t('mail.quota')" ><n-input v-model:value="af.quota" placeholder="2G" /><template #feedback><HintIcon :text="t('mail.quota_hint')" /></template></n-form-item>
       </n-form>
@@ -219,7 +220,7 @@ const copy = (s: string) => navigator.clipboard?.writeText(s).then(() => msg.suc
       <HintIcon><p class="hint">{{ t('mail.ptr_hint') }}</p></HintIcon>
       <template v-if="dns.checks">
         <div v-for="c in dns.checks" :key="c.key" class="rec">
-          <n-tag size="small" :type="c.ok ? 'success' : c.level === 'error' ? 'error' : 'warning'">{{ c.ok ? '✓' : '✗' }}</n-tag>
+          <n-tag size="small" :type="c.ok ? 'success' : c.level === 'error' ? 'error' : 'warning'"><Icon :name="c.ok ? 'check' : 'close'" /></n-tag>
           <b>{{ t(`mail.checks.${c.key}`) }}</b>
           <code>{{ c.detail }}</code>
         </div>

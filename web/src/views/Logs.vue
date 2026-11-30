@@ -271,7 +271,7 @@ function refresh() {
 </script>
 
 <template>
-  <n-space justify="end" align="center" :size="8" style="margin-bottom: -8px">
+  <n-space justify="start" align="center" :size="8" style="margin-bottom: 12px">
     <span v-if="geoSt" style="font-size: 12px; opacity: 0.7">
       {{ geoSt.edition ? t('geo.status', { edition: t(`geo.editions.${geoSt.edition}`), date: geoSt.built ? datetime(geoSt.built, locale).split(' ')[0] : '—' }) : t('geo.none') }}
     </span>

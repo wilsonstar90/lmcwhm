@@ -80,7 +80,7 @@ const trash = ref(false)
         @click="active = x.id" @auxclick.middle="closeTab(x.id)"
       >
         <span class="tl"><Icon name="folder" class="ti" />{{ label(x.path) }}</span>
-        <a v-if="tabs.length > 1" class="x" :aria-label="t('common.close')" @click.stop="closeTab(x.id)">✕</a>
+        <a v-if="tabs.length > 1" class="x" :aria-label="t('common.close')" @click.stop="closeTab(x.id)"><Icon name="close" /></a>
       </div>
       <button type="button" class="add" :title="t('fm.new_tab')" @click="addTab()"><Icon name="plus" /></button>
     </div>

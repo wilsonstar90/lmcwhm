@@ -141,7 +141,7 @@ const comps = { overview: SecTraffic, firewall: SecFirewall, ips: SecIPs, lists:
     <section class="main">
       <header class="head">
         <h2>{{ t(`sec.s.${tab}.title`) }}</h2>
-        <p><HintIcon :text="t(`sec.s.${tab}.desc`)" /></p>
+        <HintIcon :text="t(`sec.s.${tab}.desc`)" />
       </header>
       <KeepAlive>
         <component :is="comps[tab]" :key="tab" @changed="loadOverview" />
@@ -235,36 +235,37 @@ const comps = { overview: SecTraffic, firewall: SecFirewall, ips: SecIPs, lists:
 .side-select {
   display: none;
 }
-.head h2 {
-  font-size: 17px;
-  margin: 2px 0 4px;
-}
-.head p {
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0 0 14px;
-  font-size: 13px;
-  opacity: 0.65;
+}
+.head h2 {
+  margin: 0;
+  font-size: 17px;
 }
 :global(.mobile-ui .tiles) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
 :global(.mobile-ui .tile) {
-    min-height: 154px;
+    min-height: 132px;
     padding: 14px;
   }
 :global(.mobile-ui .tile-head) {
-    font-size: 17px;
+    font-size: 14px;
   }
 :global(.mobile-ui .tile-status) {
-    font-size: 15px;
+    font-size: 13px;
   }
 :global(.mobile-ui .tile-value) {
-    font-size: clamp(32px, 9cqw, 38px);
-    line-height: 1.3;
-    margin: 10px 0 4px;
+    font-size: 30px;
+    line-height: 1.25;
+    margin: 8px 0 4px;
   }
 :global(.mobile-ui .tile-sub) {
-    font-size: 16px;
+    font-size: 13px;
     line-height: 1.4;
     white-space: normal;
   }
@@ -280,8 +281,14 @@ const comps = { overview: SecTraffic, firewall: SecFirewall, ips: SecIPs, lists:
 :global(.mobile-ui .head h2) {
     font-size: 24px;
   }
-:global(.mobile-ui .head p) {
-    font-size: 17px;
-    line-height: 1.5;
+:global(.tablet-ui .layout) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+:global(.tablet-ui .side) {
+    display: none;
+  }
+:global(.tablet-ui .side-select) {
+    display: block;
+    margin-bottom: 12px;
   }
 </style>

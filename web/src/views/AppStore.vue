@@ -14,6 +14,7 @@ import PhpVersions from '../components/PhpVersions.vue'
 import AppSettings from '../components/AppSettings.vue'
 import UpdateBadge from '../components/UpdateBadge.vue'
 import BuildModeDialog, { type BuildChoice, type SourceInfo } from '../components/BuildModeDialog.vue'
+import { Icon } from '../components/icons'
 import { useUpdates } from '../stores/updates'
 import { datetime } from '../format'
 
@@ -96,7 +97,7 @@ async function runBuild(c: BuildChoice) {
 }
 const modeTag = (mode: string | undefined, onClick: () => void, can: boolean) =>
   h(NTag, { size: 'small', bordered: false, type: mode === 'source' ? 'warning' : 'info', style: can ? 'cursor:pointer' : '', onClick: can ? onClick : undefined, title: can ? t('bm.click_switch') : '' },
-    () => `${mode === 'source' ? t('bm.source_short') : t('bm.fast_short')}${can ? ' ⇄' : ''}`)
+    () => [mode === 'source' ? t('bm.source_short') : t('bm.fast_short'), can ? h(Icon, { name: 'replace', style: 'margin-left: 4px' }) : null])
 
 async function uninstall(i: InstalledApp) {
   try {
@@ -269,7 +270,7 @@ const kinds = ['runtime', 'database', 'tool'] as const
 const byKind = computed(() => Object.fromEntries(kinds.map((k) => [k, catalog.value.filter((a) => a.kind === k)])))
 const versionOptions = (a: CatalogApp) =>
   a.versions.map((v) => ({
-    label: `${v.version}${v.eol ? ' (EOL)' : ''}${isInstalled(a.key, v.version) ? ' ✓' : ''}`,
+    label: `${v.version}${v.eol ? ' (EOL)' : ''}${isInstalled(a.key, v.version) ? ` (${t('app.installed')})` : ''}`,
     value: v.version,
   }))
 </script>

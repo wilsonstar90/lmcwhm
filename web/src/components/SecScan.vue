@@ -9,6 +9,7 @@ import { datetime } from '../format'
 import TaskModal from './TaskModal.vue'
 import AiButton from './AiButton.vue'
 import DetailDrawer, { type DetailRow } from './DetailDrawer.vue'
+import { Icon } from './icons'
 
 interface Finding { code: string; level: 'critical' | 'warning' | 'info'; category: string; value?: string; fix?: string; route?: string }
 interface Report { id: number; created_at: number; score: number; checks: number; findings: Finding[]; hostname: string; millis: number }
@@ -92,7 +93,7 @@ const cols = computed<DataTableColumns<Finding>>(() => [
         f.fix
           ? h(NPopconfirm, { onPositiveClick: () => fix(f) }, { trigger: () => h(NButton, { size: 'tiny', type: 'primary' }, () => t('scan.fix')), default: () => t(`scan.fix_confirm.${f.fix}`) })
           : null,
-        f.route ? h(NButton, { size: 'tiny', onClick: () => router.push({ name: f.route! }) }, () => t('dash.fix') + ' →') : null,
+        f.route ? h(NButton, { size: 'tiny', onClick: () => router.push({ name: f.route! }) }, () => [t('dash.fix'), h(Icon, { name: 'arrow-right' })]) : null,
       ]),
   },
 ])
@@ -159,7 +160,7 @@ const aiPrompt = computed(() => (cur.value ? `${t('scan.ai_prompt')}\n${cur.valu
         <template #trigger><n-button type="primary">{{ t('scan.fix') }}</n-button></template>
         {{ t(`scan.fix_confirm.${finding.fix}`) }}
       </n-popconfirm>
-      <n-button v-if="finding.route" @click="router.push({ name: finding!.route! })">{{ t('dash.fix') }} →</n-button>
+      <n-button v-if="finding.route" @click="router.push({ name: finding!.route! })">{{ t('dash.fix') }} <Icon name="arrow-right" /></n-button>
     </template>
   </DetailDrawer>
 </template>

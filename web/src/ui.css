@@ -172,9 +172,16 @@ button:focus-visible,
 .n-modal > .n-card {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
-.n-modal .n-card__content {
+.n-modal .n-card-header,
+.n-modal .n-card__footer {
+  flex: none;
+}
+
+.n-modal .n-card-content {
+  flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -261,6 +268,43 @@ pre,
 .mobile-ui .n-descriptions .n-descriptions-table-header,
 .tablet-ui .n-descriptions .n-descriptions-table-header {
   white-space: normal;
+}
+
+.mobile-ui .n-descriptions-table,
+.mobile-ui .n-descriptions-table tbody {
+  display: block;
+  width: 100%;
+  table-layout: auto;
+}
+
+.mobile-ui .n-descriptions-table-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+}
+
+.mobile-ui .n-descriptions-table-header,
+.mobile-ui .n-descriptions-table-content {
+  display: block;
+  width: 100% !important;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-right: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.mobile-ui .n-descriptions-table-header {
+  background: var(--lm-surface-subtle);
+  font-weight: 500;
+}
+
+.mobile-ui .n-form-item .n-input,
+.mobile-ui .n-form-item .n-select,
+.mobile-ui .n-form-item .n-input-number,
+.mobile-ui .n-form-item .n-date-picker {
+  width: 100% !important;
+  max-width: 100% !important;
 }
 
 @media (max-width: 767px) {

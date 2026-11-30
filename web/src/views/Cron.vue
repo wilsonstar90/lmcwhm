@@ -181,13 +181,11 @@ watch(() => f.value?.type, (ty, old) => {
 </script>
 
 <template>
-  <n-space justify="space-between" style="margin-bottom: 12px">
-    <n-space>
-      <n-button type="primary" @click="openCreate">{{ t('cron.create') }}</n-button>
-      <n-button @click="fromTemplate('logrotate')">{{ t('cron.tpl.logrotate') }}</n-button>
-      <n-button @click="fromTemplate('docker_prune')">{{ t('cron.tpl.docker_prune') }}</n-button>
-      <n-button @click="fromTemplate('apt')">{{ t('cron.tpl.apt') }}</n-button>
-    </n-space>
+  <n-space style="margin-bottom: 12px">
+    <n-button type="primary" @click="openCreate">{{ t('cron.create') }}</n-button>
+    <n-button @click="fromTemplate('logrotate')">{{ t('cron.tpl.logrotate') }}</n-button>
+    <n-button @click="fromTemplate('docker_prune')">{{ t('cron.tpl.docker_prune') }}</n-button>
+    <n-button @click="fromTemplate('apt')">{{ t('cron.tpl.apt') }}</n-button>
     <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
   </n-space>
   <n-data-table size="small" :columns="columns" :data="jobs" :loading="loading" :row-key="(j: Job) => j.id" :scroll-x="1400" />

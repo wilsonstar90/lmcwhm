@@ -179,7 +179,7 @@ const columns = computed<DataTableColumns<Site>>(() => [
     render: (s) =>
       h('span', { class: 'name' }, [
         h('a', { class: 'link', onClick: () => open(s) }, s.domain),
-        h('a', { class: 'ext', href: `${s.ssl_mode !== 'none' ? 'https' : 'http'}://${s.domain}`, target: '_blank', rel: 'noopener', title: t('ws.visit') }, '↗'),
+        h('a', { class: 'ext', href: `${s.ssl_mode !== 'none' ? 'https' : 'http'}://${s.domain}`, target: '_blank', rel: 'noopener', title: t('ws.visit'), 'aria-label': t('ws.visit') }, h(Icon, { name: 'external' })),
         s.aliases.length ? h(NTag, { size: 'tiny', bordered: false, title: s.aliases.join('\n') }, () => `+${s.aliases.length}`) : null,
       ]),
   },
@@ -189,8 +189,10 @@ const columns = computed<DataTableColumns<Site>>(() => [
     width: 90,
     sorter: (a, b) => Number(a.stopped) - Number(b.stopped),
     render: (s) =>
-      h('a', { class: s.stopped ? 'bad' : 'ok', onClick: () => (s.stopped ? start([s.id]) : askStop([s.id])), title: s.stopped ? t('ws.click_start') : t('ws.click_stop') },
-        s.stopped ? `${t('site.stopped')} ⏸` : `${t('site.running')} ▶`),
+      h('a', { class: s.stopped ? 'bad status-link' : 'ok status-link', onClick: () => (s.stopped ? start([s.id]) : askStop([s.id])), title: s.stopped ? t('ws.click_start') : t('ws.click_stop') }, [
+        h(Icon, { name: s.stopped ? 'pause' : 'play', size: 14 }),
+        s.stopped ? t('site.stopped') : t('site.running'),
+      ]),
   },
   {
     title: () => t('ws.backup'),
@@ -406,16 +408,33 @@ const catOptions = computed(() => [
   font-size: 12px;
 }
 :deep(.name) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+:deep(.name .link) {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:deep(.name .ext),
+:deep(.name .n-tag) {
+  flex: none;
+}
+:deep(.status-link) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
-}
-:deep(.name .link) {
-  overflow: hidden;
-  max-width: 220px;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+:deep(.status-link .lm-icon) {
+  flex: none;
 }
 :deep(.link),
 :deep(.ok),

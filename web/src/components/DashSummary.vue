@@ -70,7 +70,7 @@ const levelType = (l: string) => (l === 'critical' ? 'error' : l === 'warning' ?
           <div v-for="r in s.risks" :key="r.code" class="risk">
             <n-tag size="small" :type="levelType(r.level)">{{ t(`dash.level.${r.level}`) }}</n-tag>
             <span>{{ t(`dash.risks.${r.code}`, { n: r.value }) }}</span>
-            <n-button v-if="fixRoute[r.code]" text type="primary" size="small" @click="router.push({ name: fixRoute[r.code] })">{{ t('dash.fix') }} →</n-button>
+            <n-button v-if="fixRoute[r.code]" text type="primary" size="small" @click="router.push({ name: fixRoute[r.code] })">{{ t('dash.fix') }} <Icon name="arrow-right" /></n-button>
           </div>
         </div>
       </n-space>

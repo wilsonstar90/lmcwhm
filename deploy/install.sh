@@ -44,9 +44,14 @@ REPAIR_DOCKER=0
 FORCE=0
 OPT_PORT="" OPT_ENTRY="" OPT_USER="" OPT_PASS=""
 
-red()    { printf '\033[31m%s\033[0m\n' "$*"; }
-green()  { printf '\033[32m%s\033[0m\n' "$*"; }
-yellow() { printf '\033[33m%s\033[0m\n' "$*"; }
+color() {
+  local code="$1"
+  shift
+  if [[ -t 1 ]]; then printf '\033[%sm%s\033[0m\n' "$code" "$*"; else printf '%s\n' "$*"; fi
+}
+red()    { color 31 "$*"; }
+green()  { color 32 "$*"; }
+yellow() { color 33 "$*"; }
 step()   { green ">> $*"; }
 die()    { red "ERROR: $*"; exit 1; }
 
@@ -237,7 +242,9 @@ else
   fi
   URL="${LMCWHM_DOWNLOAD_URL:-$BASE/lmcwhm-linux-${ARCH}}"
   step "Downloading $URL"
-  curl -fL --retry 3 --progress-bar "$URL" -o "$NEW_BIN" || die "download failed: $URL"
+  curl_progress=(--show-error --silent)
+  if [[ -t 1 ]]; then curl_progress=(--show-error --progress-bar); fi
+  curl -fL --retry 3 "${curl_progress[@]}" "$URL" -o "$NEW_BIN" || die "download failed: $URL"
   if [[ -z "${LMCWHM_DOWNLOAD_URL:-}" ]]; then
     curl -fsSL "$BASE/SHA256SUMS" -o "$WORK/SHA256SUMS" || die "checksum download failed: $BASE/SHA256SUMS"
     want="$(awk -v f="lmcwhm-linux-${ARCH}" '$2==f {print $1}' "$WORK/SHA256SUMS")"

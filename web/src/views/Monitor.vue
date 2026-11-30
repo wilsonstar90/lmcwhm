@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NCard, NDataTable, NGi, NGrid, NRadioButton, NRadioGroup, NSpace, NTag, type DataTableColumns } from 'naive-ui'
+import { NButton, NCard, NDataTable, NGi, NGrid, NRadioButton, NRadioGroup, NSelect, NTag, type DataTableColumns } from 'naive-ui'
 import { get } from '../api/client'
 import { bytes } from '../format'
 import LineChart from '../components/LineChart.vue'
@@ -12,6 +12,7 @@ interface Svc { name: string; image: string; state: string; status: string }
 
 const { t } = useI18n()
 const range = ref('1h')
+const rangeOptions = computed(() => ['15m', '1h', '6h', '24h', '7d', '30d'].map((value) => ({ label: t(`monitor.ranges.${value}`), value })))
 const points = ref<Point[]>([])
 const procs = ref<Proc[]>([])
 const services = ref<{ docker: boolean; items: Svc[] } | null>(null)
@@ -73,18 +74,19 @@ const svcCols: DataTableColumns<Svc> = [
     title: () => t('common.status'),
     key: 'state',
     width: 220,
-    render: (s) => h(NTag, { size: 'small', type: s.state === 'running' ? 'success' : 'error' }, () => `${s.state === 'running' ? '●' : '○'} ${s.status}`),
+    render: (s) => h(NTag, { size: 'small', type: s.state === 'running' ? 'success' : 'error' }, () => [h('span', { style: `display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${s.state === 'running' ? 'currentColor' : 'transparent'};border:1px solid currentColor` }), s.status]),
   },
 ]
 </script>
 
 <template>
-  <n-space justify="space-between" align="center" style="margin-bottom: 12px">
-    <n-radio-group v-model:value="range" size="small">
+  <div class="range-bar">
+    <n-select v-model:value="range" class="range-select" :options="rangeOptions" :aria-label="t('monitor.title')" />
+    <n-radio-group v-model:value="range" size="small" class="range-radio">
       <n-radio-button v-for="r in ['15m', '1h', '6h', '24h', '7d', '30d']" :key="r" :value="r">{{ t(`monitor.ranges.${r}`) }}</n-radio-button>
     </n-radio-group>
-    <span v-if="last" style="font-size: 12px; opacity: 0.7">{{ t('monitor.disk_used', { p: pct(last.disk) }) }}</span>
-  </n-space>
+    <span v-if="last" class="disk-used">{{ t('monitor.disk_used', { p: pct(last.disk) }) }}</span>
+  </div>
   <n-grid cols="1 l:2" responsive="screen" :x-gap="16" :y-gap="16">
     <n-gi>
       <n-card :title="t('monitor.cpu_mem')" size="small">
@@ -115,6 +117,37 @@ const svcCols: DataTableColumns<Svc> = [
   <n-card :title="t('monitor.services')" size="small" style="margin-top: 16px">
     <template #header-extra><n-button size="tiny" @click="loadServices">{{ t('common.refresh') }}</n-button></template>
     <p v-if="services && !services.docker" style="color: #d03050">{{ t('web.no_docker') }}</p>
-    <n-data-table size="small" :columns="svcCols" :data="services?.items ?? []" :row-key="(s: Svc) => s.name" />
+    <n-data-table size="small" :columns="svcCols" :data="services?.items ?? []" :row-key="(s: Svc) => s.name" :scroll-x="560" />
   </n-card>
 </template>
+
+<style scoped>
+.range-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.range-select {
+  display: none;
+}
+.disk-used {
+  color: var(--lm-text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .range-select {
+    display: block;
+    flex: 1;
+    min-width: 0;
+  }
+  .range-radio {
+    display: none;
+  }
+  .disk-used {
+    font-size: 13px;
+  }
+}
+</style>

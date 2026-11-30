@@ -749,7 +749,7 @@
     "search": "搜尋名稱 / image",
     "optional": "選填",
     "ports_hint": "每行一個：[IP:]主機埠:容器埠[/udp]。使用 127.0.0.1: 並綁定網域即可經 HTTPS 對外。",
-    "volumes_hint": "主機目錄（📁 選擇）或儲存卷名稱，以及容器內的路徑",
+    "volumes_hint": "主機目錄（用資料夾按鈕選擇）或儲存卷名稱，以及容器內的路徑",
     "env": "環境變數",
     "env_hint": "每行一個 KEY=value",
     "restart_policy": "重新啟動策略",
@@ -986,7 +986,7 @@
       "ok": "本機",
       "other": "其他位址",
       "none": "無記錄",
-      "cloudflare": "Cloudflare ☁"
+      "cloudflare": "Cloudflare"
     },
     "no_cert": {
       "short": "無憑證",
@@ -3704,7 +3704,7 @@
     "delete_n": "刪除已選 ({n})",
     "delete_n_confirm": "刪除已選的 {n} 個備份？",
     "cron_hint": "定時備份請到「排程任務」新增「備份資料庫」。",
-    "cron_link": "設定定時備份 →"
+    "cron_link": "設定定時備份"
   },
   "dbi": {
     "title": "匯入資料庫【{name}】",
