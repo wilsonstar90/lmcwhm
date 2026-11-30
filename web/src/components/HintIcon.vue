@@ -39,15 +39,13 @@ const { t } = useI18n()
   margin: 0;
   font-size: inherit;
 }
-@media (max-width: 767px) {
-  .hint-content {
+  :global(.mobile-ui .hint-content) {
     font-size: 16px;
   }
-  .hint-icon {
+  :global(.mobile-ui .hint-icon) {
     width: 44px;
     min-width: 44px;
     height: 44px;
     min-height: 44px !important;
   }
-}
 </style>

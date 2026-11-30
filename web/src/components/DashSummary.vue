@@ -52,7 +52,7 @@ const levelType = (l: string) => (l === 'critical' ? 'error' : l === 'warning' ?
 
 <template>
   <template v-if="s">
-    <n-grid cols="2 m:5" responsive="screen" :x-gap="12" :y-gap="12" style="margin-bottom: 16px">
+    <n-grid cols="2 m:3 l:5" responsive="screen" :x-gap="12" :y-gap="12" style="margin-bottom: 16px">
       <n-gi v-for="x in tiles" :key="x.label">
         <n-card size="small" hoverable class="tile" @click="router.push({ name: x.to })">
           <div class="label">{{ x.label }}</div>

@@ -231,25 +231,23 @@ svg {
   place-items: center;
   color: var(--text-secondary);
 }
-@media (max-width: 767px) {
-  .legend {
+  :global(.mobile-ui .legend) {
     font-size: 15px;
     gap: 18px;
     margin-bottom: 8px;
   }
-  .area {
+  :global(.mobile-ui .area) {
     margin-left: 64px;
   }
   .ylab,
-  .xlab {
+  :global(.mobile-ui .xlab) {
     font-size: 14px;
   }
-  .ylab {
+  :global(.mobile-ui .ylab) {
     width: 58px;
   }
-  .tip {
+  :global(.mobile-ui .tip) {
     padding: 8px 10px;
     font-size: 14px;
   }
-}
 </style>

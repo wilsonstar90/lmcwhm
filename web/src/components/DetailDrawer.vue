@@ -34,10 +34,8 @@ const emit = defineEmits<{ close: [] }>()
   word-break: break-all;
   white-space: pre-wrap;
 }
-@media (max-width: 767px) {
-  .mono {
+  :global(.mobile-ui .mono) {
     font-size: 15px;
     line-height: 1.5;
   }
-}
 </style>

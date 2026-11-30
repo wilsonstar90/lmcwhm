@@ -7,6 +7,7 @@ import {
   type GlobalThemeOverrides,
 } from 'naive-ui'
 import { useDark } from './theme'
+import { currentLayoutKind } from './viewport'
 
 const { locale } = useI18n()
 const dark = useDark()
@@ -22,22 +23,23 @@ const naive = computed(() => {
   }
 })
 
-const mobileQuery = window.matchMedia('(max-width: 767px)')
-const mobile = ref(mobileQuery.matches)
+const kind = ref(currentLayoutKind())
 const syncMobileClass = () => {
-  mobile.value = mobileQuery.matches
-  document.documentElement.classList.toggle('mobile-ui', mobile.value)
+  kind.value = currentLayoutKind()
+  document.documentElement.classList.toggle('mobile-ui', kind.value === 'mobile')
+  document.documentElement.classList.toggle('tablet-ui', kind.value === 'tablet')
+  document.documentElement.classList.toggle('desktop-ui', kind.value === 'desktop')
 }
 syncMobileClass()
-onMounted(() => mobileQuery.addEventListener('change', syncMobileClass))
+onMounted(() => window.addEventListener('resize', syncMobileClass, { passive: true }))
 onBeforeUnmount(() => {
-  mobileQuery.removeEventListener('change', syncMobileClass)
-  document.documentElement.classList.remove('mobile-ui')
+  window.removeEventListener('resize', syncMobileClass)
+  document.documentElement.classList.remove('mobile-ui', 'tablet-ui', 'desktop-ui')
 })
 
 const overrides = computed<GlobalThemeOverrides>(() => {
   const common = { primaryColor: '#20a53a', primaryColorHover: '#36b84d', primaryColorPressed: '#178a2e', primaryColorSuppl: '#36b84d' }
-  if (!mobile.value) return { common }
+  if (kind.value === 'desktop') return { common }
   return {
     common: {
       ...common,
@@ -73,29 +75,38 @@ body,
   width: 100%;
   min-height: 100%;
   margin: 0;
-  overflow-x: hidden;
 }
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
-html.mobile-ui body {
+html:is(.mobile-ui, .tablet-ui) body {
   -webkit-text-size-adjust: 100%;
 }
-html.mobile-ui .n-tabs {
+html:is(.mobile-ui, .tablet-ui) .n-tabs {
   max-width: 100%;
 }
-html.mobile-ui .n-tabs:not(.n-tabs--left) .n-tabs-nav {
+html:is(.mobile-ui, .tablet-ui) .n-tabs:not(.n-tabs--left) .n-tabs-nav {
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: thin;
 }
-html.mobile-ui .n-tabs:not(.n-tabs--left) .n-tab {
+html:is(.mobile-ui, .tablet-ui) .n-tabs:not(.n-tabs--left) .n-tab {
   flex-shrink: 0;
   white-space: nowrap;
 }
-html.mobile-ui .n-modal .n-card {
+html:is(.mobile-ui, .tablet-ui) .n-modal .n-card {
   max-width: calc(100vw - 24px);
+}
+html:is(.mobile-ui, .tablet-ui) .n-data-table-wrapper,
+html:is(.mobile-ui, .tablet-ui) .n-space {
+  min-width: 0;
+  max-width: 100%;
+}
+html:is(.mobile-ui, .tablet-ui) img,
+html:is(.mobile-ui, .tablet-ui) video {
+  max-width: 100%;
+  height: auto;
 }
 </style>

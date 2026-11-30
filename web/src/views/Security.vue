@@ -244,46 +244,44 @@ const comps = { overview: SecTraffic, firewall: SecFirewall, ips: SecIPs, lists:
   font-size: 13px;
   opacity: 0.65;
 }
-@media (max-width: 767px) {
-  .tiles {
+  :global(.mobile-ui .tiles) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
-  .tile {
+  :global(.mobile-ui .tile) {
     min-height: 144px;
     padding: 14px;
   }
-  .tile-head {
+  :global(.mobile-ui .tile-head) {
     font-size: 16px;
   }
-  .tile-status {
+  :global(.mobile-ui .tile-status) {
     font-size: 14px;
   }
-  .tile-value {
+  :global(.mobile-ui .tile-value) {
     font-size: 30px;
     line-height: 1.3;
     margin: 10px 0 4px;
   }
-  .tile-sub {
+  :global(.mobile-ui .tile-sub) {
     font-size: 15px;
     line-height: 1.4;
     white-space: normal;
   }
-  .layout {
+  :global(.mobile-ui .layout) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .side {
+  :global(.mobile-ui .side) {
     display: none;
   }
-  .side-select {
+  :global(.mobile-ui .side-select) {
     display: block;
   }
-  .head h2 {
+  :global(.mobile-ui .head h2) {
     font-size: 22px;
   }
-  .head p {
+  :global(.mobile-ui .head p) {
     font-size: 16px;
     line-height: 1.5;
   }
-}
 </style>

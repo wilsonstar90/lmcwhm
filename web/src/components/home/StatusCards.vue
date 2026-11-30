@@ -365,7 +365,7 @@ const diskDetail = (mount: string) => detail.value?.disks?.find((d) => d.mount =
     font-size: 32px;
   }
   .ring b {
-    font-size: 18px;
+    font-size: 16px;
     line-height: 1.4;
   }
   .ring span {
@@ -387,7 +387,7 @@ const diskDetail = (mount: string) => detail.value?.disks?.find((d) => d.mount =
   font-size: 32px;
 }
 :global(.mobile-ui .ring b) {
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1.4;
 }
 :global(.mobile-ui .ring span) {
