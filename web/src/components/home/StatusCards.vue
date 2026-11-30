@@ -236,37 +236,51 @@ const diskDetail = (mount: string) => detail.value?.disks?.find((d) => d.mount =
 <style scoped>
 .rings {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 16px 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
 }
 .ring {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  cursor: pointer;
-  outline: none;
   min-width: 0;
+  padding: 12px 8px;
+  border-radius: 10px;
+  outline: none;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+.ring:hover,
+.ring:focus-visible {
+  background: var(--lm-surface-subtle);
 }
 .pg {
-  width: 96px !important;
+  width: 104px !important;
 }
 .mid {
   position: absolute;
-  top: 48px;
+  top: 64px;
   transform: translateY(-50%);
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
 }
 .ring b {
-  margin-top: 6px;
+  max-width: 100%;
+  margin-top: 8px;
+  overflow: hidden;
   font-size: 13px;
+  font-weight: 600;
   text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ring span {
+  margin-top: 2px;
+  color: var(--lm-text-muted);
   font-size: 12px;
-  opacity: 0.7;
 }
 .mount {
   max-width: 120px;
@@ -290,8 +304,8 @@ const diskDetail = (mount: string) => detail.value?.disks?.find((d) => d.mount =
 .pop h5 {
   margin: 12px 0 6px;
   padding: 6px 8px;
-  background: rgba(128, 128, 128, 0.1);
-  border-radius: 4px;
+  background: var(--lm-surface-subtle);
+  border-radius: 7px;
   font-size: 13px;
   font-weight: 500;
 }
@@ -305,7 +319,7 @@ const diskDetail = (mount: string) => detail.value?.disks?.find((d) => d.mount =
   padding: 3px 0;
 }
 .kv span {
-  opacity: 0.75;
+  color: var(--lm-text-muted);
 }
 .kv b {
   font-weight: 500;
@@ -319,14 +333,14 @@ const diskDetail = (mount: string) => detail.value?.disks?.find((d) => d.mount =
 .sec {
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid rgba(128, 128, 128, 0.15);
+  border-top: 1px solid var(--lm-border);
 }
 .more {
   display: block;
   margin-top: 10px;
-  padding: 6px 8px;
-  background: rgba(128, 128, 128, 0.1);
-  border-radius: 4px;
+  padding: 8px;
+  background: var(--lm-surface-subtle);
+  border-radius: 7px;
   cursor: pointer;
 }
 .procs {
@@ -336,70 +350,45 @@ const diskDetail = (mount: string) => detail.value?.disks?.find((d) => d.mount =
 }
 .procs th,
 .procs td {
-  text-align: left;
-  padding: 5px 4px;
-  border-bottom: 1px solid rgba(128, 128, 128, 0.12);
   max-width: 160px;
   overflow: hidden;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--lm-border);
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .procs th {
+  color: var(--lm-text-muted);
   font-weight: 500;
-  opacity: 0.7;
 }
 .link {
-  color: #20a53a;
+  color: var(--lm-primary);
   cursor: pointer;
 }
 @media (max-width: 767px) {
   .rings {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 28px 12px;
+    gap: 10px;
   }
   .ring {
-    container-type: inline-size;
+    padding: 12px 6px;
   }
   .pg {
-    width: 100cqw !important;
+    width: 112px !important;
   }
   .mid {
-    top: 50cqw;
-    font-size: 20cqw;
+    top: 68px;
+    font-size: 26px;
   }
   .ring b {
-    font-size: 16px;
-    line-height: 1.4;
+    font-size: 14px;
   }
   .ring span {
-    font-size: 17px;
+    font-size: 14px;
   }
   .pop {
-    font-size: 18px;
+    font-size: 15px;
   }
-}
-:global(.mobile-ui .rings) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 28px 12px;
-}
-:global(.mobile-ui .ring) {
-  container-type: inline-size;
-}
-:global(.mobile-ui .pg) {
-  width: 100cqw !important;
-}
-:global(.mobile-ui .mid) {
-  top: 50cqw;
-  font-size: 20cqw;
-}
-:global(.mobile-ui .ring b) {
-  font-size: 16px;
-  line-height: 1.4;
-}
-:global(.mobile-ui .ring span) {
-  font-size: 17px;
-}
-:global(.mobile-ui .pop) {
-  font-size: 18px;
 }
 </style>

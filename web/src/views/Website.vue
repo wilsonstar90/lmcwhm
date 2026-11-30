@@ -19,6 +19,7 @@ import SiteStats from '../components/SiteStats.vue'
 import TaskModal from '../components/TaskModal.vue'
 import RemarkCell from '../components/RemarkCell.vue'
 import WebEnvPanel from '../components/WebEnvPanel.vue'
+import { Icon } from '../components/icons'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -263,14 +264,18 @@ const catOptions = computed(() => [
       <n-alert v-if="status && !status.status.docker" type="error" :show-icon="false" style="margin-bottom: 12px">{{ t('web.no_docker') }}</n-alert>
       <n-alert v-else-if="status && !status.status.installed" type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('web.not_installed') }}</n-alert>
       <div class="bar">
-        <n-button type="primary" :disabled="!status?.status.docker" @click="showCreate = true">{{ t('ws.add') }}</n-button>
-        <n-button @click="openOverview">{{ t('ws.overview') }}</n-button>
-        <span class="grow" />
-        <n-select v-model:value="category" :options="catOptions" size="small" style="width: 160px" />
-        <n-input v-model:value="search" size="small" clearable :placeholder="t('ws.search')" style="width: 220px" />
-        <n-button size="small" :title="t('common.refresh')" @click="load">⟳</n-button>
+        <div class="main-actions">
+          <n-button type="primary" :disabled="!status?.status.docker" @click="showCreate = true">{{ t('ws.add') }}</n-button>
+          <n-button @click="openOverview">{{ t('ws.overview') }}</n-button>
+        </div>
+        <div class="filters">
+          <n-select v-model:value="category" :options="catOptions" size="small" class="category" />
+          <n-input v-model:value="search" size="small" clearable :placeholder="t('ws.search')" class="search" />
+          <n-button size="small" class="refresh" :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="load"><Icon name="refresh" :size="17" /></n-button>
+        </div>
       </div>
       <n-data-table
+        class="website-table"
         v-model:checked-row-keys="checked" size="small" :columns="columns" :data="filtered" :loading="loading" :row-key="(r: Site) => r.id"
         :scroll-x="1320" :pagination="{ pageSize: 20, showSizePicker: true, pageSizes: [10, 20, 50, 100] }"
       />
@@ -367,41 +372,68 @@ const catOptions = computed(() => [
 <style scoped>
 .bar {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--lm-border);
+  border-radius: var(--lm-radius);
+  background: var(--lm-surface);
+}
+.main-actions,
+.filters {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  align-items: center;
-  margin-bottom: 10px;
+  min-width: 0;
 }
-.grow {
-  flex: 1;
+.category {
+  width: 150px;
+}
+.search {
+  width: 220px;
+}
+.website-table {
+  overflow: hidden;
+  border: 1px solid var(--lm-border);
+  border-radius: var(--lm-radius);
 }
 .hint {
+  color: var(--lm-text-muted);
   font-size: 12px;
-  opacity: 0.65;
 }
 :deep(.name) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+}
+:deep(.name .link) {
+  overflow: hidden;
+  max-width: 220px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 :deep(.link),
 :deep(.ok),
 :deep(.ops a) {
-  color: #20a53a;
+  color: var(--lm-primary);
   cursor: pointer;
 }
 :deep(.ext) {
-  opacity: 0.5;
+  color: var(--lm-text-muted);
   text-decoration: none;
-  color: inherit;
 }
 :deep(.warn) {
-  color: #f0a020;
+  color: #d99016;
   cursor: pointer;
 }
 :deep(.bad),
 :deep(.ops a.danger) {
-  color: #d03050;
+  color: #d44a5d;
   cursor: pointer;
 }
 :deep(.plain) {
@@ -413,11 +445,42 @@ const catOptions = computed(() => [
   white-space: nowrap;
 }
 .date {
-  font: inherit;
-  padding: 4px 8px;
-  border: 1px solid rgba(128, 128, 128, 0.35);
-  border-radius: 4px;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--lm-border-strong);
+  border-radius: 8px;
   background: transparent;
   color: inherit;
+  font: inherit;
+}
+@media (max-width: 767px) {
+  .bar {
+    align-items: stretch;
+    padding: 12px;
+  }
+  .main-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .main-actions :deep(.n-button) {
+    width: 100%;
+  }
+  .filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 42px;
+    width: 100%;
+  }
+  .category {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .search {
+    width: 100%;
+  }
+  .refresh {
+    width: 42px;
+    padding: 0;
+  }
 }
 </style>

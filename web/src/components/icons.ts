@@ -42,6 +42,18 @@ const P: Record<string, string[]> = {
   user: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4 21a8 8 0 0 1 16 0'],
   warning: ['M12 4L2.5 20h19z', 'M12 10v4.5', 'M12 17.5h.01'],
   chevron: ['M6 9l6 6 6-6'],
+  menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
+  database: ['M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z', 'M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6', 'M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6'],
+  box: ['M4 7l8-4 8 4-8 4z', 'M4 7v10l8 4 8-4V7', 'M12 11v10'],
+  clock: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 7v5l3 2'],
+  activity: ['M3 12h4l2-7 4 14 2-7h6'],
+  shield: ['M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', 'M8 12l3 3 5-6'],
+  chart: ['M4 20V10', 'M10 20V4', 'M16 20v-7', 'M22 20H2'],
+  bell: ['M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9z', 'M10 21h4'],
+  mail: ['M3 5h18v14H3z', 'M3 6l9 7 9-7'],
+  sliders: ['M4 7h10', 'M18 7h2', 'M4 17h2', 'M10 17h10', 'M14 4v6', 'M6 14v6'],
+  sparkles: ['M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z', 'M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z', 'M5 14l.8 2.2L8 17l-2.2.8L5 20l-.8-2.2L2 17l2.2-.8z'],
+  logout: ['M10 4H4v16h6', 'M14 8l4 4-4 4', 'M8 12h10'],
 }
 
 export type IconName = keyof typeof P
@@ -65,6 +77,13 @@ export const Icon = defineComponent({
       )
   },
 })
+
+export const menuIcon: Record<string, IconName> = {
+  home: 'grid', website: 'globe', domains: 'link', database: 'database', docker: 'box', appstore: 'grid',
+  files: 'folder', ftp: 'updown', terminal: 'terminal', cron: 'clock', processes: 'activity', backup: 'archive',
+  security: 'shield', monitor: 'chart', sitemonitor: 'activity', uptime: 'check', alerts: 'bell', logs: 'list',
+  mail: 'mail', toolbox: 'sliders', ai: 'sparkles', settings: 'sliders',
+}
 
 /** For Naive dropdown / menu options: `{ label, key, icon: icon('copy') }`. */
 export const icon = (name: IconName) => () => h(Icon, { name, size: 16 })

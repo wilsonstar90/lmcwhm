@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
+import './ui.css'
 import { i18n, setLang, storedLang, type Lang } from './i18n'
 import { router } from './router'
 import { setUnauthorizedHandler } from './api/client'

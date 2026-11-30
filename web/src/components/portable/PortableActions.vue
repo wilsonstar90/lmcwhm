@@ -5,6 +5,7 @@ import ThemeSwitch from '../ThemeSwitch.vue'
 import LangSwitch from '../LangSwitch.vue'
 import MaintenanceBar from '../MaintenanceBar.vue'
 import { useSession } from '../../stores/session'
+import { Icon } from '../icons'
 
 const props = withDefaults(defineProps<{ ips: { ipv4: string; ipv6: string }; diagnostic: string; refresh: () => void; compact?: boolean }>(), { compact: false })
 const emit = defineEmits<{ copy: [ip: string] }>()
@@ -14,7 +15,7 @@ const session = useSession()
 
 <template>
   <div class="portable-actions">
-    <n-button quaternary size="small" :title="t('common.refresh_app')" :aria-label="t('common.refresh_app')" @click="refresh">⟳</n-button>
+    <n-button quaternary size="small" :title="t('common.refresh_app')" :aria-label="t('common.refresh_app')" @click="refresh"><Icon name="refresh" :size="18" /></n-button>
     <n-popover v-if="!props.compact && session.user?.is_admin" trigger="click" placement="bottom-end" style="max-width: calc(100vw - 24px)">
       <template #trigger><n-button quaternary size="small" aria-label="Server IP">IP</n-button></template>
       <div class="ip-list">
@@ -61,9 +62,9 @@ const session = useSession()
 }
 .diagnostic {
   margin: 0;
-  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 12px/1.5 var(--lm-font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  opacity: 0.75;
+  color: var(--lm-text-muted);
 }
 </style>

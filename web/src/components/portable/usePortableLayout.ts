@@ -5,11 +5,12 @@ import { useMessage, type MenuOption } from 'naive-ui'
 import { useSession } from '../../stores/session'
 import { arrange, loadMenu, menuConfig } from '../../menu'
 import { get } from '../../api/client'
+import { icon, menuIcon } from '../icons'
 
 const modules = ['home', 'website', 'domains', 'database', 'docker', 'appstore', 'files', 'ftp', 'terminal', 'cron', 'processes', 'backup', 'security', 'monitor', 'sitemonitor', 'uptime', 'alerts', 'logs', 'mail', 'toolbox', 'ai', 'settings']
 
 export function usePortableLayout() {
-  const { t } = useI18n()
+  const { t, te } = useI18n()
   const route = useRoute()
   const router = useRouter()
   const session = useSession()
@@ -27,9 +28,14 @@ export function usePortableLayout() {
   const menu = computed<MenuOption[]>(() =>
     arrange(modules, menuConfig.value).filter((key) => can(key) && !menuConfig.value.hidden.includes(key)).map((key) => ({
       key,
+      icon: icon(menuIcon[key]),
       label: () => h(RouterLink, { to: { name: key }, onClick: () => { drawerOpen.value = false } }, { default: () => t(`menu.${key}`) }),
     })),
   )
+  const pageTitle = computed(() => {
+    const key = `menu.${String(route.name)}`
+    return te(key) ? t(key) : session.alias
+  })
 
   function resize() {
     viewportWidth.value = window.innerWidth
@@ -95,5 +101,5 @@ export function usePortableLayout() {
 
   const drawerWidth = computed(() => Math.min(320, viewportWidth.value - 48))
 
-  return { t, route, session, menu, drawerOpen, drawerWidth, ips, viewportDiagnostic, copyIP, refreshPWA, logout }
+  return { t, route, session, menu, pageTitle, drawerOpen, drawerWidth, ips, viewportDiagnostic, copyIP, refreshPWA, logout }
 }

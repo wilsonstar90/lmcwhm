@@ -83,12 +83,14 @@ async function submit() {
 
 <style scoped>
 .wrap {
-  min-height: 100vh;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
-  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  background: radial-gradient(circle at 50% 10%, rgba(32, 165, 58, 0.1), transparent 42%), var(--lm-bg);
 }
 .lang {
   position: absolute;

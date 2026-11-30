@@ -4,10 +4,12 @@ import { RouterLink } from 'vue-router'
 import BrandLogo from '../components/BrandLogo.vue'
 import TaskBox from '../components/TaskBox.vue'
 import PortableActions from '../components/portable/PortableActions.vue'
+import PortableMore from '../components/portable/PortableMore.vue'
 import PortableNavDrawer from '../components/portable/PortableNavDrawer.vue'
 import { usePortableLayout } from '../components/portable/usePortableLayout'
+import { Icon, menuIcon } from '../components/icons'
 
-const { t, route, session, menu, drawerOpen, drawerWidth, ips, viewportDiagnostic, copyIP, refreshPWA, logout } = usePortableLayout()
+const { t, route, session, menu, pageTitle, drawerOpen, drawerWidth, ips, viewportDiagnostic, copyIP, refreshPWA } = usePortableLayout()
 const quick = ['home', 'website', 'security', 'sitemonitor', 'alerts', 'settings']
 </script>
 
@@ -15,23 +17,24 @@ const quick = ['home', 'website', 'security', 'sitemonitor', 'alerts', 'settings
   <div class="tablet-shell">
     <header class="tablet-header">
       <div class="tablet-leading">
-        <n-button quaternary class="menu-button" aria-label="Menu" @click="drawerOpen = true">☰</n-button>
-        <BrandLogo />
-        <span v-if="session.version" class="version">{{ session.version }}</span>
+        <n-button quaternary class="menu-button" aria-label="Menu" @click="drawerOpen = true"><Icon name="menu" :size="23" /></n-button>
+        <div class="identity"><BrandLogo /><span v-if="session.version" class="version">{{ session.version }}</span></div>
       </div>
       <div class="tablet-trailing">
         <TaskBox v-if="session.user?.is_admin" />
-        <PortableActions :ips="ips" :diagnostic="viewportDiagnostic" :refresh="refreshPWA" @copy="copyIP" />
-        <n-button quaternary size="small" @click="logout">{{ t('menu.logout') }}</n-button>
+        <PortableActions compact :ips="ips" :diagnostic="viewportDiagnostic" :refresh="refreshPWA" @copy="copyIP" />
+        <PortableMore :ips="ips" :diagnostic="viewportDiagnostic" @copy="copyIP" />
       </div>
     </header>
     <div class="tablet-body">
       <nav class="quick-nav" :aria-label="t('menu.home')">
         <RouterLink v-for="key in quick" :key="key" :to="{ name: key }" class="quick-link" :aria-current="route.name === key ? 'page' : undefined">
-          {{ t(`menu.${key}`) }}
+          <Icon :name="menuIcon[key]" :size="20" />
+          <span>{{ t(`menu.${key}`) }}</span>
         </RouterLink>
       </nav>
       <main class="tablet-content">
+        <div class="page-heading"><h1>{{ pageTitle }}</h1></div>
         <router-view />
       </main>
     </div>
@@ -46,20 +49,24 @@ const quick = ['home', 'website', 'security', 'sitemonitor', 'alerts', 'settings
   width: 100%;
   height: 100vh;
   height: 100dvh;
+  background: var(--lm-bg);
 }
 .tablet-header {
+  position: relative;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   flex: none;
   gap: 12px;
-  min-height: 72px;
+  min-height: 68px;
   padding: 8px 16px;
   padding-top: max(8px, env(safe-area-inset-top, 0px));
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+  background: var(--lm-surface);
+  border-bottom: 1px solid var(--lm-border);
 }
 .tablet-leading,
 .tablet-trailing {
@@ -73,15 +80,25 @@ const quick = ['home', 'website', 'security', 'sitemonitor', 'alerts', 'settings
 .tablet-trailing {
   flex: none;
 }
+.identity {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.identity :deep(.logo-text) {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
 .version {
-  font-size: 13px;
-  opacity: 0.7;
+  color: var(--lm-text-muted);
+  font-size: 12px;
   white-space: nowrap;
 }
 .menu-button {
   min-width: 44px;
   min-height: 44px;
-  font-size: 24px;
+  padding: 0 10px;
 }
 .tablet-body {
   display: flex;
@@ -93,35 +110,40 @@ const quick = ['home', 'website', 'security', 'sitemonitor', 'alerts', 'settings
   display: flex;
   flex-direction: column;
   flex: none;
-  gap: 4px;
-  width: 116px;
-  padding: 12px 8px;
+  gap: 6px;
+  width: 104px;
+  padding: 16px 10px;
   overflow-y: auto;
-  border-right: 1px solid rgba(128, 128, 128, 0.2);
+  background: var(--lm-surface);
+  border-right: 1px solid var(--lm-border);
 }
 .quick-link {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  min-height: 48px;
-  padding: 8px 10px;
-  border-left: 3px solid transparent;
-  border-radius: 6px;
-  color: inherit;
-  font-size: 14px;
-  line-height: 1.35;
+  justify-content: center;
+  gap: 7px;
+  min-height: 70px;
+  padding: 10px 4px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--lm-text-muted);
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
   text-decoration: none;
-  opacity: 0.75;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 .quick-link:hover,
 .quick-link:focus-visible {
-  background: rgba(128, 128, 128, 0.12);
-  opacity: 1;
+  background: var(--lm-surface-subtle);
+  color: var(--lm-text);
 }
 .quick-link[aria-current='page'] {
-  border-left-color: #20a53a;
-  background: rgba(32, 165, 58, 0.12);
-  color: #36b84d;
-  opacity: 1;
+  border-color: rgba(32, 165, 58, 0.16);
+  background: rgba(32, 165, 58, 0.1);
+  color: var(--lm-primary);
+  font-weight: 600;
 }
 .tablet-content {
   flex: 1;
@@ -133,5 +155,15 @@ const quick = ['home', 'website', 'security', 'sitemonitor', 'alerts', 'settings
   padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
   container: tablet-content / inline-size;
   overflow-wrap: break-word;
+}
+.page-heading {
+  margin: 0 0 20px;
+}
+.page-heading h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
 }
 </style>

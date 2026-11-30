@@ -10,6 +10,7 @@ import { get, post } from '../api/client'
 import { datetime } from '../format'
 import type { AlertEvent } from '../api/types'
 import AlertDetail from './AlertDetail.vue'
+import { Icon } from './icons'
 
 interface Running { id: string; name: string; kind: 'task' | 'cron'; started: number; job_id?: number }
 interface Row { id: string; name: string; status: 'success' | 'failed' | 'running' | 'queued' | 'cancelled'; error?: string; started: number; finished: number; log?: string }
@@ -163,7 +164,7 @@ const alertRowProps = (e: AlertEvent) => ({ style: 'cursor: pointer', onClick: (
 
 <template>
   <n-badge class="box-badge" :value="running.length + (maintenanceUnread ? 1 : 0)" :color="maintenanceUnread ? '#d03050' : running.length ? '#20a53a' : '#a0a0a0'" :max="99">
-    <n-button size="tiny" quaternary class="box-btn" :aria-label="t('tbx.title')" @click="show = true">✉</n-button>
+    <n-button size="tiny" quaternary class="box-btn" :aria-label="t('tbx.title')" @click="show = true"><Icon name="bell" :size="18" /></n-button>
   </n-badge>
 
   <n-modal v-model:show="show">
@@ -213,7 +214,9 @@ const alertRowProps = (e: AlertEvent) => ({ style: 'cursor: pointer', onClick: (
 
 <style scoped>
 .box-btn {
-  font-size: 14px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 8px;
 }
 :global(.mobile-ui .box-badge :deep(.n-badge-sup)) {
     top: 8px;

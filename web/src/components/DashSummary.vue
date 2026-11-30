@@ -7,6 +7,7 @@ import { NButton, NCard, NGi, NGrid, NProgress, NSpace, NTag } from 'naive-ui'
 import { get } from '../api/client'
 import { bytes, datetime } from '../format'
 import AiButton from './AiButton.vue'
+import { Icon, menuIcon } from './icons'
 
 interface Risk { code: string; level: 'critical' | 'warning' | 'info'; value?: string }
 interface Summary {
@@ -25,7 +26,6 @@ onMounted(async () => {
     /* older backend or transient error */
   }
 })
-// Where each finding is fixed.
 const fixRoute: Record<string, string> = {
   no_entry: 'settings', default_port: 'settings', panel_http: 'settings', panel_open: 'settings', no_2fa: 'settings',
   firewall_off: 'security', waf_off: 'security', crowdsec_off: 'security', no_recent_backup: 'backup', no_alert_channel: 'alerts',
@@ -54,18 +54,18 @@ const levelType = (l: string) => (l === 'critical' ? 'error' : l === 'warning' ?
   <template v-if="s">
     <n-grid cols="2 m:3 l:5" responsive="screen" :x-gap="12" :y-gap="12" style="margin-bottom: 16px">
       <n-gi v-for="x in tiles" :key="x.label">
-        <n-card size="small" hoverable class="tile" @click="router.push({ name: x.to })">
-          <div class="label">{{ x.label }}</div>
+        <n-card size="small" hoverable class="tile" role="link" tabindex="0" @click="router.push({ name: x.to })" @keydown.enter="router.push({ name: x.to })" @keydown.space.prevent="router.push({ name: x.to })">
+          <div class="tile-head"><span class="label">{{ x.label }}</span><span class="tile-icon"><Icon :name="menuIcon[x.to]" :size="18" /></span></div>
           <div :class="['value', { bad: x.bad }]">{{ x.value }}</div>
-          <div class="sub">{{ x.sub || ' ' }}</div>
+          <div class="sub">{{ x.sub || ' ' }}</div>
         </n-card>
       </n-gi>
     </n-grid>
-    <n-card size="small" :title="t('dash.security')" style="margin-bottom: 16px">
+    <n-card size="small" :title="t('dash.security')" class="security" style="margin-bottom: 16px">
       <template #header-extra><AiButton size="tiny" :prompt="t('ai.quick.security.prompt')" /></template>
       <n-space align="center" :size="24" :wrap="true">
-        <n-progress type="circle" :percentage="s.score" :status="scoreStatus" style="width: 84px">{{ s.score }}</n-progress>
-        <div style="flex: 1; min-width: 260px">
+        <n-progress type="circle" :percentage="s.score" :status="scoreStatus" class="score">{{ s.score }}</n-progress>
+        <div class="risks">
           <p v-if="!s.risks.length" style="margin: 0">{{ t('dash.no_risks') }}</p>
           <div v-for="r in s.risks" :key="r.code" class="risk">
             <n-tag size="small" :type="levelType(r.level)">{{ t(`dash.level.${r.level}`) }}</n-tag>
@@ -80,75 +80,88 @@ const levelType = (l: string) => (l === 'critical' ? 'error' : l === 'warning' ?
 
 <style scoped>
 .tile {
+  height: 100%;
+  min-height: 116px;
   cursor: pointer;
 }
+.tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tile-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(32, 165, 58, 0.09);
+  color: var(--lm-primary);
+}
 .label {
-  font-size: 12px;
-  opacity: 0.7;
+  color: var(--lm-text-muted);
+  font-size: 13px;
+  font-weight: 500;
 }
 .value {
-  font-size: 22px;
-  font-weight: 600;
+  margin: 7px 0 3px;
+  font-size: 27px;
+  font-weight: 650;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
-  margin: 2px 0;
+  letter-spacing: -0.035em;
 }
 .value.bad {
-  color: #d03050;
+  color: #d44a5d;
 }
 .sub {
-  font-size: 12px;
-  opacity: 0.6;
-  white-space: nowrap;
   overflow: hidden;
+  color: var(--lm-text-muted);
+  font-size: 12px;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.score {
+  width: 88px;
+  flex: none;
+}
+.risks {
+  flex: 1;
+  min-width: 260px;
 }
 .risk {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 3px 0;
+  padding: 5px 0;
   flex-wrap: wrap;
 }
 @media (max-width: 767px) {
   .tile {
-    min-height: 150px;
+    min-height: 128px;
   }
   .label {
-    font-size: 18px;
+    font-size: 14px;
   }
   .sub {
-    font-size: 16px;
+    font-size: 13px;
     line-height: 1.4;
     white-space: normal;
   }
   .value {
-    font-size: clamp(32px, 9cqw, 40px);
-    line-height: 1.25;
-    margin: 8px 0;
+    margin: 8px 0 4px;
+    font-size: 29px;
+  }
+  .risks {
+    min-width: 0;
+    flex-basis: 100%;
   }
   .risk {
-    padding: 10px 0;
+    padding: 8px 0;
+    font-size: 14px;
     line-height: 1.5;
   }
-}
-:global(.mobile-ui .tile) {
-  min-height: 150px;
-}
-:global(.mobile-ui .label) {
-  font-size: 18px;
-}
-:global(.mobile-ui .sub) {
-  font-size: 16px;
-  line-height: 1.4;
-  white-space: normal;
-}
-:global(.mobile-ui .value) {
-  font-size: clamp(32px, 9cqw, 40px);
-  line-height: 1.25;
-  margin: 8px 0;
-}
-:global(.mobile-ui .risk) {
-  padding: 10px 0;
-  line-height: 1.5;
 }
 </style>
