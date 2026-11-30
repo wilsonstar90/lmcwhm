@@ -85,8 +85,8 @@ function hTag(action: string, status: number) {
 .stats div { padding: 10px; border: 1px solid rgba(128,128,128,.16); border-radius: 8px; }
 .stats span { display: block; font-size: 12px; opacity: .65; }
 .stats b { display: block; margin-top: 4px; font-size: 18px; }
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .stats div { padding: 14px; }
-  .stats span { font-size: 17px; }
-  .stats b { margin-top: 6px; font-size: 22px; }
+:global(.mobile-ui .stats) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+:global(.mobile-ui .stats div) { padding: 14px; }
+:global(.mobile-ui .stats span) { font-size: 17px; }
+:global(.mobile-ui .stats b) { margin-top: 6px; font-size: 22px; }
 </style>

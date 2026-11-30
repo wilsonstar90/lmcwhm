@@ -244,44 +244,44 @@ const comps = { overview: SecTraffic, firewall: SecFirewall, ips: SecIPs, lists:
   font-size: 13px;
   opacity: 0.65;
 }
-  :global(.mobile-ui .tiles) {
+:global(.mobile-ui .tiles) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
-  :global(.mobile-ui .tile) {
-    min-height: 144px;
+:global(.mobile-ui .tile) {
+    min-height: 154px;
     padding: 14px;
   }
-  :global(.mobile-ui .tile-head) {
-    font-size: 16px;
+:global(.mobile-ui .tile-head) {
+    font-size: 17px;
   }
-  :global(.mobile-ui .tile-status) {
-    font-size: 14px;
+:global(.mobile-ui .tile-status) {
+    font-size: 15px;
   }
-  :global(.mobile-ui .tile-value) {
-    font-size: 30px;
+:global(.mobile-ui .tile-value) {
+    font-size: clamp(32px, 9cqw, 38px);
     line-height: 1.3;
     margin: 10px 0 4px;
   }
-  :global(.mobile-ui .tile-sub) {
-    font-size: 15px;
+:global(.mobile-ui .tile-sub) {
+    font-size: 16px;
     line-height: 1.4;
     white-space: normal;
   }
-  :global(.mobile-ui .layout) {
+:global(.mobile-ui .layout) {
     grid-template-columns: minmax(0, 1fr);
   }
-  :global(.mobile-ui .side) {
+:global(.mobile-ui .side) {
     display: none;
   }
-  :global(.mobile-ui .side-select) {
+:global(.mobile-ui .side-select) {
     display: block;
   }
-  :global(.mobile-ui .head h2) {
-    font-size: 22px;
+:global(.mobile-ui .head h2) {
+    font-size: 24px;
   }
-  :global(.mobile-ui .head p) {
-    font-size: 16px;
+:global(.mobile-ui .head p) {
+    font-size: 17px;
     line-height: 1.5;
   }
 </style>

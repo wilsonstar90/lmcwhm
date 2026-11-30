@@ -320,9 +320,9 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
 .metric span { font-size: 13px; }
 .metric b { display: block; margin: 5px 0; font-size: 24px; overflow-wrap: anywhere; }
 .metric small { font-size: 11px; }
-  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .metric { min-height: 132px; padding: 16px; }
-  .metric span { font-size: 17px; }
-  .metric b { margin: 8px 0; font-size: 30px; line-height: 1.25; }
-  .metric small { font-size: 15px; line-height: 1.4; }
+:global(.mobile-ui .metrics) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+:global(.mobile-ui .metric) { min-height: 148px; padding: 16px; }
+:global(.mobile-ui .metric span) { font-size: 18px; }
+:global(.mobile-ui .metric b) { margin: 8px 0; font-size: clamp(30px, 8cqw, 36px); line-height: 1.25; }
+:global(.mobile-ui .metric small) { font-size: 16px; line-height: 1.4; }
 </style>

@@ -111,20 +111,20 @@ const levelType = (l: string) => (l === 'critical' ? 'error' : l === 'warning' ?
 }
 @media (max-width: 767px) {
   .tile {
-    min-height: 136px;
+    min-height: 150px;
   }
   .label {
-    font-size: 17px;
+    font-size: 18px;
   }
   .sub {
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.4;
     white-space: normal;
   }
   .value {
-    font-size: 34px;
+    font-size: clamp(32px, 9cqw, 40px);
     line-height: 1.25;
-    margin: 6px 0;
+    margin: 8px 0;
   }
   .risk {
     padding: 10px 0;
@@ -132,20 +132,20 @@ const levelType = (l: string) => (l === 'critical' ? 'error' : l === 'warning' ?
   }
 }
 :global(.mobile-ui .tile) {
-  min-height: 136px;
+  min-height: 150px;
 }
 :global(.mobile-ui .label) {
-  font-size: 17px;
+  font-size: 18px;
 }
 :global(.mobile-ui .sub) {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.4;
   white-space: normal;
 }
 :global(.mobile-ui .value) {
-  font-size: 34px;
+  font-size: clamp(32px, 9cqw, 40px);
   line-height: 1.25;
-  margin: 6px 0;
+  margin: 8px 0;
 }
 :global(.mobile-ui .risk) {
   padding: 10px 0;

@@ -231,23 +231,23 @@ svg {
   place-items: center;
   color: var(--text-secondary);
 }
-  :global(.mobile-ui .legend) {
-    font-size: 15px;
+:global(.mobile-ui .legend) {
+    font-size: 16px;
     gap: 18px;
     margin-bottom: 8px;
   }
-  :global(.mobile-ui .area) {
+:global(.mobile-ui .area) {
     margin-left: 64px;
   }
-  .ylab,
+:global(.mobile-ui .ylab),
   :global(.mobile-ui .xlab) {
-    font-size: 14px;
+    font-size: 15px;
   }
-  :global(.mobile-ui .ylab) {
+:global(.mobile-ui .ylab) {
     width: 58px;
   }
-  :global(.mobile-ui .tip) {
+:global(.mobile-ui .tip) {
     padding: 8px 10px;
-    font-size: 14px;
+    font-size: 15px;
   }
 </style>

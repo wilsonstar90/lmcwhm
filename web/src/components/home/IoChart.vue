@@ -127,10 +127,10 @@ const rate = (v: number) => bytes(v) + '/s'
     padding: 14px;
   }
   .stats span {
-    font-size: 17px;
+    font-size: 18px;
   }
   .stats b {
-    font-size: 20px;
+    font-size: 22px;
     line-height: 1.4;
   }
 }
@@ -148,10 +148,10 @@ const rate = (v: number) => bytes(v) + '/s'
   padding: 14px;
 }
 :global(.mobile-ui .stats span) {
-  font-size: 17px;
+  font-size: 18px;
 }
 :global(.mobile-ui .stats b) {
-  font-size: 20px;
+  font-size: 22px;
   line-height: 1.4;
 }
 :global(.mobile-ui .sel) {

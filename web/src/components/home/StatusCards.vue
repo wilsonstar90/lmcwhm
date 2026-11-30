@@ -357,43 +357,49 @@ const diskDetail = (mount: string) => detail.value?.disks?.find((d) => d.mount =
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 28px 12px;
   }
+  .ring {
+    container-type: inline-size;
+  }
   .pg {
-    width: 136px !important;
+    width: 100cqw !important;
   }
   .mid {
-    top: 68px;
-    font-size: 32px;
+    top: 50cqw;
+    font-size: 20cqw;
   }
   .ring b {
     font-size: 16px;
     line-height: 1.4;
   }
   .ring span {
-    font-size: 16px;
+    font-size: 17px;
   }
   .pop {
-    font-size: 17px;
+    font-size: 18px;
   }
 }
 :global(.mobile-ui .rings) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 28px 12px;
 }
+:global(.mobile-ui .ring) {
+  container-type: inline-size;
+}
 :global(.mobile-ui .pg) {
-  width: 136px !important;
+  width: 100cqw !important;
 }
 :global(.mobile-ui .mid) {
-  top: 68px;
-  font-size: 32px;
+  top: 50cqw;
+  font-size: 20cqw;
 }
 :global(.mobile-ui .ring b) {
   font-size: 16px;
   line-height: 1.4;
 }
 :global(.mobile-ui .ring span) {
-  font-size: 16px;
+  font-size: 17px;
 }
 :global(.mobile-ui .pop) {
-  font-size: 17px;
+  font-size: 18px;
 }
 </style>

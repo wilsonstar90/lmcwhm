@@ -191,7 +191,7 @@ watch(scope, () => (extra.value = null))
   gap: 16px;
   align-items: start;
 }
-  :global(.mobile-ui .grid) {
+:global(.mobile-ui .grid) {
     grid-template-columns: minmax(0, 1fr);
   }
 .pages {

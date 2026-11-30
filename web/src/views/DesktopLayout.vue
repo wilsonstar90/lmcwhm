@@ -248,30 +248,31 @@ async function logout() {
 .mobile-menu :deep(.n-menu-item-content) {
   min-height: 48px;
 }
-  :global(.mobile-ui .desktop-sider) {
+@media (max-width: 767px) {
+  .desktop-sider {
     display: none;
   }
-  :global(.mobile-ui .header) {
+  .header {
     height: 64px;
     padding-left: max(8px, env(safe-area-inset-left));
     padding-right: max(8px, env(safe-area-inset-right));
   }
-  :global(.mobile-ui .content) {
+  .content {
     height: calc(100vh - 64px);
     height: calc(100dvh - 64px);
   }
-  :global(.mobile-ui .left) {
+  .left {
     gap: 6px;
   }
   .left,
-  :global(.mobile-ui .header > .n-space) {
+  .header > .n-space {
     min-width: 0;
   }
-  :global(.mobile-ui .header > .n-space) {
+  .header > .n-space {
     flex-shrink: 0;
     gap: 4px !important;
   }
-  :global(.mobile-ui .mobile-brand) {
+  .mobile-brand {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -280,23 +281,24 @@ async function logout() {
     line-height: 1.2;
   }
   .mobile-brand :deep(.logo-text),
-  :global(.mobile-ui .mobile-brand :deep(.logo-img)) {
+  .mobile-brand :deep(.logo-img) {
     max-width: 86px;
   }
-  :global(.mobile-ui .mobile-brand :deep(.logo-text)) {
+  .mobile-brand :deep(.logo-text) {
     font-size: 20px;
   }
-  :global(.mobile-ui .header :deep(.n-button)) {
+  .header :deep(.n-button) {
     min-width: 40px;
     min-height: 44px;
     padding: 0 8px;
     font-size: 17px !important;
     white-space: nowrap;
   }
-  :global(.mobile-ui .header :deep(.menu-button)) {
+  .header :deep(.menu-button) {
     min-width: 44px;
     font-size: 24px !important;
   }
+}
 
 .mobile-ips {
   display: flex;
@@ -323,7 +325,9 @@ async function logout() {
   overflow-wrap: anywhere;
   opacity: 0.75;
 }
-  :global(.mobile-ui .content :deep(.n-layout-scroll-container)) {
+@media (max-width: 767px) {
+  .content :deep(.n-layout-scroll-container) {
     padding: 16px !important;
   }
+}
 </style>

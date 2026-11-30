@@ -215,7 +215,7 @@ const alertRowProps = (e: AlertEvent) => ({ style: 'cursor: pointer', onClick: (
 .box-btn {
   font-size: 14px;
 }
-  :global(.mobile-ui .box-badge :deep(.n-badge-sup)) {
+:global(.mobile-ui .box-badge :deep(.n-badge-sup)) {
     top: 8px;
     left: 2px;
     right: auto;
@@ -307,25 +307,25 @@ const alertRowProps = (e: AlertEvent) => ({ style: 'cursor: pointer', onClick: (
 :deep(.failed td) {
   color: #d03050;
 }
-  :global(.mobile-ui .box) {
+:global(.mobile-ui .box) {
     width: calc(100vw - 16px);
   }
-  :global(.mobile-ui .side button) {
+:global(.mobile-ui .side button) {
     min-height: 48px;
     font-size: 17px;
   }
-  :global(.mobile-ui .main) {
+:global(.mobile-ui .main) {
     padding: 14px;
   }
-  :global(.mobile-ui .run) {
+:global(.mobile-ui .run) {
     min-height: 56px;
     font-size: 17px;
   }
-  .run .when,
+:global(.mobile-ui .run .when),
   :global(.mobile-ui .fail-note) {
     font-size: 15px;
   }
-  :global(.mobile-ui .log) {
+:global(.mobile-ui .log) {
     padding: 14px;
     font-size: 15px;
   }

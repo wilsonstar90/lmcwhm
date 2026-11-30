@@ -40,18 +40,20 @@ onBeforeUnmount(() => {
 const overrides = computed<GlobalThemeOverrides>(() => {
   const common = { primaryColor: '#20a53a', primaryColorHover: '#36b84d', primaryColorPressed: '#178a2e', primaryColorSuppl: '#36b84d' }
   if (kind.value === 'desktop') return { common }
+  const phone = kind.value === 'mobile'
   return {
     common: {
       ...common,
-      fontSize: '16px', fontSizeMini: '13px', fontSizeTiny: '14px', fontSizeSmall: '14px', fontSizeMedium: '16px', fontSizeLarge: '18px',
+      fontSize: phone ? '17px' : '16px', fontSizeMini: phone ? '14px' : '13px', fontSizeTiny: phone ? '15px' : '14px',
+      fontSizeSmall: phone ? '15px' : '14px', fontSizeMedium: phone ? '17px' : '16px', fontSizeLarge: phone ? '20px' : '18px',
       heightTiny: '32px', heightSmall: '44px', heightMedium: '42px', heightLarge: '48px',
     },
-    Card: { fontSizeSmall: '16px', fontSizeMedium: '16px', titleFontSizeSmall: '20px', titleFontSizeMedium: '22px', paddingSmall: '18px', paddingMedium: '20px' },
-    Button: { fontSizeTiny: '14px', fontSizeSmall: '14px', fontSizeMedium: '16px', heightTiny: '36px', heightSmall: '44px', heightMedium: '44px' },
-    DataTable: { fontSizeSmall: '14px', fontSizeMedium: '16px', thPaddingSmall: '12px 14px', tdPaddingSmall: '12px 14px' },
-    Menu: { fontSize: '16px', itemHeight: '48px' },
-    Tabs: { tabFontSizeSmall: '16px', tabFontSizeMedium: '16px', tabPaddingSmallLine: '12px 0', tabPaddingMediumLine: '12px 0' },
-    Tag: { fontSizeSmall: '14px', fontSizeMedium: '15px', heightSmall: '28px', heightMedium: '32px' },
+    Card: { fontSizeSmall: phone ? '17px' : '16px', fontSizeMedium: phone ? '17px' : '16px', titleFontSizeSmall: phone ? '22px' : '20px', titleFontSizeMedium: phone ? '24px' : '22px', paddingSmall: '18px', paddingMedium: '20px' },
+    Button: { fontSizeTiny: phone ? '15px' : '14px', fontSizeSmall: phone ? '16px' : '14px', fontSizeMedium: phone ? '17px' : '16px', heightTiny: '36px', heightSmall: '44px', heightMedium: '44px' },
+    DataTable: { fontSizeSmall: phone ? '15px' : '14px', fontSizeMedium: phone ? '17px' : '16px', thPaddingSmall: '12px 14px', tdPaddingSmall: '12px 14px' },
+    Menu: { fontSize: phone ? '17px' : '16px', itemHeight: '48px' },
+    Tabs: { tabFontSizeSmall: phone ? '17px' : '16px', tabFontSizeMedium: phone ? '17px' : '16px', tabPaddingSmallLine: '12px 0', tabPaddingMediumLine: '12px 0' },
+    Tag: { fontSizeSmall: phone ? '15px' : '14px', fontSizeMedium: phone ? '16px' : '15px', heightSmall: '28px', heightMedium: '32px' },
   }
 })
 </script>

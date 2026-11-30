@@ -339,29 +339,29 @@ const countryDetail = computed<DetailRow[]>(() => {
 .pct {
   opacity: 0.65;
 }
-  :global(.mobile-ui .cards) {
+:global(.mobile-ui .cards) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  :global(.mobile-ui .card) {
-    min-height: 132px;
+:global(.mobile-ui .card) {
+    min-height: 148px;
     padding: 16px;
   }
-  :global(.mobile-ui .card .k) {
-    font-size: 17px;
+:global(.mobile-ui .card .k) {
+    font-size: 18px;
   }
-  :global(.mobile-ui .card .v) {
-    font-size: 32px;
+:global(.mobile-ui .card .v) {
+    font-size: clamp(32px, 9cqw, 38px);
     line-height: 1.3;
     margin: 8px 0;
   }
-  .card .s,
+:global(.mobile-ui .card .s),
   :global(.mobile-ui .hint) {
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.45;
   }
-  :global(.mobile-ui .bar-row) {
+:global(.mobile-ui .bar-row) {
     grid-template-columns: 44px minmax(0, 1fr) 72px 52px;
-    font-size: 16px;
+    font-size: 17px;
     padding: 8px 0;
   }
 </style>
