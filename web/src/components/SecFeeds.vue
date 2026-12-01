@@ -134,14 +134,14 @@ const detailRows = computed<DetailRow[]>(() => {
 </script>
 
 <template>
-  <n-card size="small" :title="t(`${p}.title`)">
+  <n-card size="small">
+    <template #header><HintLabel :text="t(`${p}.intro`)">{{ t(`${p}.title`) }}</HintLabel></template>
     <template #header-extra>
       <n-space align="center">
         <n-button size="small" :loading="f?.running" :disabled="!selected" @click="refresh">{{ t('fwfeed.refresh') }}</n-button>
         <n-button size="small" type="primary" :disabled="!dirty" :loading="saving" @click="save">{{ t('common.save') }}</n-button>
       </n-space>
     </template>
-    <HintIcon><p class="hint" style="margin-top: 0">{{ t(`${p}.intro`) }}</p></HintIcon>
     <div class="facts">
       <div><span class="k">{{ t(`${p}.count`) }}</span><b>{{ count.toLocaleString() }}</b></div>
       <div><span class="k">{{ t('fwfeed.selected_n') }}</span><b>{{ selected }}</b></div>

@@ -201,9 +201,10 @@ const viewCols = computed<DataTableColumns<{ a: string; b: string }>>(() => {
           <n-tag v-else>{{ t('rk.binary_readonly') }}</n-tag>
         </n-form-item>
         <n-data-table v-else size="small" :columns="viewCols" :data="viewRows" :max-height="300" style="margin-bottom: 12px" />
-        <n-form-item :label="t('rk.ttl_sec')" >
+        <n-form-item>
+          <template #label><HintLabel :text="t('rk.ttl_hint')">{{ t('rk.ttl_sec') }}</HintLabel></template>
           <n-input-number v-model:value="edit.ttl" :min="0" style="width: 200px" />
-        <template #feedback><HintIcon :text="t('rk.ttl_hint')" /></template></n-form-item>
+        </n-form-item>
       </n-form>
       <template #footer>
         <n-space justify="end">

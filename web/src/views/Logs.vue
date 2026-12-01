@@ -328,10 +328,10 @@ function refresh() {
               <n-statistic v-for="p in ['TCP', 'UDP', 'ICMP']" :key="p" :label="p" :value="(fwLog?.by_proto[p] ?? 0) + (p === 'ICMP' ? fwLog?.by_proto.ICMPv6 ?? 0 : 0)" />
             </n-space>
           </n-card>
-          <n-card size="small" :title="t('logs.ssh.top')" style="margin-top: 12px">
+          <n-card size="small" style="margin-top: 12px">
+            <template #header><HintLabel :text="t('logs.fw.note')">{{ t('logs.ssh.top') }}</HintLabel></template>
             <n-data-table size="small" :columns="topCols" :data="fwLog?.top_ips ?? []" />
           </n-card>
-          <HintIcon><p class="fw-note">{{ t('logs.fw.note') }}</p></HintIcon>
         </n-gi>
       </n-grid>
     </n-tab-pane>

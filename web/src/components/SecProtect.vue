@@ -243,12 +243,8 @@ const columns = computed<DataTableColumns<Row>>(() => [
   <n-space align="center" :size="8" style="margin-top: 10px">
     <n-select v-model:value="batch" :options="batchOptions" size="small" :placeholder="t('prot.batch_pick')" style="width: 200px" />
     <n-button size="small" type="primary" :disabled="saving || !batch || !checked.length" @click="applyBatch">{{ t('prot.batch_apply', { n: checked.length }) }}</n-button>
+    <HintIcon><ul class="notes"><li>{{ t('prot.note_order') }}</li><li>{{ t('prot.note_cdn') }}</li><li>{{ t('prot.note_count') }}</li></ul></HintIcon>
   </n-space>
-  <HintIcon><ul class="notes">
-    <li>{{ t('prot.note_order') }}</li>
-    <li>{{ t('prot.note_cdn') }}</li>
-    <li>{{ t('prot.note_count') }}</li>
-  </ul></HintIcon>
 
   <n-drawer :show="!!logSite" :width="1000" style="max-width: 100vw" @update:show="(v: boolean) => !v && (logSite = null)">
     <n-drawer-content :title="t('prot.log_title', { domain: logSite })" closable>
@@ -256,8 +252,8 @@ const columns = computed<DataTableColumns<Row>>(() => [
     </n-drawer-content>
   </n-drawer>
   <n-modal :show="!!exclEdit" @update:show="(v: boolean) => !v && (exclEdit = null)">
-    <n-card v-if="exclEdit" :title="t('prot.excl_title', { domain: exclEdit.domain })" style="width: min(520px, calc(100vw - 32px))" closable @close="exclEdit = null">
-      <HintIcon><p class="hint">{{ t('prot.excl_hint') }}</p></HintIcon>
+    <n-card v-if="exclEdit" style="width: min(520px, calc(100vw - 32px))" closable @close="exclEdit = null">
+      <template #header><HintLabel :text="t('prot.excl_hint')">{{ t('prot.excl_title', { domain: exclEdit.domain }) }}</HintLabel></template>
       <n-dynamic-tags v-model:value="exclEdit.waf_exclude" />
       <template #footer>
         <n-space justify="end">
@@ -273,13 +269,11 @@ const columns = computed<DataTableColumns<Row>>(() => [
     <n-card :title="t('prot.settings')" style="width: min(640px, calc(100vw - 32px))" closable @close="settingsOpen = false">
       <n-space vertical :size="12">
         <div>
-          <b>{{ t('prot.cols.crawler') }}</b>
-          <HintIcon><p class="hint">{{ t('prot.crawlers_hint') }}</p></HintIcon>
+          <b>{{ t('prot.cols.crawler') }} <HintIcon :text="t('prot.crawlers_hint')" /></b>
           <n-input v-model:value="crawlers" type="textarea" :autosize="{ minRows: 5, maxRows: 12 }" />
         </div>
         <div>
-          <b>{{ t('prot.cols.idc') }}</b>
-          <HintIcon><p class="hint">{{ t('prot.idc_hint', { n: idcRanges.toLocaleString() }) }}</p></HintIcon>
+          <b>{{ t('prot.cols.idc') }} <HintIcon :text="t('prot.idc_hint', { n: idcRanges.toLocaleString() })" /></b>
           <n-input v-model:value="idc" type="textarea" :autosize="{ minRows: 5, maxRows: 12 }" placeholder="16509 Amazon AWS" />
         </div>
       </n-space>
@@ -293,9 +287,9 @@ const columns = computed<DataTableColumns<Row>>(() => [
   </n-modal>
 
   <n-modal :show="!!cdnEdit" @update:show="(v: boolean) => !v && (cdnEdit = null)">
-    <n-card v-if="cdnEdit" :title="t('prot.cdn_headers_of', { site: cdnEdit.row.domain })" style="width: min(640px, calc(100vw - 32px))" closable @close="cdnEdit = null">
+    <n-card v-if="cdnEdit" style="width: min(640px, calc(100vw - 32px))" closable @close="cdnEdit = null">
+      <template #header><HintLabel :text="t('prot.cdn_risk')">{{ t('prot.cdn_headers_of', { site: cdnEdit.row.domain }) }}</HintLabel></template>
       <CdnHeaderList v-model="cdnEdit.headers" :defaults="DEFAULT_CDN_HEADERS" />
-      <HintIcon><n-alert type="warning" :show-icon="false" style="margin-top: 8px; font-size: 12px">{{ t('prot.cdn_risk') }}</n-alert></HintIcon>
       <template #footer>
         <n-space justify="end">
           <n-button @click="cdnEdit = null">{{ t('common.cancel') }}</n-button>

@@ -69,13 +69,13 @@ const cols = computed<DataTableColumns<Rec>>(() => [
 
 <template>
   <n-modal :show="!!domain" @update:show="(v: boolean) => !v && emit('close')">
-    <n-card v-if="domain" :title="t('sb.title', { domain })" style="width: min(900px, calc(100vw - 24px))" closable @close="emit('close')">
+    <n-card v-if="domain" style="width: min(900px, calc(100vw - 24px))" closable @close="emit('close')">
+      <template #header><HintLabel :text="t('sb.hint')">{{ t('sb.title', { domain }) }}</HintLabel></template>
       <n-space justify="space-between" style="margin-bottom: 8px">
         <n-button type="primary" @click="backupNow">{{ t('sb.backup_now') }}</n-button>
         <n-button :aria-label="t('common.refresh')" @click="load"><template #icon><Icon name="refresh" /></template></n-button>
       </n-space>
       <n-data-table size="small" :columns="cols" :data="items" :loading="loading" :pagination="{ pageSize: 10 }" :scroll-x="760" />
-      <HintIcon><p class="hint">{{ t('sb.hint') }}</p></HintIcon>
     </n-card>
   </n-modal>
 </template>

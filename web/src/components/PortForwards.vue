@@ -105,15 +105,10 @@ const ready = computed(() => !!edit.value && edit.value.listen > 0 && edit.value
 <template>
   <n-alert v-if="!available" type="error" :show-icon="false" style="margin-bottom: 12px">{{ t('fw.no_nft') }}</n-alert>
   <n-space justify="space-between" style="margin-bottom: 12px">
-    <n-button type="primary" :disabled="!available" @click="open()">{{ t('fwd.add') }}</n-button>
+    <n-space align="center"><n-button type="primary" :disabled="!available" @click="open()">{{ t('fwd.add') }}</n-button><HintIcon><ul class="notes"><li>{{ t('fwd.note_proto') }}</li><li>{{ t('fwd.note_firewall') }}</li><li>{{ t('fwd.note_remote') }}</li></ul></HintIcon></n-space>
     <n-button @click="load">{{ t('common.refresh') }}</n-button>
   </n-space>
   <n-data-table size="small" :columns="columns" :data="items" :loading="loading" :row-key="(f: PortForward) => f.id" :scroll-x="1100" />
-  <HintIcon><ul class="notes">
-    <li>{{ t('fwd.note_proto') }}</li>
-    <li>{{ t('fwd.note_firewall') }}</li>
-    <li>{{ t('fwd.note_remote') }}</li>
-  </ul></HintIcon>
 
   <n-modal :show="!!edit" @update:show="(v: boolean) => !v && (edit = null)">
     <n-card v-if="edit" :title="edit.id ? t('common.edit') : t('fwd.add')" style="width: min(560px, calc(100vw - 32px))" closable @close="edit = null">
@@ -148,9 +143,10 @@ const ready = computed(() => !!edit.value && edit.value.listen > 0 && edit.value
             <n-input-number v-model:value="edit.target_port" :min="1" :max="65535" :show-button="false" style="width: 120px" />
           </n-form-item>
         </n-space>
-        <n-form-item :label="t('fw.source')" >
+        <n-form-item>
+          <template #label><HintLabel :text="t('fw.source_hint')">{{ t('fw.source') }}</HintLabel></template>
           <n-input v-model:value="edit.source" :placeholder="t('fw.anywhere')" />
-        <template #feedback><HintIcon :text="t('fw.source_hint')" /></template></n-form-item>
+        </n-form-item>
         <n-form-item :label="t('site.remark')"><n-input v-model:value="edit.remark" /></n-form-item>
       </n-form>
       <template #footer>

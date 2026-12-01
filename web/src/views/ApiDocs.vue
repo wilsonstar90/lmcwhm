@@ -45,8 +45,7 @@ const copy = (s: string) => navigator.clipboard?.writeText(s).then(() => msg.suc
 
 <template>
   <template v-if="spec">
-    <h2 style="margin: 0 0 4px">{{ spec.info.title }} <n-tag size="small">{{ spec.info.version }}</n-tag></h2>
-    <HintIcon><n-alert type="info" :show-icon="false" style="margin: 8px 0 12px">{{ t('api.intro') }}</n-alert></HintIcon>
+    <h2 style="margin: 0 0 4px"><HintLabel :text="t('api.intro')">{{ spec.info.title }}</HintLabel> <n-tag size="small">{{ spec.info.version }}</n-tag></h2>
     <n-space style="margin-bottom: 12px">
       <n-input v-model:value="q" :placeholder="t('tb.search')" clearable style="width: 260px" />
       <n-button @click="download">openapi.json</n-button>

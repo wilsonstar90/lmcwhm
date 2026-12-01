@@ -63,7 +63,8 @@ async function submit() {
             />
           </n-form-item>
         </template>
-        <n-form-item v-else :label="t('login.totp')"  style="margin-bottom: 16px">
+        <n-form-item v-else style="margin-bottom: 16px">
+          <template #label><HintLabel :text="t('login.totp_hint')">{{ t('login.totp') }}</HintLabel></template>
           <n-input
             v-model:value="totp"
             autofocus
@@ -71,7 +72,7 @@ async function submit() {
             :input-props="{ inputmode: 'numeric', autocomplete: 'one-time-code' }"
             @keyup.enter="submit"
           />
-        <template #feedback><HintIcon :text="t('login.totp_hint')" /></template></n-form-item>
+        </n-form-item>
         <n-alert v-if="error" type="error" :show-icon="false" style="margin-bottom: 12px">{{ error }}</n-alert>
         <n-button type="primary" block :loading="loading" attr-type="submit" @click="submit">
           {{ t('login.submit') }}

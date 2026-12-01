@@ -10,6 +10,8 @@ import Treemap from './Treemap.vue'
 import IpGeo from './IpGeo.vue'
 import DetailDrawer, { type DetailRow } from './DetailDrawer.vue'
 import { Icon } from './icons'
+import IpActivity from './IpActivity.vue'
+import RequestActivity from './RequestActivity.vue'
 
 // Traffic overview of every website (aaPanel 防火牆總覽): requests and
 // intercepted requests against the day before, the last minute live, the
@@ -44,6 +46,7 @@ const mapMode = ref<'visit' | 'block'>('block')
 const clients = ref<'browsers' | 'os'>('browsers')
 const ip = ref<Count | null>(null)
 const country = ref<string | null>(null)
+const status = ref<string | null>(null)
 let timer: number | undefined
 
 async function load() {
@@ -202,7 +205,7 @@ const countryDetail = computed<DetailRow[]>(() => {
   </n-grid>
 
   <n-card size="small" style="margin-top: 12px">
-    <template #header>{{ t('tr.map') }}</template>
+    <template #header><HintLabel :text="mapMode === 'block' ? t('tr.blocked_hint') : t('tr.visit_hint', { n: n(countryTotal) })">{{ t('tr.map') }}</HintLabel></template>
     <template #header-extra>
       <n-radio-group v-model:value="mapMode" size="small">
         <n-radio-button value="block">{{ t('tr.blocked_n') }}</n-radio-button>
@@ -222,7 +225,6 @@ const countryDetail = computed<DetailRow[]>(() => {
           v-else size="small" :columns="countryCols" :data="countryRows" :max-height="380"
           :row-key="(c: Count) => c.key" :row-props="(c: Count) => ({ style: 'cursor: pointer', onClick: () => (country = c.key) })"
         />
-        <HintIcon><p class="hint">{{ mapMode === 'block' ? t('tr.blocked_hint') : t('tr.visit_hint', { n: n(countryTotal) }) }}</p></HintIcon>
       </n-gi>
     </n-grid>
   </n-card>
@@ -240,20 +242,21 @@ const countryDetail = computed<DetailRow[]>(() => {
       </n-card>
     </n-gi>
     <n-gi>
-      <n-card size="small" :title="t('tr.status')">
-        <div v-for="s in statusRows" :key="s.key" class="bar-row">
+      <n-card size="small">
+        <template #header><HintLabel :text="t('tr.status_hint')">{{ t('tr.status') }}</HintLabel></template>
+        <div v-for="s in statusRows" :key="s.key" class="bar-row" role="button" tabindex="0" @click="status = s.key" @keydown.enter="status = s.key">
           <span class="code" :class="`c${s.cls}`">{{ s.key }}</span>
           <span class="bar"><i :style="{ width: `${Math.max(1, s.share * 100)}%` }" /></span>
           <span class="num">{{ n(s.hits) }}</span>
           <span class="pct">{{ (s.share * 100).toFixed(1) }}%</span>
         </div>
         <p v-if="!statusRows.length" class="hint">—</p>
-        <HintIcon><p class="hint">{{ t('tr.status_hint') }}</p></HintIcon>
       </n-card>
     </n-gi>
   </n-grid>
 
-  <DetailDrawer :show="!!ip" :title="ip?.key ?? ''" :rows="ipRows" @close="ip = null">
+  <DetailDrawer :show="!!ip" :title="ip?.key ?? ''" :rows="ipRows" :width="760" @close="ip = null">
+    <IpActivity v-if="ip" :ip="ip.key" endpoint="/security/ip" />
     <template v-if="ip" #actions>
       <n-button @click="blockIP(ip!.key, 1440)">{{ t('tr.block_day') }}</n-button>
       <n-popconfirm @positive-click="blockIP(ip!.key, 0)">
@@ -262,7 +265,12 @@ const countryDetail = computed<DetailRow[]>(() => {
       </n-popconfirm>
     </template>
   </DetailDrawer>
-  <DetailDrawer :show="country !== null" :title="country !== null ? cname(country) : ''" :rows="countryDetail" @close="country = null" />
+  <DetailDrawer :show="country !== null" :title="country !== null ? cname(country) : ''" :rows="countryDetail" :width="960" @close="country = null">
+    <RequestActivity v-if="country !== null" kind="country" :value="country || '??'" endpoint="/security/activity" :day="day" @ip="(addr) => { country = null; ip = { key: addr, hits: 0 } }" />
+  </DetailDrawer>
+  <DetailDrawer :show="!!status" :title="`${t('common.status')} ${status ?? ''}`" :rows="[]" :width="960" @close="status = null">
+    <RequestActivity v-if="status" kind="status" :value="status" endpoint="/security/activity" :day="day" @ip="(addr) => { status = null; ip = { key: addr, hits: 0 } }" />
+  </DetailDrawer>
 </template>
 
 <style scoped>

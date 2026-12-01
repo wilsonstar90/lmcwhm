@@ -114,9 +114,8 @@ const zoneCols: DataTableColumns<Zone> = [
 </script>
 
 <template>
-  <HintIcon><n-alert type="info" :show-icon="false" style="margin-bottom: 16px">{{ t('fw.sync_scope') }}</n-alert></HintIcon>
-
-  <n-card size="small" :title="t('fw.sync')">
+  <n-card size="small">
+    <template #header><HintLabel :text="t('fw.sync_scope')">{{ t('fw.sync') }}</HintLabel></template>
     <template #header-extra>
       <n-button size="small" type="primary" :loading="syncing" :disabled="!fw?.cf_sync && !fw?.linode_sync && !fw?.linode_ports" @click="sync">{{ t('fw.sync_now') }}</n-button>
     </template>
@@ -129,11 +128,11 @@ const zoneCols: DataTableColumns<Zone> = [
     <p v-else class="hint" style="margin-top: 0">{{ t('fw.never_synced') }}</p>
   </n-card>
 
-  <n-card size="small" title="Linode Cloud Firewall" style="margin-top: 16px">
+  <n-card size="small" style="margin-top: 16px">
+    <template #header><HintLabel :text="t('fw.linode_intro')">Linode Cloud Firewall</HintLabel></template>
     <template #header-extra>
       <n-tag size="small" :type="fw?.has_linode_token ? 'success' : 'default'">{{ fw?.has_linode_token ? t('apis.set') : t('apis.not_set') }}</n-tag>
     </template>
-    <HintIcon><p class="hint" style="margin-top: 0">{{ t('fw.linode_intro') }}</p></HintIcon>
     <n-space v-if="fw && !fw.has_linode_token" align="center" style="margin-top: 10px">
       <span>{{ t('apis.need_token', { name: 'Linode' }) }}</span>
       <n-button size="small" @click="toSettings">{{ t('apis.open') }} <Icon name="arrow-right" /></n-button>
@@ -149,11 +148,12 @@ const zoneCols: DataTableColumns<Zone> = [
         <n-checkbox :checked="fw.linode_sync" :disabled="!fw.linode_firewall" @update:checked="(v: boolean) => saveCfg({ linode_sync: v })">{{ t('fw.linode_sync2') }}</n-checkbox>
         <n-checkbox :checked="fw.linode_ports" :disabled="!fw.linode_firewall" @update:checked="(v: boolean) => saveCfg({ linode_ports: v })">{{ t('fw.linode_ports', { ports: fw.protected_ports.join(', ') }) }}</n-checkbox>
       </n-space>
-      <HintIcon v-if="chosen"><p class="hint">{{ t('fw.linode_rules', { n: chosen.rules.inbound.length, policy: chosen.rules.inbound_policy }) }}</p></HintIcon>
+      <HintLabel v-if="chosen" :text="t('fw.linode_rules', { n: chosen.rules.inbound.length, policy: chosen.rules.inbound_policy })">{{ t('fw.rules') }}</HintLabel>
     </template>
   </n-card>
 
-  <n-card size="small" title="Cloudflare" style="margin-top: 16px">
+  <n-card size="small" style="margin-top: 16px">
+    <template #header><HintLabel :text="t('fw.cf_hint')">Cloudflare</HintLabel></template>
     <template #header-extra>
       <n-tag size="small" :type="fw?.has_cf_token ? 'success' : 'default'">{{ fw?.has_cf_token ? t('apis.set') : t('apis.not_set') }}</n-tag>
     </template>
@@ -163,7 +163,6 @@ const zoneCols: DataTableColumns<Zone> = [
     </n-space>
     <template v-else-if="fw">
       <n-checkbox :checked="fw.cf_sync" @update:checked="(v: boolean) => saveCfg({ cf_sync: v })">{{ t('fw.cf_sync2') }}</n-checkbox>
-      <HintIcon><p class="hint">{{ t('fw.cf_hint') }}</p></HintIcon>
       <n-alert v-if="cfErr" type="warning" :show-icon="false" style="margin: 8px 0">{{ cfErr }}</n-alert>
       <n-data-table size="small" :columns="zoneCols" :data="zones" :loading="cfLoading" :row-key="(z: Zone) => z.id" style="margin-top: 8px" />
     </template>

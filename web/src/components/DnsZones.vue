@@ -168,8 +168,8 @@ async function applyTpl() {
     <n-card v-if="f" :title="f.id ? t('common.edit') : t('dns.add')" style="width: min(560px, calc(100vw - 32px))" closable @close="f = null">
       <n-form label-placement="top">
         <n-form-item :label="t('dns.type')"><n-select :value="f.type" :options="types.map((x) => ({ label: x, value: x }))" :disabled="!!f.id" @update:value="onType" /></n-form-item>
-        <n-form-item :label="t('dns.name')" ><n-input v-model:value="f.name" placeholder="www">
-          <template #suffix><span class="sub">.{{ zoneName }}</span></template></n-input><template #feedback><HintIcon :text="t('dns.name_hint', { zone: zoneName })" /></template></n-form-item>
+        <n-form-item><template #label><HintLabel :text="t('dns.name_hint', { zone: zoneName })">{{ t('dns.name') }}</HintLabel></template><n-input v-model:value="f.name" placeholder="www">
+          <template #suffix><span class="sub">.{{ zoneName }}</span></template></n-input></n-form-item>
         <template v-if="f.type === 'SRV' && f.data">
           <n-space>
             <n-form-item :label="t('dns.priority')"><n-input-number v-model:value="(f.data.priority as number)" :min="0" :max="65535" style="width: 110px" /></n-form-item>

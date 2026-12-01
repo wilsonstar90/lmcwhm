@@ -64,20 +64,20 @@ function pickContainer(c: string) {
 </script>
 
 <template>
-  <n-form-item :label="t('dom.target')">
+  <n-form-item>
+    <template #label><HintLabel :text="t(`dom.target_hint.${v.target}`)">{{ t('dom.target') }}</HintLabel></template>
     <n-radio-group :value="v.target" @update:value="(x: DomainTarget) => set({ target: x })">
       <n-radio-button v-for="k in kinds" :key="k" :value="k">{{ t(`dom.targets.${k}`) }}</n-radio-button>
     </n-radio-group>
   </n-form-item>
-  <HintIcon><p class="hint">{{ t(`dom.target_hint.${v.target}`) }}</p></HintIcon>
   <template v-if="showProto && (v.target === 'docker' || v.target === 'url')">
-    <n-form-item :label="t('grpc.protocol')" :show-feedback="false">
+    <n-form-item :show-feedback="false">
+      <template #label><HintLabel :text="isGRPC ? t('grpc.target_hint') : t('grpc.http_hint')">{{ t('grpc.protocol') }}</HintLabel></template>
       <n-radio-group :value="isGRPC" @update:value="setProto">
         <n-radio-button :value="false">HTTP</n-radio-button>
         <n-radio-button :value="true" :disabled="!grpcOn && !isGRPC">gRPC</n-radio-button>
       </n-radio-group>
     </n-form-item>
-    <HintIcon><p class="hint" style="margin-top: 4px">{{ isGRPC ? t('grpc.target_hint') : t('grpc.http_hint') }}</p></HintIcon>
   </template>
   <n-form-item v-if="v.target === 'link'" :label="t('dom.website')">
     <n-select :value="v.target_site" :options="siteOptions" filterable @update:value="(x: number) => set({ target_site: x })" />
@@ -92,12 +92,14 @@ function pickContainer(c: string) {
       </n-form-item>
     </n-space>
   </template>
-  <n-form-item v-else-if="v.target === 'url'" :label="t('site.proxy_target')" >
+  <n-form-item v-else-if="v.target === 'url'">
+    <template #label><HintLabel :text="t('site.proxy_target_hint')">{{ t('site.proxy_target') }}</HintLabel></template>
     <n-input :value="v.proxy_target" :placeholder="isGRPC ? 'grpc://127.0.0.1:9000 / grpcs://rpc.example.com:443' : 'http://127.0.0.1:8081 / https://backend.example.com'" @update:value="(x: string) => set({ proxy_target: x })" />
-  <template #feedback><HintIcon :text="t('site.proxy_target_hint')" /></template></n-form-item>
-  <n-form-item v-else-if="v.target === 'passthrough'" :label="t('site.proxy_target')" >
+  </n-form-item>
+  <n-form-item v-else-if="v.target === 'passthrough'">
+    <template #label><HintLabel :text="t('site.passthrough_hint')">{{ t('site.proxy_target') }}</HintLabel></template>
     <n-input :value="v.proxy_target" placeholder="127.0.0.1:8443" @update:value="(x: string) => set({ proxy_target: x })" />
-  <template #feedback><HintIcon :text="t('site.passthrough_hint')" /></template></n-form-item>
+  </n-form-item>
   <template v-else-if="v.target === 'redirect'">
     <n-form-item :label="t('dom.redirect_to')">
       <n-input :value="v.redirect" placeholder="https://www.example.com" @update:value="(x: string) => set({ redirect: x })" />

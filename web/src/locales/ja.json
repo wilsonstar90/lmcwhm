@@ -230,7 +230,8 @@
     },
     "monitor": {
       "invalid_date_range": "期間が無効です。過去 30 日以内の最大 30 日間を選択してください。未来の日付は選択できません",
-      "invalid_path": "リクエストパスが無効です"
+      "invalid_path": "リクエストパスが無効です",
+      "invalid_filter": "有効な国または HTTP ステータスを選択してください"
     },
     "common": {
       "bad_request": "不正なリクエスト",

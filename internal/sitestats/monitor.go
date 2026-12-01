@@ -410,3 +410,72 @@ func (sv *Service) IPActivity(ctx context.Context, ip string, allowed ...[]strin
 	a.Requests = sv.RecentRequests(ctx, "", ip, 50, allowed...)
 	return a
 }
+
+// RequestGroup aggregates matching raw requests by source IP, host and path.
+type RequestGroup struct {
+	IP      string `json:"ip"`
+	Host    string `json:"host"`
+	Path    string `json:"path"`
+	Status  int    `json:"status"`
+	Hits    int64  `json:"hits"`
+	Blocked int64  `json:"blocked"`
+	Last    int64  `json:"last"`
+}
+
+// RequestActivity drills a country or HTTP status down to its recent request groups.
+func (sv *Service) RequestActivity(ctx context.Context, domain, country string, status int, from, to time.Time, limit int, allowed ...[]string) []RequestGroup {
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	domains := []string{domain}
+	if domain == "" && len(allowed) > 0 && allowed[0] != nil {
+		domains = allowed[0]
+	} else if domain == "" && sv.Sites != nil {
+		domains = sv.Sites(ctx)
+	}
+	groups := map[string]*RequestGroup{}
+	for _, d := range domains {
+		tailLines(filepath.Join(sv.LogDir, d+".log"), 4<<20, func(line string) bool {
+			r := logcenter.ParseAccess(line)
+			if r.Time == 0 || status != 0 && r.Status != status {
+				return true
+			}
+			if !from.IsZero() && r.Time < from.Unix() {
+				return false
+			}
+			if !to.IsZero() && r.Time >= to.Unix() {
+				return true
+			}
+			if country != "" {
+				c := ""
+				if sv.Geo != nil {
+					c = sv.Geo(r.IP).Country
+				}
+				if country == "??" && c != "" || country != "??" && c != country {
+					return true
+				}
+			}
+			key := r.IP + "\x00" + r.Host + "\x00" + r.Path
+			g := groups[key]
+			if g == nil {
+				g = &RequestGroup{IP: r.IP, Host: r.Host, Path: r.Path, Status: r.Status, Last: r.Time}
+				groups[key] = g
+			}
+			g.Hits++
+			g.Last = max(g.Last, r.Time)
+			if r.Block != "" || r.Status == 403 || r.Status == 429 || r.Status == 444 {
+				g.Blocked++
+			}
+			return true
+		})
+	}
+	out := make([]RequestGroup, 0, len(groups))
+	for _, g := range groups {
+		out = append(out, *g)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		return a.Hits > b.Hits || a.Hits == b.Hits && a.Last > b.Last || a.Hits == b.Hits && a.Last == b.Last && (a.IP < b.IP || a.IP == b.IP && a.Path < b.Path)
+	})
+	return out[:min(len(out), limit)]
+}

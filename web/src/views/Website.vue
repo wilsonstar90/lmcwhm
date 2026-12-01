@@ -307,8 +307,8 @@ const catOptions = computed(() => [
     </n-card>
   </n-modal>
   <n-modal :show="showOverview" @update:show="(v: boolean) => (showOverview = v)">
-    <n-card :title="t('ws.overview')" style="width: min(820px, calc(100vw - 24px))" closable @close="showOverview = false">
-      <HintIcon><p class="hint">{{ t('ws.overview_hint') }}</p></HintIcon>
+    <n-card style="width: min(820px, calc(100vw - 24px))" closable @close="showOverview = false">
+      <template #header><HintLabel :text="t('ws.overview_hint')">{{ t('ws.overview') }}</HintLabel></template>
       <n-data-table size="small" :columns="statCols" :data="statRows" :scroll-x="560" />
     </n-card>
   </n-modal>
@@ -359,8 +359,7 @@ const catOptions = computed(() => [
   <n-modal :show="!!batchDlg" @update:show="(v: boolean) => !v && (batchDlg = null)">
     <n-card v-if="batchDlg" :title="t(`ws.batch.${batchDlg.action}`)" style="width: min(420px, calc(100vw - 32px))" closable @close="batchDlg = null">
       <template v-if="batchDlg.action === 'expiry'">
-        <input v-model="batchDlg.date" type="date" class="date" />
-        <HintIcon><p class="hint">{{ t('ws.expiry_hint') }}</p></HintIcon>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><HintLabel :text="t('ws.expiry_hint')">{{ t('ss.expiry') }}</HintLabel><input v-model="batchDlg.date" type="date" class="date" /></div>
       </template>
       <n-select v-else v-model:value="batchDlg.category" :options="categories.map((c) => ({ label: c, value: c }))" filterable tag :placeholder="t('ws.category_ph')" />
       <template #footer>

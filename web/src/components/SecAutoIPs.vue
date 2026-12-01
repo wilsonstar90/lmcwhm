@@ -98,6 +98,7 @@ const pagination = computed(() => ({
 
 <template>
   <n-space align="center" :size="8" style="margin-bottom: 8px">
+    <HintLabel :text="t('fwl.auto_hint')">{{ t('menu.security') }}</HintLabel>
     <n-radio-group v-model:value="list" size="small" @update:value="reload">
       <n-radio-button value="">{{ t('db.all') }}</n-radio-button>
       <n-radio-button value="block">{{ t('fw.lists.block') }}</n-radio-button>
@@ -107,7 +108,6 @@ const pagination = computed(() => ({
     <n-input v-model:value="q" size="small" clearable :placeholder="t('logs.filter_kw')" style="width: 200px" @keyup.enter="reload" @clear="reload" />
     <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
   </n-space>
-  <HintIcon><p class="hint">{{ t('fwl.auto_hint') }}</p></HintIcon>
   <n-data-table remote size="small" :columns="columns" :data="data.items" :loading="loading" :row-key="(x: FirewallIP) => x.id" :pagination="pagination" :scroll-x="900" />
 </template>
 

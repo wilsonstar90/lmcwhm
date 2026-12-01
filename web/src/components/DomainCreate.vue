@@ -76,9 +76,10 @@ async function submit() {
   <n-modal :show="show" @update:show="(v: boolean) => !v && emit('close')">
     <n-card :title="t('route.add')" style="width: min(640px, calc(100vw - 32px))" closable @close="emit('close')">
       <n-form label-placement="top">
-        <n-form-item :label="t('route.host')" >
+        <n-form-item>
+          <template #label><HintLabel :text="t('route.host_hint')">{{ t('route.host') }}</HintLabel></template>
           <n-input v-model:value="domain" placeholder="app.example.com" />
-        <template #feedback><HintIcon :text="t('route.host_hint')" /></template></n-form-item>
+        </n-form-item>
         <n-form-item :label="t('site.aliases')"><n-dynamic-tags v-model:value="aliases" /></n-form-item>
         <TargetFields v-model="target" />
         <n-form-item v-if="target.target !== 'passthrough'" label="SSL">

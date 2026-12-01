@@ -57,14 +57,14 @@ onMounted(load)
 <template>
   <n-grid v-if="sys" cols="1 l:2" responsive="screen" :x-gap="16" :y-gap="16">
     <n-gi>
-      <n-card size="small" title="Swap">
+      <n-card size="small">
+        <template #header><HintLabel :text="t('tb.swap_hint')">Swap</HintLabel></template>
         <p class="hint">{{ t('tb.swap_now', { used: bytes(sys.swap_used), total: bytes(sys.swap_total) }) }}{{ sys.swap_mounts.length ? ` · ${sys.swap_mounts.join(', ')}` : '' }}</p>
         <n-space align="center">
           <n-input-number v-model:value="swapMB" :min="0" :max="65536" :step="512" style="width: 160px"><template #suffix>MB</template></n-input-number>
           <n-button type="primary" @click="saveSwap">{{ t('common.save') }}</n-button>
           <n-button quaternary size="small" @click="swapMB = suggestSwap">{{ t('tb.swap_suggest', { n: suggestSwap }) }}</n-button>
         </n-space>
-        <HintIcon><p class="hint">{{ t('tb.swap_hint') }}</p></HintIcon>
       </n-card>
       <n-card size="small" :title="t('tb.hostname')" style="margin-top: 16px">
         <n-space><n-input v-model:value="host" style="width: 260px" /><n-button type="primary" :disabled="host === sys.hostname" @click="act(put('/toolbox/hostname', { hostname: host }))">{{ t('common.save') }}</n-button></n-space>
@@ -79,7 +79,8 @@ onMounted(load)
         </n-space>
         <p class="hint">{{ sys.resolved ? t('tb.dns_resolved') : t('tb.dns_plain') }}</p>
       </n-card>
-      <n-card size="small" :title="t('tb.time')" style="margin-top: 16px">
+      <n-card size="small" style="margin-top: 16px">
+        <template #header><HintLabel :text="t('tb.tz_hint')">{{ t('tb.time') }}</HintLabel></template>
         <p class="hint">{{ datetime(sys.time, locale) }} · NTP {{ sys.ntp_synced ? t('tb.synced') : t('tb.not_synced') }}</p>
         <n-space align="center">
           <n-select v-model:value="tz" filterable :options="tzOpts" style="width: min(340px, 100%)" />
@@ -89,7 +90,6 @@ onMounted(load)
           <n-switch :value="sys.ntp" @update:value="(v: boolean) => act(put('/toolbox/time', { ntp: v }))" /> {{ t('tb.ntp') }}
           <n-button size="small" @click="act(post('/toolbox/time/sync'))">{{ t('tb.sync_now') }}</n-button>
         </n-space>
-        <HintIcon><p class="hint">{{ t('tb.tz_hint') }}</p></HintIcon>
       </n-card>
     </n-gi>
   </n-grid>

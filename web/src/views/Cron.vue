@@ -199,26 +199,31 @@ watch(() => f.value?.type, (ty, old) => {
         <n-form-item :label="t('cron.schedule')">
           <SchedulePicker v-model="f.schedule" @invalid="(v: boolean) => (previewErr = v)" />
         </n-form-item>
-        <n-form-item v-if="f.type === 'shell'" :label="t('cron.script')" >
+        <n-form-item v-if="f.type === 'shell'">
+          <template #label><HintLabel :text="t('cron.script_hint')">{{ t('cron.script') }}</HintLabel></template>
           <CodeEditor v-model="f.command" language="shell" height="240px" placeholder="#!/bin/bash" />
-        <template #feedback><HintIcon :text="t('cron.script_hint')" /></template></n-form-item>
+        </n-form-item>
         <n-form-item v-if="f.type === 'url'" label="URL"><n-input v-model:value="f.command" placeholder="https://example.com/cron.php" /></n-form-item>
-        <n-form-item v-if="f.type === 'backup'" :label="t('cron.types.backup')" >
+        <n-form-item v-if="f.type === 'backup'">
+          <template #label><HintLabel :text="t('bk.cron_hint')">{{ t('cron.types.backup') }}</HintLabel></template>
           <CodeEditor v-model="f.command" language="json" height="140px" placeholder='{"kind":"site","target":"*","dests":["local"],"keep":7}' />
-        <template #feedback><HintIcon :text="t('bk.cron_hint')" /></template></n-form-item>
-        <n-form-item v-if="f.type === 'system'" :label="t('cron.task')" >
+        </n-form-item>
+        <n-form-item v-if="f.type === 'system'">
+          <template #label><HintLabel :text="t(`cron.sys_hint.${f.command}`)">{{ t('cron.task') }}</HintLabel></template>
           <n-select v-model:value="f.command" :options="systemOptions" />
-        <template #feedback><HintIcon :text="t(`cron.sys_hint.${f.command}`)" /></template></n-form-item>
-        <n-form-item v-if="f.type === 'ip_feeds'" :label="t('cron.task')" >
+        </n-form-item>
+        <n-form-item v-if="f.type === 'ip_feeds'">
+          <template #label><HintLabel :text="t('cron.feeds_hint')">{{ t('cron.task') }}</HintLabel></template>
           <n-select v-model:value="f.command" :options="feedOptions" />
-        <template #feedback><HintIcon :text="t('cron.feeds_hint')" /></template></n-form-item>
+        </n-form-item>
         <template v-if="f.type === 'malware_scan'">
-          <n-form-item :label="t('cron.mw_paths')" ><PathTags v-model:value="f.mwPaths" /><template #feedback><HintIcon :text="t('cron.mw_paths_hint')" /></template></n-form-item>
+          <n-form-item><template #label><HintLabel :text="t('cron.mw_paths_hint')">{{ t('cron.mw_paths') }}</HintLabel></template><PathTags v-model:value="f.mwPaths" /></n-form-item>
           <n-checkbox v-model:checked="f.mwClam" style="margin-bottom: 12px">{{ t('cron.mw_clam') }}</n-checkbox>
         </template>
-        <n-form-item v-if="f.type === 'logrotate'" :label="t('cron.keep')" >
+        <n-form-item v-if="f.type === 'logrotate'">
+          <template #label><HintLabel :text="t('cron.logrotate_hint')">{{ t('cron.keep') }}</HintLabel></template>
           <n-input-number v-model:value="f.keep" :min="1" :max="365" />
-        <template #feedback><HintIcon :text="t('cron.logrotate_hint')" /></template></n-form-item>
+        </n-form-item>
         <n-space>
           <n-form-item :label="t('cron.timeout')"><n-input-number v-model:value="f.timeout" :min="1" :max="604800" style="width: 140px"><template #suffix>s</template></n-input-number></n-form-item>
           <n-form-item :label="t('cron.enabled')"><n-switch v-model:value="f.enabled" /></n-form-item>

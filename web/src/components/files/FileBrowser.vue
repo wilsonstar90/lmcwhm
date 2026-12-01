@@ -720,7 +720,7 @@ onBeforeUnmount(cancelPress)
         @keyup.enter="goPath" @keyup.esc="editingPath = false" @blur="editingPath = false"
       />
       <n-button size="small" quaternary :title="t('common.refresh')" @click="load(cwd, false)"><Icon name="refresh" /></n-button>
-      <n-input v-model:value="search" size="small" clearable :placeholder="t('fm.search')" class="search" />
+      <n-input v-model:value="search" size="small" clearable :placeholder="t('fm.search')" class="search"><template #suffix><HintIcon :text="t('fm.hint')" /></template></n-input>
     </div>
 
     <div class="toolbar">
@@ -788,8 +788,6 @@ onBeforeUnmount(cancelPress)
       </div>
       <div v-if="dragging" class="drop">{{ t('fm.drop_here', { dir: cwd }) }}</div>
     </div>
-    <HintIcon><p class="hint">{{ t('fm.hint') }}</p></HintIcon>
-
     <n-dropdown
       v-if="menu" :show="true" trigger="manual" placement="bottom-start" :x="menu.x" :y="menu.y" :options="menuOptions"
       @select="(k: string) => act(k)" @clickoutside="menu = null"
@@ -975,7 +973,7 @@ ul.conflicts {
   gap: 6px;
   min-width: 0;
 }
-.mobile-grid {
+.grid.mobile-grid {
   display: none;
 }
 .grow {
@@ -1050,29 +1048,44 @@ ul.conflicts {
     display: none;
   }
   .grid.mobile-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
     padding: 2px;
     overflow: auto;
   }
   .mobile-grid .cell {
-    min-height: 132px;
-    padding: 14px 10px;
+    flex-direction: row;
+    min-height: 64px;
+    padding: 12px;
+    gap: 12px;
     border-color: var(--lm-border);
-    border-radius: 12px;
+    border-radius: 10px;
     background: var(--lm-surface);
   }
+  .mobile-grid .big {
+    width: 28px;
+    height: 28px;
+    flex: none;
+  }
+  .mobile-grid .thumb {
+    width: 32px;
+    height: 32px;
+  }
   .mobile-grid .cname {
+    flex: 1;
+    min-width: 0;
     font-size: 14px;
     line-height: 1.4;
+    text-align: left;
+    -webkit-line-clamp: 1;
   }
   .cell-meta {
+    flex: none;
     color: var(--lm-text-muted);
     font-size: 12px;
   }
   .mobile-grid > .muted {
-    grid-column: 1 / -1;
     text-align: center;
   }
 }

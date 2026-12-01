@@ -166,10 +166,10 @@ watch(scope, () => (extra.value = null))
           size="small" :value="!!mapping.intercept[scope]"
           @update:value="(v: boolean) => (mapping = { ...mapping, intercept: { ...mapping.intercept, [scope]: v } })"
         />
-        <HintIcon><span class="hint">{{ t('ep.intercept') }}</span></HintIcon>
+        <HintLabel :text="t('ep.intercept')">{{ t('ep.intercept') }}</HintLabel>
       </template>
     </n-space>
-    <HintIcon><n-alert type="default" :show-icon="false" style="margin-bottom: 8px">{{ scope ? t('ep.site_hint') : t('ep.global_hint') }}</n-alert></HintIcon>
+    <HintLabel :text="scope ? t('ep.site_hint') : t('ep.global_hint')">{{ scope || t('ep.all_sites') }}</HintLabel>
     <div class="codes-grid">
       <div v-for="c in codes" :key="c" class="code-row">
         <b>{{ c }}</b>

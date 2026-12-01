@@ -282,21 +282,20 @@ const versionOptions = (a: CatalogApp) =>
         {{ t('app.updates_banner', { n: updates.available.length }) }}: {{ updates.available.map((u) => `${u.name} ${u.current} → ${u.latest && u.latest !== u.current ? u.latest : t('app.new_build')}`).join('、') }}
       </n-alert>
       <n-space justify="space-between" align="center" style="margin-bottom: 12px">
-        <span class="hint">{{ updates.checkedAt ? t('app.checked_at', { t: datetime(updates.checkedAt, locale) }) : t('app.never_checked') }}</span>
+        <span class="hint"><HintLabel :text="t('app.updates_hint')">{{ updates.checkedAt ? t('app.checked_at', { t: datetime(updates.checkedAt, locale) }) : t('app.never_checked') }}</HintLabel></span>
         <n-space>
           <n-button size="small" :loading="updates.checking" @click="checkUpdates">{{ t('app.check_updates') }}</n-button>
           <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
         </n-space>
       </n-space>
       <n-data-table size="small" :columns="columns" :data="rows" :loading="loading" :row-key="(r: Row) => r.key" :scroll-x="1350" />
-      <HintIcon><p class="hint">{{ t('app.updates_hint') }}</p></HintIcon>
     </n-tab-pane>
     <n-tab-pane name="php" tab="PHP" display-directive="show:lazy"><PhpVersions ref="phpRef" @changed="load" /></n-tab-pane>
     <n-tab-pane v-for="k in kinds" :key="k" :name="k" :tab="t(`app.kinds.${k}`)">
       <n-grid cols="1 s:2 m:3" responsive="screen" :x-gap="12" :y-gap="12">
         <n-gi v-for="a in byKind[k]" :key="a.key">
-          <n-card size="small" :title="a.name">
-            <HintIcon><p class="desc">{{ t(`app.desc.${a.key}`) }}</p></HintIcon>
+          <n-card size="small">
+            <template #header><HintLabel :text="t(`app.desc.${a.key}`)">{{ a.name }}</HintLabel></template>
             <p v-if="a.min_mem_mb || a.amd64_only" class="desc warn">
               {{ [a.min_mem_mb ? t('app.min_mem', { n: a.min_mem_mb }) : '', a.amd64_only ? t('app.amd64_only') : ''].filter(Boolean).join(' · ') }}
             </p>
@@ -313,7 +312,8 @@ const versionOptions = (a: CatalogApp) =>
   </n-tabs>
 
   <n-modal :show="!!cred" @update:show="(v: boolean) => !v && (cred = null)">
-    <n-card v-if="cred" :title="`${cred.app.name} ${cred.app.version}`" style="width: min(520px, calc(100vw - 32px))" closable @close="cred = null">
+    <n-card v-if="cred" style="width: min(520px, calc(100vw - 32px))" closable @close="cred = null">
+      <template #header><HintLabel :text="t('app.loopback_hint')">{{ cred.app.name }} {{ cred.app.version }}</HintLabel></template>
       <n-descriptions :column="1" label-placement="left" size="small">
         <n-descriptions-item :label="t('db.host')"><code>{{ cred.host }}:{{ cred.port }}</code></n-descriptions-item>
         <n-descriptions-item v-if="cred.username" :label="t('db.username')"><code>{{ cred.username }}</code></n-descriptions-item>
@@ -322,7 +322,6 @@ const versionOptions = (a: CatalogApp) =>
           <n-button text type="primary" style="margin-left: 8px" @click="copy(cred.password)">{{ t('common.copy') }}</n-button>
         </n-descriptions-item>
       </n-descriptions>
-      <HintIcon><p class="desc" style="margin-top: 12px">{{ t('app.loopback_hint') }}</p></HintIcon>
     </n-card>
   </n-modal>
 

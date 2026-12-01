@@ -147,7 +147,8 @@ const columns = computed<DataTableColumns<File>>(() => [
 
 <template>
   <n-modal :show="!!db" @update:show="(v: boolean) => !v && emit('close')">
-    <n-card v-if="db" :title="t('dbi.title', { name: db.name })" style="width: min(860px, calc(100vw - 24px))" closable @close="emit('close')">
+    <n-card v-if="db" style="width: min(860px, calc(100vw - 24px))" closable @close="emit('close')">
+      <template #header><span>{{ t('dbi.title', { name: db.name }) }} <HintIcon><ul class="note"><li>{{ t('dbi.note_formats') }}</li><li>{{ t('dbi.note_archive') }}</li><li>{{ t('dbi.note_large', { dir }) }}</li></ul></HintIcon></span></template>
       <p v-if="!sqlEngine" class="note">{{ t('dbi.unsupported') }}</p>
       <template v-else>
         <n-space justify="space-between" align="center" style="margin-bottom: 12px">
@@ -164,11 +165,6 @@ const columns = computed<DataTableColumns<File>>(() => [
           <n-progress type="line" :percentage="Math.floor((upload.sent / Math.max(upload.size, 1)) * 100)" :height="8" />
         </div>
         <n-data-table :columns="columns" :data="files" :loading="loading" size="small" :scroll-x="620" :max-height="420" :pagination="{ pageSize: 50 }" :row-key="(f: File) => f.path" />
-        <HintIcon><ul class="note">
-          <li>{{ t('dbi.note_formats') }}</li>
-          <li>{{ t('dbi.note_archive') }}</li>
-          <li>{{ t('dbi.note_large', { dir }) }}</li>
-        </ul></HintIcon>
       </template>
     </n-card>
   </n-modal>

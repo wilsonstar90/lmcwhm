@@ -444,7 +444,7 @@ function taskDone() {
               </n-space>
               <div class="section">
                 <n-space align="center"><b>{{ t('dbs.oom') }}</b><n-switch :value="svc.oom_protect" @update:value="setOOM" /></n-space>
-                <HintIcon><p class="hint">{{ t('dbs.oom_hint') }}</p></HintIcon>
+                <HintLabel :text="t('dbs.oom_hint')">{{ t('dbs.oom') }}</HintLabel>
               </div>
             </template>
             <div class="section danger">
@@ -462,7 +462,7 @@ function taskDone() {
 
           <!-- config file -->
           <template v-else-if="name === 'config'">
-            <HintIcon><p class="hint" style="margin-top: 0">{{ t(isMy ? 'dbs.config_hint_my' : 'dbs.config_hint_redis') }}</p></HintIcon>
+            <HintLabel :text="t(isMy ? 'dbs.config_hint_my' : 'dbs.config_hint_redis')">{{ isMy ? 'my.cnf' : 'redis.conf' }}</HintLabel>
             <CodeEditor v-model="config" :language="isMy ? 'my.cnf' : 'redis.conf'" height="440px" />
             <n-space style="margin-top: 12px"><n-button type="primary" @click="saveConfig">{{ t('app.save_restart') }}</n-button></n-space>
           </template>
@@ -472,8 +472,8 @@ function taskDone() {
             <n-space align="center">
               <n-input-number v-model:value="port" :min="1024" :max="65535" style="width: 160px" />
               <n-button type="primary" :disabled="!svc || port === svc.port" @click="savePort">{{ t('dbs.change') }}</n-button>
+              <HintIcon :text="t('dbs.port_hint')" />
             </n-space>
-            <HintIcon><p class="hint">{{ t('dbs.port_hint') }}</p></HintIcon>
           </template>
 
           <!-- status -->
@@ -529,7 +529,7 @@ function taskDone() {
               <span class="mono k">maxmemory-policy</span><n-select v-model:value="rs.maxmemory_policy" :options="policies" size="small" style="width: 150px" /><HintIcon><span class="hint u">{{ t('dbs.rt.policy') }}</span></HintIcon>
             </div>
             <n-space style="margin-top: 12px"><n-button type="primary" @click="saveRedis">{{ t('common.save') }}</n-button></n-space>
-            <HintIcon><n-alert type="warning" :show-icon="false" style="margin-top: 12px">{{ t('dbs.redis_note') }}</n-alert></HintIcon>
+            <HintLabel :text="t('dbs.redis_note')">Redis</HintLabel>
           </template>
 
           <!-- Redis persistence -->
@@ -549,7 +549,7 @@ function taskDone() {
                 </n-space>
                 <n-button size="small" dashed @click="saveRules.push({ sec: 300, changes: 10 })">{{ t('dbs.rdb_add') }}</n-button>
               </n-space>
-              <HintIcon><p class="hint">{{ t('dbs.rdb_hint') }}</p></HintIcon>
+              <HintLabel :text="t('dbs.rdb_hint')">{{ t('dbs.rdb') }}</HintLabel>
             </div>
             <n-space style="margin-top: 12px">
               <n-button type="primary" @click="saveRedis">{{ t('common.save') }}</n-button>
@@ -596,7 +596,7 @@ function taskDone() {
                 <n-button size="small" :disabled="!bin.enabled" @click="setBin(true)">{{ t('app.save_restart') }}</n-button>
               </n-space>
             </n-space>
-            <HintIcon><p class="hint">{{ t('dbs.binlog_hint') }}</p></HintIcon>
+            <HintLabel :text="t('dbs.binlog_hint')">{{ t('dbs.binlog') }}</HintLabel>
             <n-data-table v-if="bin.enabled" size="small" :columns="binCols" :data="[...bin.files].reverse()" :max-height="380" />
           </template>
         </n-tab-pane>

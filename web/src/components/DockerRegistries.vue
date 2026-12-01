@@ -78,9 +78,10 @@ const columns: DataTableColumns<Registry> = [
   <n-modal :show="!!form" @update:show="(v: boolean) => !v && (form = null)">
     <n-card v-if="form" :title="t('docker.reg.login')" style="width: min(480px, calc(100vw - 32px))" closable @close="form = null">
       <n-form label-placement="top">
-        <n-form-item :label="t('docker.reg.server')" >
+        <n-form-item>
+          <template #label><HintLabel :text="t('docker.reg.server_hint')">{{ t('docker.reg.server') }}</HintLabel></template>
           <n-input v-model:value="form.server" placeholder="ghcr.io" />
-        <template #feedback><HintIcon :text="t('docker.reg.server_hint')" /></template></n-form-item>
+        </n-form-item>
         <n-form-item :label="t('docker.reg.username')"><n-input v-model:value="form.username" /></n-form-item>
         <n-form-item :label="t('docker.reg.password')">
           <n-input v-model:value="form.password" type="password" show-password-on="click" @keyup.enter="login" />

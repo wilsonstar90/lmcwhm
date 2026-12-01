@@ -91,25 +91,26 @@ const cols = computed<DataTableColumns<User>>(() => [
 </script>
 
 <template>
-  <HintIcon><n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('users.intro') }}</n-alert></HintIcon>
-  <n-space style="margin-bottom: 12px"><n-button type="primary" @click="openNew">{{ t('users.new') }}</n-button></n-space>
+  <n-space style="margin-bottom: 12px"><HintLabel :text="t('users.intro')">{{ t('users.tab') }}</HintLabel><n-button type="primary" @click="openNew">{{ t('users.new') }}</n-button></n-space>
   <n-data-table size="small" :columns="cols" :data="users" :row-key="(u: User) => u.id" :scroll-x="900" />
 
   <n-modal :show="!!f" @update:show="(v: boolean) => !v && (f = null)">
     <n-card v-if="f" :title="f.id ? t('common.edit') : t('users.new')" style="width: min(680px, calc(100vw - 32px))" closable @close="f = null">
       <n-form label-placement="top">
         <n-form-item :label="t('settings.username')"><n-input v-model:value="f.username" /></n-form-item>
-        <n-form-item :label="t('settings.new_password')" >
+        <n-form-item>
+          <template #label><HintLabel :text="f.id ? t('users.keep_password') : ''">{{ t('settings.new_password') }}</HintLabel></template>
           <n-input v-model:value="f.password"><template #suffix><n-button text size="tiny" @click="f.password = genPass()" :aria-label="t('common.refresh')"><Icon name="refresh" /></n-button></template></n-input>
-        <template #feedback><HintIcon :text="f.id ? t('users.keep_password') : ''" /></template></n-form-item>
+        </n-form-item>
         <n-space :size="24" style="margin-bottom: 12px">
           <n-space align="center"><n-switch v-model:value="f.is_admin" :disabled="f.id === session.user?.id" /> {{ t('users.admin') }}</n-space>
           <n-space align="center"><n-switch v-model:value="f.enabled" :disabled="f.id === session.user?.id" /> {{ t('alert.enabled') }}</n-space>
         </n-space>
         <template v-if="!f.is_admin">
-          <n-form-item :label="t('users.sites')" >
+          <n-form-item>
+            <template #label><HintLabel :text="t('users.sites_hint')">{{ t('users.sites') }}</HintLabel></template>
             <n-select v-model:value="f.sites" multiple filterable clearable :options="sites.map((s) => ({ label: s.domain, value: s.id }))" :placeholder="t('users.all_sites')" />
-          <template #feedback><HintIcon :text="t('users.sites_hint')" /></template></n-form-item>
+          </n-form-item>
           <n-form-item :label="t('users.perms')">
             <n-checkbox-group v-model:value="f.perms">
               <n-grid cols="2 s:3" responsive="screen" :y-gap="6">

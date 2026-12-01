@@ -61,8 +61,8 @@ async function save() {
 </script>
 
 <template>
-  <n-card size="small" :title="t('menucfg.title')" style="max-width: 560px">
-    <HintIcon><n-alert type="default" :show-icon="false" style="margin-bottom: 12px">{{ t('menucfg.hint') }}</n-alert></HintIcon>
+  <n-card size="small" style="max-width: 560px">
+    <template #header><HintLabel :text="t('menucfg.hint')">{{ t('menucfg.title') }}</HintLabel></template>
     <div class="list">
       <div
         v-for="(k, i) in order" :key="k" class="row" :class="{ off: hidden.has(k), drag: dragging === i }" draggable="true"

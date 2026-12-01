@@ -7,11 +7,13 @@ import { router } from './router'
 import { setUnauthorizedHandler } from './api/client'
 import { useSession } from './stores/session'
 import HintIcon from './components/HintIcon.vue'
+import HintLabel from './components/HintLabel.vue'
 
 const app = createApp(App)
 const pinia = createPinia()
 app.use(pinia).use(i18n).use(router)
 app.component('HintIcon', HintIcon)
+app.component('HintLabel', HintLabel)
 
 let authRedirecting = false
 setUnauthorizedHandler((kind) => {

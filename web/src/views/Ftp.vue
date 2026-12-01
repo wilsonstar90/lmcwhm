@@ -143,7 +143,7 @@ const cols = computed<DataTableColumns<Account>>(() => [
         <n-alert v-if="f.kind === 'ftp' && !status?.enabled" type="warning" :show-icon="false" style="margin-bottom: 12px">{{ t('ftp.ftp_off') }}</n-alert>
         <n-form-item :label="t('route.site')"><n-select :value="f.site_id" :options="sites.filter((s) => !s.passthrough).map((s) => ({ label: s.domain, value: s.id }))" filterable @update:value="pickSite" /></n-form-item>
         <n-form-item :label="t('ftp.dir')"><PathInput v-model:value="f.dir" placeholder="/www/wwwroot/example.com" /></n-form-item>
-        <n-form-item :label="t('ftp.username')" ><n-input v-model:value="f.username" /><template #feedback><HintIcon :text="t('ftp.username_hint')" /></template></n-form-item>
+        <n-form-item><template #label><HintLabel :text="t('ftp.username_hint')">{{ t('ftp.username') }}</HintLabel></template><n-input v-model:value="f.username" /></n-form-item>
         <n-form-item :label="t('ftp.password')"><n-input v-model:value="f.password"><template #suffix><n-button text size="tiny" @click="f.password = genPass()" :aria-label="t('common.refresh')"><Icon name="refresh" /></n-button></template></n-input></n-form-item>
         <n-form-item :label="t('site.remark')"><n-input v-model:value="f.remark" /></n-form-item>
       </n-form>

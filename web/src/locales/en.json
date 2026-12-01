@@ -230,7 +230,8 @@
     },
     "monitor": {
       "invalid_date_range": "Invalid date range: choose up to 30 days within the last 30 days, without future dates",
-      "invalid_path": "Invalid request path"
+      "invalid_path": "Invalid request path",
+      "invalid_filter": "Choose a valid country or HTTP status"
     },
     "common": {
       "bad_request": "Bad request",

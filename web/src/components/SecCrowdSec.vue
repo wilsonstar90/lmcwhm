@@ -6,6 +6,7 @@ import { get, post, ApiError } from '../api/client'
 import type { FirewallIP } from '../api/types'
 import { datetime } from '../format'
 import IpGeo from './IpGeo.vue'
+import IpActivity from './IpActivity.vue'
 import TaskModal from './TaskModal.vue'
 import DetailDrawer, { type DetailRow } from './DetailDrawer.vue'
 
@@ -119,8 +120,8 @@ const alertCols: DataTableColumns<Alert> = [
 </script>
 
 <template>
-  <n-card size="small" title="CrowdSec">
-    <HintIcon><p class="hint" style="margin-top: 0">{{ t('cs.intro') }}</p></HintIcon>
+  <n-card size="small">
+    <template #header><HintLabel :text="t('cs.intro')">CrowdSec</HintLabel></template>
     <template v-if="st && !st.installed">
       <n-checkbox v-model:checked="community">{{ t('cs.community') }}</n-checkbox>
       <div style="margin-top: 12px"><n-button type="primary" @click="install">{{ t('cs.install') }}</n-button></div>
@@ -164,14 +165,15 @@ const alertCols: DataTableColumns<Alert> = [
       </n-tab-pane>
       <n-tab-pane name="alerts" :tab="`${t('cs.alerts')} (${alerts.length.toLocaleString()})`">
         <n-space align="center" style="margin-bottom: 10px">
-          <HintIcon><span class="hint" style="margin: 0">{{ t('cs.alerts_hint') }}</span></HintIcon>
+          <HintLabel :text="t('cs.alerts_hint')">{{ t('cs.alerts') }}</HintLabel>
           <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
         </n-space>
         <n-data-table size="small" :columns="alertCols" :data="shownAlerts" :pagination="{ pageSize: 20 }" :row-key="(a: Alert) => a.id" :row-props="(a: Alert) => ({ style: 'cursor: pointer', onClick: () => (alertDetail = a) })" :scroll-x="1000" />
       </n-tab-pane>
     </n-tabs>
   </n-card>
-  <DetailDrawer :show="!!banDetail" :title="banDetail?.ip ?? ''" :rows="banRows" @close="banDetail = null">
+  <DetailDrawer :show="!!banDetail" :title="banDetail?.ip ?? ''" :rows="banRows" :width="760" @close="banDetail = null">
+    <IpActivity v-if="banDetail" :ip="banDetail.ip" endpoint="/security/ip" />
     <template v-if="banDetail" #actions>
       <n-popconfirm @positive-click="unban(banDetail!.ip)">
         <template #trigger><n-button type="error" ghost>{{ t('cs.unban') }}</n-button></template>
@@ -179,7 +181,9 @@ const alertCols: DataTableColumns<Alert> = [
       </n-popconfirm>
     </template>
   </DetailDrawer>
-  <DetailDrawer :show="!!alertDetail" :title="alertDetail?.scenario ?? ''" :rows="alertRows" @close="alertDetail = null" />
+  <DetailDrawer :show="!!alertDetail" :title="alertDetail?.scenario ?? ''" :rows="alertRows" :width="760" @close="alertDetail = null">
+    <IpActivity v-if="alertDetail?.source.ip" :ip="alertDetail.source.ip" endpoint="/security/ip" />
+  </DetailDrawer>
   <TaskModal :task-id="task?.id ?? null" :title="task?.title ?? ''" @close="task = null; load()" @done="load" />
 </template>
 

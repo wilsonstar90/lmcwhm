@@ -187,14 +187,14 @@ const statusKeys = ['pool', 'process manager', 'accepted conn', 'listen queue', 
 </script>
 
 <template>
+  <HintLabel :text="t('php.hint')">PHP</HintLabel>
   <n-data-table v-if="meta" size="small" :columns="cols" :data="meta.items" :row-key="(v: Ver) => v.version" :scroll-x="900" />
-  <HintIcon><p class="hint">{{ t('php.hint') }}</p></HintIcon>
 
   <n-modal :show="!!cur" @update:show="(v: boolean) => !v && (cur = null)">
     <n-card v-if="cur && meta" :title="`PHP ${cur.v.version} · ${t('php.settings')}`" style="width: min(900px, calc(100vw - 32px))" closable @close="cur = null">
       <n-tabs v-model:value="tab" type="line" animated>
         <n-tab-pane name="ext" :tab="t('php.extensions')">
-          <HintIcon><n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('php.ext_hint') }}</n-alert></HintIcon>
+          <HintLabel :text="t('php.ext_hint')">{{ t('php.extensions') }}</HintLabel>
           <n-grid cols="1 s:2 m:3" responsive="screen" :x-gap="8" :y-gap="6">
             <n-gi v-for="x in extRows" :key="x.name">
               <n-checkbox :checked="cur.conf.extensions.includes(x.name)" :disabled="!x.supported" @update:checked="(v: boolean) => toggleExt(x.name, v)">

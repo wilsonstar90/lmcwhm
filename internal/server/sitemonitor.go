@@ -35,6 +35,8 @@ func (s *Server) siteMonitorRoutes(r chi.Router) {
 	r.Get("/sitemonitor/path", s.handleSiteMonitorPath)
 	r.Get("/sitemonitor/ip", s.handleSiteMonitorIP)
 	r.Get("/security/ip", s.handleSiteMonitorIP)
+	r.Get("/sitemonitor/activity", s.handleRequestActivity)
+	r.Get("/security/activity", s.handleRequestActivity)
 }
 
 func (s *Server) monitorSites(r *http.Request) ([]site.Site, error) {
@@ -279,4 +281,44 @@ func (s *Server) handleSiteMonitorIP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"activity": activity, "events": events})
+}
+
+func (s *Server) handleRequestActivity(w http.ResponseWriter, r *http.Request) {
+	domain, err := s.monitorDomain(r)
+	if err != nil {
+		writeErr(w, http.StatusForbidden, err)
+		return
+	}
+	country := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("country")))
+	status := 0
+	if text := strings.TrimSpace(r.URL.Query().Get("status")); text != "" {
+		status = intParam(r, "status", 0, 999)
+	}
+	if country == "" && status == 0 || status != 0 && (status < 100 || status > 599) {
+		writeErr(w, http.StatusBadRequest, errors.New("monitor.invalid_filter"))
+		return
+	}
+	if country != "" && country != "??" {
+		if len(country) != 2 || country[0] < 'A' || country[0] > 'Z' || country[1] < 'A' || country[1] > 'Z' {
+			writeErr(w, http.StatusBadRequest, errors.New("monitor.invalid_filter"))
+			return
+		}
+	}
+	from, to, err := s.siteMonitorRange(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if from.IsZero() {
+		loc := s.Stats.Loc
+		if loc == nil {
+			loc = time.Local
+		}
+		now := time.Now().In(loc)
+		from = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc).AddDate(0, 0, -intParam(r, "day", 0, 29))
+		to = from.AddDate(0, 0, 1)
+	}
+	s.freshStats(r.Context())
+	items := s.Stats.RequestActivity(r.Context(), domain, country, status, from, to, intParam(r, "limit", 100, 200), s.monitorAllowedDomains(r))
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }

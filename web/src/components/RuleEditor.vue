@@ -161,11 +161,11 @@ const placeholderFor = (c: Cond) => t(`rules.examples.${c.field}`)
           <n-dynamic-tags v-model:value="c.values" size="small" class="values" :input-props="{ placeholder: placeholderFor(c) }" />
           <n-button size="tiny" quaternary :disabled="r.conditions.length === 1" :aria-label="t('common.delete')" @click="r.conditions.splice(i, 1)"><template #icon><Icon name="close" /></template></n-button>
         </div>
+        <HintLabel :text="t('rules.values_hint')">{{ t('rules.block_when') }}</HintLabel>
         <n-button size="small" dashed :disabled="r.conditions.length >= 10" @click="r.conditions.push(blank())">{{ t('rules.add_cond') }}</n-button>
-        <HintIcon><p class="hint">{{ t('rules.values_hint') }}</p></HintIcon>
       </template>
       <template v-else>
-        <HintIcon><p class="hint">{{ t('rules.code_hint') }}</p></HintIcon>
+        <HintLabel :text="t('rules.code_hint')">JSON</HintLabel>
         <CodeEditor v-model="code" language="json" height="260px" />
         <n-alert v-if="codeErr" type="error" :show-icon="false" style="margin-top: 8px">{{ codeErr }}</n-alert>
       </template>

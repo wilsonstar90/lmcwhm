@@ -230,7 +230,8 @@
     },
     "monitor": {
       "invalid_date_range": "日期范围无效：请选择最近 30 天内最多 30 天，且不可选择未来日期",
-      "invalid_path": "请求路径无效"
+      "invalid_path": "请求路径无效",
+      "invalid_filter": "请选择有效国家或 HTTP 状态码"
     },
     "common": {
       "bad_request": "请求格式错误",

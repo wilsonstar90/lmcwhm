@@ -132,13 +132,13 @@ const columns = computed<DataTableColumns<CRSRule & { cat: string }>>(() => [
   <n-alert v-if="!available" type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('crs.unavailable') }}</n-alert>
   <template v-else>
     <div class="bar">
+      <HintLabel :text="t('crs.hint', { n: disabled.size })">OWASP CRS</HintLabel>
       <n-select v-model:value="cat" :options="catOptions" :render-label="renderCatLabel" size="small" class="cat" />
       <n-select v-model:value="level" :options="[{ label: t('crs.any_level'), value: 0 }, ...[1, 2, 3, 4].map((n) => ({ label: `PL${n}`, value: n }))]" size="small" style="width: 120px" />
       <n-input v-model:value="q" size="small" clearable :placeholder="t('crs.search')" style="width: 220px" />
       <n-button size="small" :type="hitOnly ? 'primary' : 'default'" @click="hitOnly = !hitOnly">{{ t('crs.hit_only') }}</n-button>
       <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
     </div>
-    <HintIcon><p class="hint">{{ t('crs.hint', { n: disabled.size }) }}</p></HintIcon>
     <n-data-table size="small" :columns="columns" :data="shown" :loading="loading" :row-key="(r: CRSRule) => r.id" :pagination="{ pageSize: 50 }" :scroll-x="1150" />
   </template>
 

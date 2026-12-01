@@ -81,7 +81,7 @@ const stateType = (s: string) => (s === 'running' ? 'success' : s ? 'warning' : 
           PHP {{ p.name }} · {{ p.state }}
         </n-tag>
       </n-space>
-      <HintIcon><p class="hint">{{ t('web.stack_hint') }}</p></HintIcon>
+      <HintLabel :text="t('web.stack_hint')">{{ t('web.stack') }}</HintLabel>
     </n-card>
 
     <VarnishCard v-if="status?.status.installed" />
@@ -117,9 +117,10 @@ const stateType = (s: string) => (s === 'running' ? 'success' : s ? 'warning' : 
               <n-select v-model:value="cfg.acme_ca" :options="caOptions" />
             </n-form-item>
             <template v-if="cfg.acme_ca === 'litessl' || cfg.acme_ca === 'custom'">
-              <n-form-item :label="t('web.acme_directory')" >
+              <n-form-item>
+                <template #label><HintLabel :text="t('web.acme_directory_hint')">{{ t('web.acme_directory') }}</HintLabel></template>
                 <n-input v-model:value="cfg.acme_directory" placeholder="https://…/directory" />
-              <template #feedback><HintIcon :text="t('web.acme_directory_hint')" /></template></n-form-item>
+              </n-form-item>
               <n-form-item label="EAB Key ID">
                 <n-input v-model:value="cfg.eab_kid" />
               </n-form-item>

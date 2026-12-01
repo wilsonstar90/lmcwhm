@@ -130,16 +130,13 @@ const columns = computed<DataTableColumns<Rule>>(() => [
   <n-space justify="space-between" align="center" style="margin-bottom: 12px">
     <n-space align="center" :size="10">
       <b>{{ t('rules.title') }}</b>
+      <HintIcon><ul class="notes"><li>{{ t('rules.note_scope') }}</li><li>{{ t('rules.note_log') }}</li></ul></HintIcon>
       <n-switch :value="rulesOn" @update:value="setRulesOn" />
     </n-space>
     <n-button type="primary" size="small" @click="editing = blank()">{{ t('rules.add') }}</n-button>
   </n-space>
   <n-alert v-if="!rulesOn" type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('rules.off_hint') }}</n-alert>
   <n-data-table size="small" :columns="columns" :data="rules" :loading="loading" :row-key="(r: Rule) => r.id" :row-class-name="(r: Rule) => (r.level > paranoia ? 'dim' : '')" :pagination="{ pageSize: 100 }" :scroll-x="1300" />
-  <HintIcon><ul class="notes">
-    <li>{{ t('rules.note_scope') }}</li>
-    <li>{{ t('rules.note_log') }}</li>
-  </ul></HintIcon>
   <RuleEditor :rule="editing" :before-save="beforeSave" @close="editing = null" @saved="editing = null; load(); emit('changed')" />
   <TaskModal :task-id="task?.id ?? null" :title="task?.title ?? ''" @close="task = null; load(); emit('changed')" @done="load(); emit('changed')" />
 </template>

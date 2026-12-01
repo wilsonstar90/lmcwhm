@@ -62,12 +62,11 @@ async function purgeAll() {
       <span>{{ t('varnish.sites') }}: {{ v.sites.map((s) => s.domain).join(', ') || '—' }}</span>
     </n-space>
     <n-space align="center" style="margin-top: 12px">
-      {{ t('varnish.memory') }}
+      <HintLabel :text="t('varnish.hint')">{{ t('varnish.memory') }}</HintLabel>
       <n-input-number v-model:value="mem" :min="32" :max="65536" size="small" style="width: 140px"><template #suffix>MB</template></n-input-number>
       <n-button size="small" type="primary" @click="save">{{ t('common.save') }}</n-button>
       <n-button size="small" :disabled="v.stats.state !== 'running'" @click="purgeAll">{{ t('varnish.purge_all') }}</n-button>
     </n-space>
-    <HintIcon><p class="hint">{{ t('varnish.hint') }}</p></HintIcon>
   </n-card>
   <TaskModal :task-id="taskId" title="Varnish" @close="taskId = null; load()" @done="load" />
 </template>

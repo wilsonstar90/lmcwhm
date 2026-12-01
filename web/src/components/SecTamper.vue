@@ -120,8 +120,7 @@ const evCols = computed<DataTableColumns<Ev>>(() => [
 </script>
 
 <template>
-  <HintIcon><n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('tp.intro') }}</n-alert></HintIcon>
-  <n-space style="margin-bottom: 12px"><n-button type="primary" @click="openNew">{{ t('tp.new') }}</n-button></n-space>
+  <n-space style="margin-bottom: 12px"><HintLabel :text="t('tp.intro')">{{ t('menu.security') }}</HintLabel><n-button type="primary" @click="openNew">{{ t('tp.new') }}</n-button></n-space>
   <n-data-table size="small" :columns="cols" :data="rules" :row-key="(r: Rule) => r.id" />
   <h4 style="margin: 20px 0 8px">{{ t('tp.events') }}</h4>
   <n-data-table size="small" :columns="evCols" :data="events" :row-key="(e: Ev) => e.id" :row-props="(e: Ev) => ({ style: 'cursor: pointer', onClick: () => (ev = e) })" :max-height="360" />
@@ -131,16 +130,16 @@ const evCols = computed<DataTableColumns<Ev>>(() => [
       <n-form label-placement="top">
         <n-form-item v-if="!f.id" :label="t('route.site')"><n-select :value="f.site_id || null" :options="sites.map((s) => ({ label: s.domain, value: s.id }))" filterable @update:value="pickSite" /></n-form-item>
         <n-form-item :label="t('tp.path')"><PathInput v-model:value="f.path" placeholder="/www/wwwroot/example.com" /></n-form-item>
-        <n-form-item :label="t('tp.mode')">
+        <n-form-item>
+          <template #label><HintLabel :text="t(`tp.mode_hint.${f.mode}`)">{{ t('tp.mode') }}</HintLabel></template>
           <n-radio-group v-model:value="f.mode">
             <n-radio-button value="watch">{{ t('tp.modes.watch') }}</n-radio-button>
             <n-radio-button value="lock">{{ t('tp.modes.lock') }}</n-radio-button>
           </n-radio-group>
         </n-form-item>
-        <HintIcon><n-alert type="default" :show-icon="false" style="margin-bottom: 12px">{{ t(`tp.mode_hint.${f.mode}`) }}</n-alert></HintIcon>
         <n-checkbox v-if="f.mode === 'watch'" v-model:checked="f.restore" style="margin-bottom: 12px">{{ t('tp.restore') }}</n-checkbox>
         <n-form-item :label="t('tp.exts')"><n-dynamic-tags v-model:value="f.exts" /></n-form-item>
-        <n-form-item :label="t('tp.exclude')" ><n-dynamic-tags v-model:value="f.exclude" /><template #feedback><HintIcon :text="t('tp.exclude_hint')" /></template></n-form-item>
+        <n-form-item><template #label><HintLabel :text="t('tp.exclude_hint')">{{ t('tp.exclude') }}</HintLabel></template><n-dynamic-tags v-model:value="f.exclude" /></n-form-item>
         <n-checkbox v-model:checked="f.enabled">{{ t('alert.enabled') }}</n-checkbox>
       </n-form>
       <template #footer>

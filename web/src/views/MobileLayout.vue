@@ -9,13 +9,17 @@ import { usePortableLayout } from '../components/portable/usePortableLayout'
 import { Icon } from '../components/icons'
 
 const { route, session, menu, pageTitle, drawerOpen, drawerWidth, ips, viewportDiagnostic, copyIP, refreshPWA } = usePortableLayout()
+function openMenu(ev: MouseEvent) {
+  if (ev.detail > 0) (ev.currentTarget as HTMLButtonElement).blur()
+  drawerOpen.value = true
+}
 </script>
 
 <template>
   <div class="mobile-shell">
     <header class="mobile-header">
       <div class="leading">
-        <n-button quaternary class="menu-button" aria-label="Menu" @click="drawerOpen = true"><Icon name="menu" :size="23" /></n-button>
+        <n-button quaternary class="menu-button" aria-label="Menu" @click="openMenu"><Icon name="menu" :size="23" /></n-button>
         <div class="identity">
           <BrandLogo />
           <span v-if="session.version" class="version">{{ session.version }}</span>
@@ -110,6 +114,7 @@ const { route, session, menu, pageTitle, drawerOpen, drawerWidth, ips, viewportD
   padding: 0;
 }
 .menu-button:focus-visible {
+  outline-offset: -3px;
   box-shadow: 0 0 0 2px rgba(32, 165, 58, 0.2);
 }
 .mobile-content {

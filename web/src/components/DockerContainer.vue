@@ -373,12 +373,12 @@ const bound = computed(() =>
           <!-- volumes -->
           <template v-else-if="k === 'volumes'">
             <n-data-table size="small" :columns="mountCols" :data="info.mounts" />
-            <HintIcon><p class="hint">{{ t('docker.c.volumes_hint') }}</p></HintIcon>
+            <HintLabel :text="t('docker.c.volumes_hint')">{{ t('docker.volumes') }}</HintLabel>
           </template>
 
           <!-- networks -->
           <template v-else-if="k === 'networks'">
-            <HintIcon v-if="locked"><n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('docker.c.managed') }}</n-alert></HintIcon>
+            <HintLabel v-if="locked" :text="t('docker.c.managed')">{{ t('common.status') }}</HintLabel>
             <n-data-table size="small" :columns="netCols" :data="info.networks" />
             <n-space align="center" style="margin-top: 14px">
               <n-select v-model:value="joinNet" :options="joinable" :placeholder="t('docker.c.pick_network')" style="width: 220px" size="small" />
@@ -388,7 +388,7 @@ const bound = computed(() =>
 
           <!-- restart policy -->
           <template v-else-if="k === 'restart'">
-            <HintIcon v-if="locked"><n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('docker.c.managed') }}</n-alert></HintIcon>
+            <HintLabel v-if="locked" :text="t('docker.c.managed')">{{ t('common.status') }}</HintLabel>
             <n-radio-group v-model:value="policy.policy">
               <n-space vertical>
                 <n-radio v-for="p in policies" :key="p" :value="p">
@@ -405,7 +405,7 @@ const bound = computed(() =>
 
           <!-- commit -->
           <template v-else-if="k === 'commit'">
-            <HintIcon><p class="hint top">{{ t('docker.c.commit_hint') }}</p></HintIcon>
+            <HintLabel :text="t('docker.c.commit_hint')">{{ t('docker.c.commit') }}</HintLabel>
             <n-form label-placement="left" label-width="100" style="max-width: 520px">
               <n-form-item :label="t('docker.repository')"><n-input v-model:value="commit.repository" placeholder="myapp" /></n-form-item>
               <n-form-item :label="t('docker.c.tag')"><n-input v-model:value="commit.tag" placeholder="latest" /></n-form-item>
@@ -420,25 +420,28 @@ const bound = computed(() =>
               {{ locked ? t('docker.c.managed') : t('docker.c.compose_owned') }}
             </n-alert>
             <template v-if="edit">
-              <HintIcon><n-alert type="warning" :show-icon="false" style="margin-bottom: 12px">{{ t('docker.c.edit_hint') }}</n-alert></HintIcon>
+              <HintLabel :text="t('docker.c.edit_hint')">{{ t('common.edit') }}</HintLabel>
               <n-form label-placement="top" :disabled="locked || composed">
                 <n-grid cols="1 s:2" responsive="screen" :x-gap="12">
                   <n-gi><n-form-item :label="t('docker.name')"><n-input v-model:value="edit.name" /></n-form-item></n-gi>
                   <n-gi><n-form-item :label="t('docker.image')"><n-input v-model:value="edit.image" /></n-form-item></n-gi>
                   <n-gi>
-                    <n-form-item :label="t('docker.ports')" >
+                    <n-form-item>
+                      <template #label><HintLabel :text="t('docker.ports_hint')">{{ t('docker.ports') }}</HintLabel></template>
                       <n-input v-model:value="edit.ports" type="textarea" :rows="3" class="mono" />
-                    <template #feedback><HintIcon :text="t('docker.ports_hint')" /></template></n-form-item>
+                    </n-form-item>
                   </n-gi>
                   <n-gi span="1 s:2">
-                    <n-form-item :label="t('docker.volumes')" >
+                    <n-form-item>
+                      <template #label><HintLabel :text="t('docker.volumes_hint')">{{ t('docker.volumes') }}</HintLabel></template>
                       <DockerVolumes v-model:value="edit.volumes" />
-                    <template #feedback><HintIcon :text="t('docker.volumes_hint')" /></template></n-form-item>
+                    </n-form-item>
                   </n-gi>
                   <n-gi>
-                    <n-form-item :label="t('docker.env')" >
+                    <n-form-item>
+                      <template #label><HintLabel :text="t('docker.env_hint')">{{ t('docker.env') }}</HintLabel></template>
                       <n-input v-model:value="edit.env" type="textarea" :rows="3" class="mono" />
-                    <template #feedback><HintIcon :text="t('docker.env_hint')" /></template></n-form-item>
+                    </n-form-item>
                   </n-gi>
                   <n-gi>
                     <n-form-item :label="t('docker.restart_policy')">
@@ -463,7 +466,7 @@ const bound = computed(() =>
             <n-alert v-if="locked || composed" type="info" :show-icon="false" style="margin-bottom: 12px">
               {{ locked ? t('docker.c.managed') : t('docker.c.compose_owned') }}
             </n-alert>
-            <HintIcon><p class="hint top">{{ t('docker.c.upgrade_hint') }}</p></HintIcon>
+            <HintLabel :text="t('docker.c.upgrade_hint')">{{ t('docker.c.upgrade') }}</HintLabel>
             <n-form label-placement="left" label-width="100" style="max-width: 560px">
               <n-form-item :label="t('docker.c.current')"><span class="mono">{{ info.image }}</span></n-form-item>
               <n-form-item :label="t('docker.c.new_image')"><n-input v-model:value="up.image" class="mono" :placeholder="info.image" /></n-form-item>
@@ -479,12 +482,12 @@ const bound = computed(() =>
 
           <!-- rename -->
           <template v-else-if="k === 'rename'">
-            <HintIcon v-if="locked"><n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('docker.c.managed') }}</n-alert></HintIcon>
+            <HintLabel v-if="locked" :text="t('docker.c.managed')">{{ t('common.status') }}</HintLabel>
             <n-space align="center">
               <n-input v-model:value="newName" style="width: 280px" :disabled="locked" @keyup.enter="doRename" />
               <n-button type="primary" :disabled="locked || !newName.trim() || newName.trim() === name" @click="doRename">{{ t('common.save') }}</n-button>
             </n-space>
-            <HintIcon><p class="hint">{{ t('docker.c.rename_hint') }}</p></HintIcon>
+            <HintLabel :text="t('docker.c.rename_hint')">{{ t('docker.c.rename') }}</HintLabel>
           </template>
 
           <!-- monitor -->
@@ -532,14 +535,14 @@ const bound = computed(() =>
               </n-space>
             </n-space>
             <pre :ref="(el) => (logEl = el as HTMLElement | null)" class="log">{{ logs }}</pre>
-            <HintIcon><p class="hint">{{ t('docker.c.logs_hint') }}</p></HintIcon>
+            <HintLabel :text="t('docker.c.logs_hint')">{{ t('app.logs') }}</HintLabel>
           </template>
 
           <!-- reverse proxy -->
           <template v-else-if="k === 'proxy'">
             <n-alert v-if="!info.host_ports.length" type="warning" :show-icon="false">{{ t('docker.c.no_ports') }}</n-alert>
             <template v-else>
-              <HintIcon><p class="hint top">{{ t('docker.c.proxy_hint') }}</p></HintIcon>
+              <HintLabel :text="t('docker.c.proxy_hint')">{{ t('docker.bind_domain') }}</HintLabel>
               <n-space align="center">
                 <span>{{ t('docker.c.port') }}</span>
                 <n-select v-model:value="proxyPort" :options="info.host_ports.map((p) => ({ label: `127.0.0.1:${p}`, value: p }))" size="small" style="width: 180px" />

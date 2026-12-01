@@ -57,16 +57,17 @@ async function save() {
 </script>
 
 <template>
-  <n-card size="small" :title="t('fw.cdn.title')" style="margin-top: 16px">
-    <HintIcon><p class="hint">{{ t('fw.cdn.hint') }}</p></HintIcon>
+  <n-card size="small" style="margin-top: 16px">
+    <template #header><HintLabel :text="t('fw.cdn.hint')">{{ t('fw.cdn.title') }}</HintLabel></template>
     <n-alert v-if="request" type="info" :show-icon="false" style="margin: 10px 0">
       {{ t('fw.cdn.request', { peer: request.peer_ip, client: request.client_ip, tls: request.external_tls ? 'HTTPS' : 'HTTP' }) }}
     </n-alert>
-    <n-form-item :label="t('fw.cdn.tunnel')" >
+    <n-form-item>
+      <template #label><HintLabel :text="t('fw.cdn.tunnel_hint')">{{ t('fw.cdn.tunnel') }}</HintLabel></template>
       <n-switch v-model:value="tunnel" />
-    <template #feedback><HintIcon :text="t('fw.cdn.tunnel_hint')" /></template></n-form-item>
-    <HintIcon v-if="tunnel"><n-alert type="warning" :show-icon="false" style="margin-bottom: 12px">{{ t('fw.cdn.tunnel_warn') }}</n-alert></HintIcon>
-    <HintIcon><n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('fw.cdn.scope') }}</n-alert></HintIcon>
+    </n-form-item>
+    <HintLabel v-if="tunnel" :text="t('fw.cdn.tunnel_warn')">{{ t('fw.cdn.tunnel') }}</HintLabel>
+    <HintLabel :text="t('fw.cdn.scope')">{{ t('fw.cdn.title') }}</HintLabel>
     <n-collapse style="margin: 8px 0 12px">
       <n-collapse-item name="cf">
         <template #header>
@@ -81,9 +82,10 @@ async function save() {
     <b>{{ t('fw.cdn.other') }}</b>
     <div class="lbl">{{ t('fw.cdn.headers') }}</div>
     <div style="max-width: 640px"><CdnHeaderList v-model="headers" /></div>
-    <n-form-item :label="t('fw.cdn.ranges')"  style="margin-top: 8px">
+    <n-form-item style="margin-top: 8px">
+      <template #label><HintLabel :text="t('fw.cdn.ranges_hint')">{{ t('fw.cdn.ranges') }}</HintLabel></template>
       <n-input v-model:value="ranges" type="textarea" :autosize="{ minRows: 3, maxRows: 10 }" placeholder="203.0.113.0/24&#10;2001:db8::/32" />
-    <template #feedback><HintIcon :text="t('fw.cdn.ranges_hint')" /></template></n-form-item>
+    </n-form-item>
     <n-button type="primary" size="small" :loading="saving" :disabled="!dirty" @click="save">{{ t('common.save') }}</n-button>
   </n-card>
   <TaskModal :task-id="task?.id ?? null" :title="task?.title ?? ''" @close="task = null" @done="task = null" />

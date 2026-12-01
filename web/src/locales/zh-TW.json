@@ -230,7 +230,8 @@
     },
     "monitor": {
       "invalid_date_range": "日期範圍無效：請選擇最近 30 日內最多 30 日，且不可選擇未來日期",
-      "invalid_path": "請求路徑無效"
+      "invalid_path": "請求路徑無效",
+      "invalid_filter": "請選擇有效國家或 HTTP 狀態碼"
     },
     "common": {
       "bad_request": "請求格式錯誤",

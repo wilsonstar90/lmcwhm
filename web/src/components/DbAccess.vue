@@ -69,14 +69,15 @@ async function save() {
   <n-modal :show="!!db" @update:show="(v: boolean) => !v && emit('close')">
     <n-card v-if="db" :title="`${t('dba.title')} · ${db.name}`" style="width: min(520px, calc(100vw - 24px))" closable @close="emit('close')">
       <n-form label-placement="top">
-        <n-form-item :label="t('dba.mode')">
+        <n-form-item>
+          <template #label><HintLabel :text="t(`dba.explain_${mode}`, { port: db.port, engine })">{{ t('dba.mode') }}</HintLabel></template>
           <n-select v-model:value="mode" :options="modeOptions" />
         </n-form-item>
-        <n-form-item v-if="mode === 'ips'" :label="t('dba.ip_list')" >
+        <n-form-item v-if="mode === 'ips'">
+          <template #label><HintLabel :text="t('dba.ip_hint')">{{ t('dba.ip_list') }}</HintLabel></template>
           <n-input v-model:value="ipsText" type="textarea" :autosize="{ minRows: 3, maxRows: 8 }" placeholder="203.0.113.7&#10;2001:db8::7&#10;10.0.0.0/24" />
-        <template #feedback><HintIcon :text="t('dba.ip_hint')" /></template></n-form-item>
+        </n-form-item>
       </n-form>
-      <HintIcon><p class="hint">{{ t(`dba.explain_${mode}`, { port: db.port, engine }) }}</p></HintIcon>
       <n-alert v-if="mode !== 'local' && (!fw.available || !fw.enabled)" type="warning" :show-icon="false" class="gap">
         {{ t('dba.fw_off') }}
         <n-button text type="primary" @click="emit('close'); router.push({ path: '/security', query: { tab: 'firewall' } })">{{ t('dba.fw_open') }} <Icon name="arrow-right" /></n-button>

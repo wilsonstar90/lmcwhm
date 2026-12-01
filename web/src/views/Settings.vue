@@ -186,9 +186,10 @@ const unauthOptions = [404, 403, 401, 400, 408, 416, 444].map((c) => ({ label: t
           <n-form-item :label="t('settings.alias')">
             <n-input v-model:value="form.panel_alias" />
           </n-form-item>
-          <n-form-item :label="t('settings.port')" >
+          <n-form-item>
+            <template #label><HintLabel :text="t('settings.port_hint')">{{ t('settings.port') }}</HintLabel></template>
             <n-input-number v-model:value="form.panel_port" :min="1" :max="65535" style="width: 200px" />
-          <template #feedback><HintIcon :text="t('settings.port_hint')" /></template></n-form-item>
+          </n-form-item>
           <n-form-item :label="t('settings.ipv6')">
             <n-switch v-model:value="form.listen_ipv6" />
           </n-form-item>
@@ -209,15 +210,18 @@ const unauthOptions = [404, 403, 401, 400, 408, 416, 444].map((c) => ({ label: t
           <n-form-item :label="t('settings.session_timeout')">
             <n-input-number v-model:value="form.session_timeout" :min="300" :step="3600" style="width: 200px" />
           </n-form-item>
-          <n-form-item :label="t('settings.site_root')" >
+          <n-form-item>
+            <template #label><HintLabel :text="t('settings.site_root_hint')">{{ t('settings.site_root') }}</HintLabel></template>
             <PathInput v-model:value="form.site_root" placeholder="/www/wwwroot" />
-          <template #feedback><HintIcon :text="t('settings.site_root_hint')" /></template></n-form-item>
-          <n-form-item :label="t('settings.backup_dir')" >
+          </n-form-item>
+          <n-form-item>
+            <template #label><HintLabel :text="t('settings.backup_dir_hint')">{{ t('settings.backup_dir') }}</HintLabel></template>
             <PathInput v-model:value="form.backup_dir" placeholder="/opt/lmcwhm/backup" />
-          <template #feedback><HintIcon :text="t('settings.backup_dir_hint')" /></template></n-form-item>
-          <n-form-item :label="t('grpc.setting')" >
+          </n-form-item>
+          <n-form-item>
+            <template #label><HintLabel :text="t('grpc.setting_hint')">{{ t('grpc.setting') }}</HintLabel></template>
             <n-switch v-model:value="form.site_grpc" />
-          <template #feedback><HintIcon :text="t('grpc.setting_hint')" /></template></n-form-item>
+          </n-form-item>
           <details class="grpc-impact">
             <summary>{{ t('grpc.impact_title') }}</summary>
             <ul>
@@ -233,18 +237,22 @@ const unauthOptions = [404, 403, 401, 400, 408, 416, 444].map((c) => ({ label: t
       <n-space vertical :size="16">
         <n-card size="small">
           <n-form label-placement="top" style="max-width: 560px">
-            <n-form-item :label="t('settings.entry')" >
+            <n-form-item>
+              <template #label><HintLabel :text="t('settings.entry_hint')">{{ t('settings.entry') }}</HintLabel></template>
               <n-input v-model:value="form.security_entry" placeholder="/console" />
-            <template #feedback><HintIcon :text="t('settings.entry_hint')" /></template></n-form-item>
-            <n-form-item :label="t('settings.unauth_status')" >
+            </n-form-item>
+            <n-form-item>
+              <template #label><HintLabel :text="t('settings.unauth_hint')">{{ t('settings.unauth_status') }}</HintLabel></template>
               <n-select v-model:value="form.unauth_status" :options="unauthOptions" style="max-width: 320px" />
-            <template #feedback><HintIcon :text="t('settings.unauth_hint')" /></template></n-form-item>
-            <n-form-item :label="t('settings.bind_domain')" >
+            </n-form-item>
+            <n-form-item>
+              <template #label><HintLabel :text="t('settings.bind_domain_hint')">{{ t('settings.bind_domain') }}</HintLabel></template>
               <n-input v-model:value="form.bind_domain" placeholder="panel.example.com" />
-            <template #feedback><HintIcon :text="t('settings.bind_domain_hint')" /></template></n-form-item>
-            <n-form-item :label="t('settings.allowed_ips')" >
+            </n-form-item>
+            <n-form-item>
+              <template #label><HintLabel :text="t('settings.allowed_ips_hint')">{{ t('settings.allowed_ips') }}</HintLabel></template>
               <n-input v-model:value="ipsText" type="textarea" :rows="4" placeholder="203.0.113.10&#10;2001:db8::/32" />
-            <template #feedback><HintIcon :text="t('settings.allowed_ips_hint')" /></template></n-form-item>
+            </n-form-item>
             <n-form-item :label="t('settings.basic_auth_user')">
               <n-input v-model:value="form.basic_auth_user" />
             </n-form-item>
@@ -292,7 +300,8 @@ const unauthOptions = [404, 403, 401, 400, 408, 416, 444].map((c) => ({ label: t
     <n-tab-pane v-if="form" name="ssl" :tab="t('settings.tab_ssl')">
       <n-card size="small">
         <n-form label-placement="top" style="max-width: 640px">
-          <n-form-item :label="t('settings.ssl_mode')">
+          <n-form-item>
+            <template #label><HintLabel :text="t('settings.ssl_acme_note')">{{ t('settings.ssl_mode') }}</HintLabel></template>
             <n-radio-group v-model:value="sslMode">
               <n-space>
                 <n-radio value="selfsigned">{{ t('settings.ssl_selfsigned') }}</n-radio>
@@ -301,7 +310,6 @@ const unauthOptions = [404, 403, 401, 400, 408, 416, 444].map((c) => ({ label: t
               </n-space>
             </n-radio-group>
           </n-form-item>
-          <HintIcon><n-alert type="info" :show-icon="false" style="margin-bottom: 16px">{{ t('settings.ssl_acme_note') }}</n-alert></HintIcon>
           <template v-if="sslMode === 'custom'">
             <n-form-item :label="t('settings.ssl_cert')">
               <n-input v-model:value="certPem" type="textarea" :rows="6" placeholder="-----BEGIN CERTIFICATE-----" />

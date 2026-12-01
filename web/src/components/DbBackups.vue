@@ -120,6 +120,7 @@ const columns = computed<DataTableColumns<Rec>>(() => [
   <n-modal :show="!!db" @update:show="(v: boolean) => !v && emit('close')">
     <n-card v-if="db" :title="t('dbb.title', { name: db.name })" style="width: min(880px, calc(100vw - 24px))" closable @close="emit('close')">
       <n-space justify="space-between" align="center" style="margin-bottom: 12px">
+        <HintIcon><p class="note">• {{ t('dbb.cron_hint') }} <a class="link" @click="router.push({ name: 'cron' }); emit('close')">{{ t('dbb.cron_link') }} <Icon name="arrow-right" /></a></p></HintIcon>
         <n-button-group>
           <n-button type="primary" @click="run()">{{ t('dbb.backup') }}</n-button>
           <n-dropdown v-if="destOptions.length > 1" :options="destOptions" trigger="click" @select="run">
@@ -145,7 +146,6 @@ const columns = computed<DataTableColumns<Rec>>(() => [
         :max-height="420"
         :pagination="items.length > 20 ? { pageSize: 20 } : false"
       />
-      <HintIcon><p class="note">• {{ t('dbb.cron_hint') }} <a class="link" @click="router.push({ name: 'cron' }); emit('close')">{{ t('dbb.cron_link') }} <Icon name="arrow-right" /></a></p></HintIcon>
     </n-card>
   </n-modal>
 </template>

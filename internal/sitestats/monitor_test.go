@@ -165,6 +165,45 @@ func TestMonitorRange(t *testing.T) {
 	}
 }
 
+func TestRequestActivity(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "panel.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	loc := time.UTC
+	now := time.Date(2026, 11, 29, 12, 30, 0, 0, loc)
+	sv := New(st, dir, loc)
+	sv.Sites = func(context.Context) []string { return []string{"a.com"} }
+	sv.Geo = func(ip string) IPInfo {
+		if ip == "203.0.113.2" {
+			return IPInfo{IP: ip, Country: "JP"}
+		}
+		return IPInfo{IP: ip, Country: "HK"}
+	}
+	body := timedLine(now.Add(-time.Minute), "203.0.113.1", "/blocked", 403, "Mozilla", 0.1) +
+		timedLine(now.Add(-time.Minute), "203.0.113.1", "/blocked", 403, "Mozilla", 0.1) +
+		timedLine(now.Add(-time.Minute), "203.0.113.1", "/ok", 200, "Mozilla", 0.1) +
+		timedLine(now.Add(-time.Minute), "203.0.113.2", "/other", 403, "Mozilla", 0.1)
+	if err := os.WriteFile(filepath.Join(dir, "a.com.log"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	groups := sv.RequestActivity(ctx, "", "", 403, time.Time{}, time.Time{}, 100)
+	if len(groups) != 2 || groups[0].IP != "203.0.113.1" || groups[0].Hits != 2 || groups[0].Blocked != 2 {
+		t.Fatalf("status groups: %+v", groups)
+	}
+	country := sv.RequestActivity(ctx, "", "JP", 403, time.Time{}, time.Time{}, 100)
+	if len(country) != 1 || country[0].IP != "203.0.113.2" || country[0].Path != "/other" {
+		t.Fatalf("country groups: %+v", country)
+	}
+	none := sv.RequestActivity(ctx, "", "", 403, now.Add(time.Hour), time.Time{}, 100)
+	if len(none) != 0 {
+		t.Fatalf("future range: %+v", none)
+	}
+}
+
 func BenchmarkIngest(b *testing.B) {
 	dir := b.TempDir()
 	st, err := store.Open(filepath.Join(dir, "panel.db"))

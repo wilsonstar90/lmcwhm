@@ -50,20 +50,22 @@ const unchanged = computed(() =>
         </label>
       </n-radio-group>
       <template v-if="c.build_mode === 'source'">
-        <HintIcon><n-alert type="warning" :show-icon="false" style="margin: 10px 0">{{ t('bm.warn') }}</n-alert></HintIcon>
+        <HintLabel :text="t('bm.warn')">{{ t('bm.source') }}</HintLabel>
         <n-collapse :default-expanded-names="current?.build_args || current?.build_cflags ? ['adv'] : []">
           <n-collapse-item :title="t('bm.advanced')" name="adv">
-            <HintIcon><p class="hint">{{ t('bm.defaults') }} <code>{{ info?.defaults }}</code></p></HintIcon>
-            <n-form-item :label="t('bm.args')"  :validation-status="bad(c.build_args) ? 'error' : undefined">
+            <HintLabel :text="`${t('bm.defaults')} ${info?.defaults ?? ''}`">{{ t('bm.advanced') }}</HintLabel>
+            <n-form-item :validation-status="bad(c.build_args) ? 'error' : undefined">
+              <template #label><HintLabel :text="t('bm.args_hint')">{{ t('bm.args') }}</HintLabel></template>
               <n-input v-model:value="c.build_args" placeholder="--enable-xxx --with-yyy" />
-            <template #feedback><HintIcon :text="t('bm.args_hint')" /></template></n-form-item>
-            <n-form-item label="CFLAGS"  :validation-status="bad(c.build_cflags) ? 'error' : undefined">
+            </n-form-item>
+            <n-form-item :validation-status="bad(c.build_cflags) ? 'error' : undefined">
+              <template #label><HintLabel :text="t('bm.cflags_hint')">CFLAGS</HintLabel></template>
               <n-input v-model:value="c.build_cflags" placeholder="-O2 -march=native" />
-            <template #feedback><HintIcon :text="t('bm.cflags_hint')" /></template></n-form-item>
+            </n-form-item>
           </n-collapse-item>
         </n-collapse>
       </template>
-      <HintIcon v-if="current"><p class="hint">{{ t('bm.switch_hint') }}</p></HintIcon>
+      <HintLabel v-if="current" :text="t('bm.switch_hint')">{{ t('bm.switch') }}</HintLabel>
       <template #footer>
         <n-space justify="end">
           <n-button @click="emit('close')">{{ t('common.cancel') }}</n-button>

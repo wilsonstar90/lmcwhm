@@ -269,15 +269,17 @@ const columns: DataTableColumns<Database> = [
         <n-form-item :label="t('db.engine')">
           <n-select v-model:value="f.app_id" :options="engineOptions" />
         </n-form-item>
-        <n-form-item :label="t('db.name')" >
+        <n-form-item>
+          <template #label><HintLabel :text="t('db.name_hint')">{{ t('db.name') }}</HintLabel></template>
           <n-input v-model:value="f.name" placeholder="wordpress" />
-        <template #feedback><HintIcon :text="t('db.name_hint')" /></template></n-form-item>
+        </n-form-item>
         <n-form-item :label="t('db.username')">
           <n-input v-model:value="f.username" :placeholder="f.name || t('db.same_as_name')" />
         </n-form-item>
-        <n-form-item :label="t('db.password')" >
+        <n-form-item>
+          <template #label><HintLabel :text="t('db.password_hint')">{{ t('db.password') }}</HintLabel></template>
           <n-input v-model:value="f.password" :placeholder="t('db.generate')" />
-        <template #feedback><HintIcon :text="t('db.password_hint')" /></template></n-form-item>
+        </n-form-item>
         <n-form-item :label="t('site.remark')">
           <n-input v-model:value="f.remark" />
         </n-form-item>

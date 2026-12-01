@@ -111,7 +111,7 @@ const columns = computed<DataTableColumns<Table>>(() => [
   <n-modal :show="!!db" @update:show="(v: boolean) => !v && emit('close')">
     <n-card v-if="db" :title="t('dbt.title', { name: db.name })" style="width: min(1120px, calc(100vw - 24px))" closable @close="emit('close')">
       <div class="head">
-        <span>{{ t('dbt.summary', { name: db.name, size: bytes(size) }) }}</span>
+        <span>{{ t('dbt.summary', { name: db.name, size: bytes(size) }) }} <HintIcon><ul class="notes"><li>{{ t('dbt.note_optimize') }}</li><li>{{ t('dbt.note_repair') }}</li><li>{{ t('dbt.note_engine') }}</li><li>{{ t('dbt.note_size') }}</li></ul></HintIcon></span>
         <n-button size="small" :loading="loading" @click="load">{{ t('common.refresh') }}</n-button>
       </div>
       <n-data-table
@@ -124,12 +124,6 @@ const columns = computed<DataTableColumns<Table>>(() => [
           {{ checked.length ? t('dbt.bulk_run_n', { n: checked.length }) : t('dbt.bulk_run') }}
         </n-button>
       </n-space>
-      <HintIcon><ul class="notes">
-        <li>{{ t('dbt.note_optimize') }}</li>
-        <li>{{ t('dbt.note_repair') }}</li>
-        <li>{{ t('dbt.note_engine') }}</li>
-        <li>{{ t('dbt.note_size') }}</li>
-      </ul></HintIcon>
     </n-card>
   </n-modal>
 </template>

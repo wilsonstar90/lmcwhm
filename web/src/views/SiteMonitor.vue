@@ -13,6 +13,7 @@ import LineChart from '../components/LineChart.vue'
 import IpGeo from '../components/IpGeo.vue'
 import DetailDrawer, { type DetailRow } from '../components/DetailDrawer.vue'
 import IpActivity from '../components/IpActivity.vue'
+import RequestActivity from '../components/RequestActivity.vue'
 
 interface Site { id: number; domain: string; type: string; stopped: boolean; passthrough: boolean; log_available: boolean }
 interface Point {
@@ -144,6 +145,15 @@ function openPathIP(ip: string) {
   selectedPath.value = ''
   selectedIP.value = ip
 }
+const activity = ref<{ kind: 'country' | 'status'; key: string } | null>(null)
+const activityTitle = computed(() => {
+  if (!activity.value) return ''
+  return activity.value.kind === 'status' ? `${t('common.status')} ${activity.value.key}` : activity.value.key === '??' ? t('stats.unknown') : `${flag(activity.value.key)} ${countryName(activity.value.key, locale.value)}`
+})
+function openActivityIP(ip: string) {
+  activity.value = null
+  selectedIP.value = ip
+}
 async function poll() {
   try {
     live.value = await get<Live>(`/sitemonitor/live?domain=${encodeURIComponent(domain.value)}`)
@@ -232,7 +242,8 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
 </script>
 
 <template>
-  <n-card size="small" :title="t('smon.title')">
+  <n-card size="small">
+    <template #header><HintLabel :text="t('smon.intro')">{{ t('smon.title') }}</HintLabel></template>
     <template #header-extra>
       <n-space :size="8">
         <n-button size="small" quaternary @click="router.push({ name: 'security', query: { tab: 'overview' } })">{{ t('smon.firewall') }}</n-button>
@@ -252,7 +263,6 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
         />
         <n-button size="small" :loading="loading" @click="load">{{ t('common.refresh') }}</n-button>
       </n-space>
-      <HintIcon><n-alert type="default" :show-icon="false">{{ t('smon.intro') }}</n-alert></HintIcon>
       <n-alert v-if="error" type="error" :show-icon="false">{{ error }}</n-alert>
       <n-spin :show="loading && !rep">
         <template v-if="rep">
@@ -271,8 +281,8 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
             <n-tabs v-model:value="tab" type="line" size="small">
               <n-tab-pane name="url" :tab="t('stats.top_urls')"><n-data-table size="small" :columns="urlCols" :data="rep.top.url ?? []" :scroll-x="800" :row-props="(x: Top) => ({ style: 'cursor:pointer', onClick: () => openPath(x.key) })" /></n-tab-pane>
               <n-tab-pane name="ip" :tab="t('stats.top_ips')"><n-data-table size="small" :columns="ipCols" :data="rep.top.ip ?? []" :scroll-x="800" :row-props="(x: Top) => ({ style: 'cursor:pointer', onClick: () => rowClick(x.key) })" /></n-tab-pane>
-              <n-tab-pane name="country" :tab="t('stats.countries')"><n-data-table size="small" :columns="countryCols" :data="rep.countries" /></n-tab-pane>
-              <n-tab-pane name="status" :tab="t('stats.status')"><n-data-table size="small" :columns="simpleCols" :data="rep.top.status ?? []" /></n-tab-pane>
+              <n-tab-pane name="country" :tab="t('stats.countries')"><n-data-table size="small" :columns="countryCols" :data="rep.countries" :row-props="(x: Top) => ({ style: 'cursor:pointer', onClick: () => (activity = { kind: 'country', key: x.key }) })" /></n-tab-pane>
+              <n-tab-pane name="status" :tab="t('stats.status')"><n-data-table size="small" :columns="simpleCols" :data="rep.top.status ?? []" :row-props="(x: Top) => ({ style: 'cursor:pointer', onClick: () => (activity = { kind: 'status', key: x.key }) })" /></n-tab-pane>
               <n-tab-pane name="ref" :tab="t('stats.referrers')"><n-data-table size="small" :columns="simpleCols" :data="rep.top.ref ?? []" /></n-tab-pane>
               <n-tab-pane name="spider" :tab="t('stats.spiders')"><n-data-table size="small" :columns="simpleCols" :data="rep.top.spider ?? []" /></n-tab-pane>
               <n-tab-pane name="bots" :tab="t('smon.bot_ips')"><n-data-table size="small" :columns="botCols" :data="rep.bots" :scroll-x="900" :row-props="(x: Bot) => ({ style: 'cursor:pointer', onClick: () => botRowClick(x) })" /></n-tab-pane>
@@ -287,7 +297,7 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
   </n-card>
   <DetailDrawer :show="!!selectedPath" :title="t('smon.path_detail')" :rows="pathRows" :width="960" @close="selectedPath = ''">
     <n-space vertical :size="16" class="path-detail">
-      <HintIcon><n-alert type="default" :show-icon="false">{{ t('smon.path_raw_hint') }}</n-alert></HintIcon>
+      <HintLabel :text="t('smon.path_raw_hint')">{{ t('smon.path_requests') }}</HintLabel>
       <n-alert v-if="pathError" type="error" :show-icon="false">{{ pathError }}</n-alert>
       <n-spin :show="pathLoading">
         <template v-if="pathDetail">
@@ -303,6 +313,12 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
         </template>
       </n-spin>
     </n-space>
+  </DetailDrawer>
+  <DetailDrawer :show="!!activity" :title="activityTitle" :rows="[]" :width="960" @close="activity = null">
+    <RequestActivity
+      v-if="activity" :kind="activity.kind" :value="activity.key" endpoint="/sitemonitor/activity" :domain="domain" :day="days"
+      :from="dateRange ? dateStamp(dateRange[0]) : ''" :to="dateRange ? dateStamp(dateRange[1]) : ''" @ip="openActivityIP"
+    />
   </DetailDrawer>
   <DetailDrawer :show="!!selectedIP" :title="selectedIP" :rows="ipRows" :width="760" @close="selectedIP = ''">
     <IpActivity v-if="selectedIP" :ip="selectedIP" endpoint="/sitemonitor/ip" />

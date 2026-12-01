@@ -56,7 +56,7 @@ function hTag(action: string, status: number) {
     <n-spin :show="loading">
       <n-alert v-if="error" type="error" :show-icon="false">{{ error }}</n-alert>
       <template v-else-if="data">
-        <div class="ip"><IpGeo :ip="ip" /></div>
+        <div class="ip"><IpGeo :ip="ip" detailed /></div>
         <div class="stats">
           <div><span>{{ t('smon.requests') }}</span><b>{{ data.activity.summary.hits.toLocaleString(locale) }}</b></div>
           <div><span>{{ t('stats.traffic') }}</span><b>{{ bytes(data.activity.summary.bytes) }}</b></div>

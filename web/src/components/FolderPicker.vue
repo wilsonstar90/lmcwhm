@@ -158,11 +158,10 @@ const rowProps = (x: FileEntry) => ({
           :max-height="380" class="list"
         />
       </div>
-      <HintIcon><p class="hint">{{ fileMode ? t('fp.hint_file') : t('fp.hint') }}</p></HintIcon>
       <template #footer>
         <n-space justify="space-between" align="center" :wrap="false">
           <n-space align="center" :wrap="false">
-            <span class="label">{{ fileMode ? t('fp.chosen_file') : t('fp.chosen') }}</span>
+            <span class="label">{{ fileMode ? t('fp.chosen_file') : t('fp.chosen') }} <HintIcon :text="fileMode ? t('fp.hint_file') : t('fp.hint')" /></span>
             <n-input v-model:value="chosen" size="small" style="width: min(420px, 50vw)" />
           </n-space>
           <n-space>
