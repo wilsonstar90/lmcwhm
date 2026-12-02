@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { NAlert } from 'naive-ui'
 import { get } from '../api/client'
+import { count } from '../format'
 import type { DockerOverview, WebConfig, WebStatus } from '../api/types'
 import DockerContainers from '../components/DockerContainers.vue'
 import DockerCompose from '../components/DockerCompose.vue'
@@ -64,12 +65,12 @@ const tiles = computed<Tile[]>(() => {
   const dash = { value: '—', sub: '', on: false }
   if (!v) return sections.map((key) => ({ key, ...dash }))
   return [
-    { key: 'containers', value: `${v.containers.running} / ${v.containers.total}`, sub: t('docker.ov.disk', { size: v.containers.size || '0B' }), on: v.containers.running > 0 },
-    { key: 'compose', value: String(v.compose.total), sub: t('docker.ov.running', { n: v.compose.running }), on: v.compose.running > 0 },
-    { key: 'images', value: String(v.images.total), sub: v.images.size || '0B', on: v.images.total > 0 },
-    { key: 'networks', value: String(v.networks.total), sub: t('docker.ov.networks'), on: v.networks.total > 0 },
-    { key: 'volumes', value: String(v.volumes.total), sub: v.volumes.size || '0B', on: v.volumes.total > 0 },
-    { key: 'registries', value: String(v.registries.total), sub: t('docker.ov.logged_in'), on: v.registries.total > 0 },
+    { key: 'containers', value: `${count(v.containers.running)} / ${count(v.containers.total)}`, sub: t('docker.ov.disk', { size: v.containers.size || '0B' }), on: v.containers.running > 0 },
+    { key: 'compose', value: count(v.compose.total), sub: t('docker.ov.running', { n: count(v.compose.running) }), on: v.compose.running > 0 },
+    { key: 'images', value: count(v.images.total), sub: v.images.size || '0B', on: v.images.total > 0 },
+    { key: 'networks', value: count(v.networks.total), sub: t('docker.ov.networks'), on: v.networks.total > 0 },
+    { key: 'volumes', value: count(v.volumes.total), sub: v.volumes.size || '0B', on: v.volumes.total > 0 },
+    { key: 'registries', value: count(v.registries.total), sub: t('docker.ov.logged_in'), on: v.registries.total > 0 },
   ]
 })
 </script>

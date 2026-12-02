@@ -107,6 +107,9 @@ type Service struct {
 	// entry or the enabled switch changes: the edge proxy blocks by the
 	// visitor's real address too (behind a CDN the TCP source is the CDN).
 	OnListsChanged func()
+	// OnWAFBlock reports a newly recorded WAF-triggered block not already covered by
+	// an active block entry. Called after the write/apply succeeds, outside locks.
+	OnWAFBlock func(context.Context, IP)
 	// Self overrides the server's own addresses (tests); nil reads the interfaces.
 	Self func() []netip.Prefix
 	// Guarded lists the database ports published for remote access: only
@@ -459,6 +462,16 @@ func (sv *Service) IPs(ctx context.Context, list string) ([]IP, error) {
 // AddIP blocks or allows an address / CIDR; ttl 0 is permanent. A temporary
 // block is also pushed into the live ruleset without a full reload.
 func (sv *Service) AddIP(ctx context.Context, ip, list string, ttl time.Duration, source, remark string) (IP, error) {
+	return sv.addIP(ctx, ip, list, ttl, source, remark, false)
+}
+
+// AddWAFBan records a WAF-triggered automatic ban. Source metadata comes from
+// the security-event service, never from parsing a human-readable remark.
+func (sv *Service) AddWAFBan(ctx context.Context, ip string, ttl time.Duration, remark string) (IP, error) {
+	return sv.addIP(ctx, ip, "block", ttl, "autoban", remark, true)
+}
+
+func (sv *Service) addIP(ctx context.Context, ip, list string, ttl time.Duration, source, remark string, waf bool) (IP, error) {
 	pfx, norm, err := NormIP(ip)
 	if err != nil {
 		return IP{}, err
@@ -477,7 +490,13 @@ func (sv *Service) AddIP(ctx context.Context, ip, list string, ttl time.Duration
 	if ttl > 0 {
 		x.ExpiresAt = time.Now().Add(ttl).Unix()
 	}
-	res, err := sv.st.DB.ExecContext(ctx, `INSERT INTO fw_ips(ip, list, source, remark, expires_at, created_at) VALUES(?,?,?,?,?,?)
+	tx, err := sv.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return x, err
+	}
+	defer tx.Rollback()
+	novel := sv.newWAFBlock(ctx, tx, pfx, waf)
+	res, err := tx.ExecContext(ctx, `INSERT INTO fw_ips(ip, list, source, remark, expires_at, created_at) VALUES(?,?,?,?,?,?)
 		ON CONFLICT(ip, list) DO UPDATE SET source=excluded.source, remark=excluded.remark, expires_at=excluded.expires_at
 		WHERE excluded.source = 'manual' OR fw_ips.source != 'manual'`, // an automatic block never replaces a manual one
 		x.IP, x.List, x.Source, x.Remark, x.ExpiresAt, x.CreatedAt)
@@ -485,6 +504,10 @@ func (sv *Service) AddIP(ctx context.Context, ip, list string, ttl time.Duration
 		return x, err
 	}
 	x.ID, _ = res.LastInsertId()
+	written, _ := res.RowsAffected()
+	if err := tx.Commit(); err != nil {
+		return x, err
+	}
 	c, _ := sv.Config(ctx)
 	if c.Enabled && sv.Available() {
 		if list == "block" && ttl > 0 && pfx.IsSingleIP() && !(source == "manual" && sv.insideAllow(ctx, pfx)) {
@@ -507,6 +530,9 @@ func (sv *Service) AddIP(ctx context.Context, ip, list string, ttl time.Duration
 	}
 	if source == "manual" && ttl == 0 {
 		sv.blocksChanged()
+	}
+	if novel && written > 0 {
+		sv.OnWAFBlock(ctx, x)
 	}
 	return x, nil
 }

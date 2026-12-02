@@ -96,7 +96,7 @@ type Service struct {
 	SiteOf func(ctx context.Context) func(host string) string
 	// Ban blocks an address for ttl (auto-ban); Exempt reports addresses
 	// never to ban (the allow list, the server's own, trusted ranges).
-	Ban    func(ctx context.Context, ip string, ttl time.Duration, remark string) error
+	Ban    func(ctx context.Context, ip string, ttl time.Duration, remark, source string) error
 	Exempt func(ctx context.Context, ip string) bool
 	now    func() time.Time
 	mu     sync.Mutex

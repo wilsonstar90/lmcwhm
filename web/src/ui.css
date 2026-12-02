@@ -342,7 +342,11 @@ pre,
 :is(.mobile-ui, .tablet-ui) :is(.n-input, .n-select, .n-input-number, .n-date-picker, .n-time-picker) { max-width: 100%; min-width: 0; }
 :is(.mobile-ui, .tablet-ui) .n-card > :is(.n-card-header, .n-card-content, .n-card__footer) { min-width: 0; }
 :is(.mobile-ui, .tablet-ui) .n-space > div { max-width: 100%; min-width: 0; }
-:is(.mobile-ui, .tablet-ui) :is(input, textarea, select) { font-size: 16px; }
+/* Native and nested-provider fields must keep the same readable text size.
+   Component selectors otherwise override this and trigger iOS focus zoom. */
+:is(.mobile-ui, .tablet-ui) :is(input, textarea, select, [contenteditable="true"]) {
+  font-size: max(16px, 1em) !important;
+}
 :is(.mobile-ui, .tablet-ui) .n-checkbox { min-height: 44px; align-items: center; }
 :is(.mobile-ui, .tablet-ui) .n-dropdown-option-body { min-height: 44px; }
 .mobile-ui .n-card-header { gap: 8px; flex-wrap: wrap; }
@@ -358,8 +362,31 @@ pre,
 .n-drawer .n-drawer-body-content-wrapper { min-width: 0; overflow-wrap: anywhere; }
 .n-drawer .n-drawer-header, .n-drawer .n-drawer-footer, .n-drawer .n-drawer-body-content-wrapper { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
 
-:is(.mobile-ui, .tablet-ui) .n-modal .n-card-header { padding-right: 64px; }
-:is(.mobile-ui, .tablet-ui) .n-modal .n-card-header__close { width: 44px; height: 44px; top: 12px; right: 12px; }
-:is(.mobile-ui, .tablet-ui) .n-dialog__close { width: 44px; height: 44px; }
+/* Anchor the larger touch close target to the header, not its flex slot. */
+.n-modal .n-card-header {
+  position: relative;
+  min-height: 68px;
+  padding-right: 68px;
+}
+.n-modal .n-card-header__main { overflow-wrap: anywhere; }
+.n-modal .n-card-header__close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+}
+.n-dialog.n-dialog--closable .n-dialog__close {
+  top: 12px;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+}
+.n-dialog--closable .n-dialog__title {
+  min-height: 44px;
+  padding-right: 56px;
+}
 
 .n-data-table .pid-cell { white-space: nowrap; font-variant-numeric: tabular-nums; }

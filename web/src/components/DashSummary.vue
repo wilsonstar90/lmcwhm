@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { NButton, NCard, NGi, NGrid, NProgress, NSpace, NTag } from 'naive-ui'
 import { get } from '../api/client'
-import { bytes, datetime } from '../format'
+import { bytes, datetime, count } from '../format'
 import AiButton from './AiButton.vue'
 import { Icon, menuIcon } from './icons'
 
@@ -34,12 +34,12 @@ const fixRoute: Record<string, string> = {
 const tiles = computed(() => {
   const x = s.value!
   return [
-    { label: t('menu.website'), value: x.sites, sub: x.sites_stopped ? t('dash.stopped', { n: x.sites_stopped }) : '', to: 'website' },
+    { label: t('menu.website'), value: x.sites, sub: x.sites_stopped ? t('dash.stopped', { n: count(x.sites_stopped) }) : '', to: 'website' },
     { label: t('menu.database'), value: x.databases, sub: '', to: 'database' },
-    { label: t('menu.docker'), value: `${x.running} / ${x.containers}`, sub: t('dash.running'), to: 'docker' },
-    { label: t('menu.cron'), value: x.cron_jobs, sub: x.cron_failed ? t('dash.failed', { n: x.cron_failed }) : '', to: 'cron', bad: x.cron_failed > 0 },
-    { label: t('menu.processes'), value: x.processes, sub: x.procs_down ? t('dash.down', { n: x.procs_down }) : '', to: 'processes', bad: x.procs_down > 0 },
-    { label: t('menu.uptime'), value: x.probes, sub: x.probes_down ? t('dash.down', { n: x.probes_down }) : '', to: 'uptime', bad: x.probes_down > 0 },
+    { label: t('menu.docker'), value: `${count(x.running)} / ${count(x.containers)}`, sub: t('dash.running'), to: 'docker' },
+    { label: t('menu.cron'), value: x.cron_jobs, sub: x.cron_failed ? t('dash.failed', { n: count(x.cron_failed) }) : '', to: 'cron', bad: x.cron_failed > 0 },
+    { label: t('menu.processes'), value: x.processes, sub: x.procs_down ? t('dash.down', { n: count(x.procs_down) }) : '', to: 'processes', bad: x.procs_down > 0 },
+    { label: t('menu.uptime'), value: x.probes, sub: x.probes_down ? t('dash.down', { n: count(x.probes_down) }) : '', to: 'uptime', bad: x.probes_down > 0 },
     { label: t('menu.backup'), value: x.backups, sub: x.last_backup ? datetime(x.last_backup, locale.value) : t('dash.never'), to: 'backup' },
     { label: t('dash.today'), value: `${x.pv.toLocaleString(locale.value)} PV`, sub: `${x.uv.toLocaleString(locale.value)} UV · ${bytes(x.bandwidth)}`, to: 'website' },
     { label: t('dash.blocked'), value: x.blocked_ips, sub: '', to: 'security' },
@@ -56,7 +56,7 @@ const levelType = (l: string) => (l === 'critical' ? 'error' : l === 'warning' ?
       <n-gi v-for="x in tiles" :key="x.label">
         <n-card size="small" hoverable class="tile" role="link" tabindex="0" @click="router.push({ name: x.to })" @keydown.enter="router.push({ name: x.to })" @keydown.space.prevent="router.push({ name: x.to })">
           <div class="tile-head"><span class="label">{{ x.label }}</span><span class="tile-icon"><Icon :name="menuIcon[x.to]" :size="18" /></span></div>
-          <div :class="['value', { bad: x.bad }]">{{ x.value }}</div>
+          <div :class="['value', { bad: x.bad }]">{{ typeof x.value === 'number' ? count(x.value) : x.value }}</div>
           <div class="sub">{{ x.sub || ' ' }}</div>
         </n-card>
       </n-gi>

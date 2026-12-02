@@ -437,6 +437,7 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
   cursor: pointer;
   border-radius: 4px;
 }
+.win.narrow .titlebar button, .mobile-ui .titlebar button, .tablet-ui .titlebar button { width: 44px; height: 44px; }
 .titlebar button:hover {
   background: var(--fe-hover);
 }

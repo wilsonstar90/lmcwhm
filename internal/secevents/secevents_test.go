@@ -29,7 +29,7 @@ func TestCollectQueryAutoBan(t *testing.T) {
 	sv.now = func() time.Time { return now }
 	sv.Sites = func(context.Context) []string { return []string{"a.com"} }
 	var bans []string
-	sv.Ban = func(_ context.Context, ip string, ttl time.Duration, remark string) error {
+	sv.Ban = func(_ context.Context, ip string, ttl time.Duration, remark, source string) error {
 		bans = append(bans, fmt.Sprintf("%s %s %s", ip, ttl, remark))
 		return nil
 	}
@@ -97,5 +97,40 @@ func TestCollectQueryAutoBan(t *testing.T) {
 	}
 	if _, err := sv.SaveAutoBan(ctx, AutoBan{Window: 5, Threshold: 10, BanMinutes: 60, Sources: []string{"ip"}}); err == nil {
 		t.Error("the IP lists as a source accepted")
+	}
+}
+
+func TestAutoBanPassesStructuredTriggerSource(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "p.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	ctx := context.Background()
+	sv := New(st, t.TempDir(), "")
+	now := time.Now()
+	sv.now = func() time.Time { return now }
+	if _, err := sv.SaveAutoBan(ctx, AutoBan{Enabled: true, Window: 5, Threshold: 2, BanMinutes: 60, Sources: []string{"waf", "rule"}}); err != nil {
+		t.Fatal(err)
+	}
+	events := []Event{
+		{IP: "198.51.100.1", Source: "waf", Rule: "942100", Action: "blocked", Time: now.Unix()},
+		{IP: "198.51.100.1", Source: "waf", Rule: "942100", Action: "blocked", Time: now.Unix()},
+		{IP: "198.51.100.2", Source: "rule", Rule: "custom", Action: "blocked", Time: now.Unix()},
+		{IP: "198.51.100.2", Source: "rule", Rule: "custom", Action: "blocked", Time: now.Unix()},
+		{IP: "198.51.100.3", Source: "waf", Rule: "942100", Action: "detected", Time: now.Unix()},
+		{IP: "198.51.100.3", Source: "waf", Rule: "942100", Action: "detected", Time: now.Unix()},
+	}
+	if err := sv.store(ctx, events); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	sv.Ban = func(_ context.Context, ip string, _ time.Duration, remark, source string) error {
+		got[ip] = source
+		return nil
+	}
+	sv.autoBan(ctx, events, nil)
+	if len(got) != 2 || got["198.51.100.1"] != "waf" || got["198.51.100.2"] != "rule" {
+		t.Fatalf("trigger sources: %+v", got)
 	}
 }

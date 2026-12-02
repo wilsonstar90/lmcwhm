@@ -69,8 +69,18 @@ const overrides = computed<GlobalThemeOverrides>(() => {
     heightTiny: portable ? '36px' : '28px', heightSmall: portable ? '42px' : '32px',
     heightMedium: portable ? '44px' : '34px', heightLarge: portable ? '48px' : '40px',
   }
+  // Input sizes are independent of button/tag sizes on touch layouts.
+  const inputSizes = {
+    fontSizeTiny: portable ? '16px' : common.fontSizeTiny,
+    fontSizeSmall: portable ? '16px' : common.fontSizeSmall,
+    fontSizeMedium: common.fontSizeMedium,
+    fontSizeLarge: common.fontSizeLarge,
+  }
   return {
     common,
+    Input: inputSizes,
+    InternalSelection: inputSizes,
+    Dialog: { closeSize: '44px', closeMargin: '12px 12px 0 0', closeMarginIconTop: '12px 12px 0 0' },
     Card: {
       borderRadius: '12px',
       fontSizeSmall: common.fontSizeMedium, fontSizeMedium: common.fontSizeMedium,

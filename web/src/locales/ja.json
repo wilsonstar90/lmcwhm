@@ -362,7 +362,9 @@
     },
     "terminal": {
       "invalid_target": "コンテナが無効です",
-      "invalid_ticket": "ターミナルのセッションが期限切れです。再接続してください"
+      "invalid_ticket": "ターミナルのセッションが期限切れです。再接続してください",
+      "invalid_ssh": "SSH ホスト、ユーザー名、ポートが無効です",
+      "ssh_missing": "パネルサーバーに OpenSSH クライアントがありません"
     },
     "maint": {
       "running": "更新または修復が既に実行中です",
@@ -407,7 +409,8 @@
       "in_allow": "この IP は手動許可リストにあります。先にそちらから削除してください",
       "in_block": "この IP は手動ブロックリストにあります。先にそちらから削除してください",
       "self_server": "サーバー自身の IP です。ブロックするとサイトやコンテナが自分に接続できなくなります",
-      "allowed": "この IP は許可されている（またはサーバー自身の）ため自動ブロックされません"
+      "allowed": "この IP は許可されている（またはサーバー自身の）ため自動ブロックされません",
+      "cloud_read_failed": "{provider} のファイアウォールルールを取得できません。認証情報、リソース ID、読み取り権限を確認してください。"
     },
     "waf": {
       "invalid_settings": "WAF 設定が無効です",
@@ -911,7 +914,10 @@
       "logout": "ログアウト",
       "logout_confirm": "{server} からログアウトしますか？",
       "server_hint": "空欄で Docker Hub"
-    }
+    },
+    "search_button": "コンテナを検索",
+    "hide_search": "検索をクリアして閉じる",
+    "filter_label": "コンテナの状態"
   },
   "files": {
     "name": "名前",
@@ -952,7 +958,28 @@
     "connect": "接続",
     "reconnect": "再接続",
     "disconnect": "切断",
-    "closed": "セッションは終了しました。"
+    "closed": "セッションは終了しました。",
+    "new_local": "ローカルタブを追加",
+    "new_ssh": "リモート SSH",
+    "local_tab": "ローカル端末 {n}",
+    "tabs": "端末タブ",
+    "close_tab": "{name} を閉じて切断",
+    "tabs_hint": "タブの切り替えでは接続を維持します。タブを閉じるか、このページを離れると接続を終了します。",
+    "no_tabs": "ローカルまたは SSH タブを開いて開始します。",
+    "ssh_host": "SSH ホスト／IP",
+    "ssh_port": "SSH ポート",
+    "ssh_user": "SSH ユーザー名",
+    "add_tab": "タブを追加",
+    "verify_ssh": "{user}{'@'}{host}:{port} に接続するにはパネルのパスワードを再入力してください。",
+    "ssh_hint": "SSH はパネルサーバーから接続します。リモートのパスワード、認証コード、新規ホストの指紋確認は端末内で入力します。",
+    "panel_password": "パネルのパスワード",
+    "session": "端末セッション",
+    "status": {
+      "idle": "未接続",
+      "connecting": "接続中",
+      "connected": "接続済み",
+      "closed": "終了"
+    }
   },
   "route": {
     "intro": "443/80 番ポートの各ホスト名とその転送先です。ホスト名は 1 つのサイト・Docker バインド・プロキシにのみ属します。完全一致はワイルドカードより優先され、深いワイルドカードは浅いものより優先されます。",
@@ -1185,7 +1212,22 @@
     "mw_paths": "パス",
     "mw_paths_hint": "サイトルート以下。空ですべてのサイト",
     "mw_clam": "ClamAV でもスキャン（遅い）",
-    "unit_h": "時間"
+    "unit_h": "時間",
+    "period": {
+      "every_second": "毎秒",
+      "every_minute": "毎分",
+      "seconds": "{n} 秒ごと",
+      "minutes": "{n} 分ごと",
+      "seconds_at": "毎分 {values} 秒",
+      "minutes_at": "毎時 {values} 分",
+      "hourly": "毎時 {minute} 分",
+      "daily": "毎日 {time}",
+      "weekly": "毎週{day} {time}",
+      "monthly": "毎月 {day} 日 {time}",
+      "yearly": "毎年 {month} 月 {day} 日 {time}",
+      "zone": "{schedule}（{zone}）",
+      "custom": "カスタムスケジュール"
+    }
   },
   "sec": {
     "firewall": "ファイアウォール",
@@ -1654,7 +1696,8 @@
       "malware": "Webシェル検査で検出",
       "security_scan": "セキュリティ診断：重大リスク",
       "app_update": "ソフトウェア更新あり",
-      "panel_restart": "パネル起動・再起動"
+      "panel_restart": "パネル起動・再起動",
+      "firewall_ban": "他の IP ブロックリストにない WAF 自動遮断"
     },
     "rule_desc": {
       "cpu": "CPU の {minutes} 分平均が {threshold}% 以上",
@@ -1667,7 +1710,8 @@
       "cron_failed": "Cron・バックアップの失敗またはタイムアウト",
       "login_failed": "{minutes} 分以内にパネルログイン失敗 {count} 回以上",
       "panel_login": "パネルへのログイン成功ごと",
-      "ssh_login": "SSH ログイン成功ごと"
+      "ssh_login": "SSH ログイン成功ごと",
+      "firewall_ban": "WAF が新規に自動遮断し、他の有効な IP／範囲の遮断に含まれない場合のみ通知。手動、MCP、他の自動遮断、リスト同期、更新は通知しません。"
     },
     "params": {
       "threshold": "しきい値",
@@ -3280,7 +3324,8 @@
     "select_name": "{name} を選択",
     "open_name": "{name} を開く",
     "actions_name": "{name} の操作",
-    "edit_path": "パスへ移動"
+    "edit_path": "パスへ移動",
+    "hide_search": "検索をクリアして閉じる"
   },
   "fe": {
     "title": "オンラインエディタ",
@@ -3544,7 +3589,9 @@
       "expiry": "期限を設定",
       "category": "分類を設定",
       "delete": "削除"
-    }
+    },
+    "search_button": "サイトを検索",
+    "hide_search": "検索をクリアして閉じる"
   },
   "bm": {
     "title": "インストール方式",

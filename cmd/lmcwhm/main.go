@@ -369,8 +369,13 @@ func serveCmd() *cobra.Command {
 				}
 			}
 			events.Exempt = func(ctx context.Context, ip string) bool { return fw.Allowed(ctx, ip) || fw.Trusted(ctx, ip) }
-			events.Ban = func(ctx context.Context, ip string, ttl time.Duration, remark string) error {
-				_, err := fw.AddIP(ctx, ip, "block", ttl, "autoban", remark)
+			events.Ban = func(ctx context.Context, ip string, ttl time.Duration, remark, source string) error {
+				var err error
+				if source == "waf" {
+					_, err = fw.AddWAFBan(ctx, ip, ttl, remark)
+				} else {
+					_, err = fw.AddIP(ctx, ip, "block", ttl, "autoban", remark)
+				}
 				if errors.Is(err, firewall.ErrAllowed) {
 					return nil
 				}

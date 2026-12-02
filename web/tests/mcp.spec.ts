@@ -50,3 +50,16 @@ test('new tokens offer ChatGPT and never offer legacy Codex', async ({page}) => 
   await expect(page.locator('.n-base-select-option').filter({hasText:/^ChatGPT$/})).toBeVisible()
   await expect(page.locator('.n-base-select-option').filter({hasText:/Codex/})).toHaveCount(0)
 })
+
+test('token names retain a readable column on narrow screens',async({page})=>{
+  await page.route('**/api/v1/tokens',route=>route.fulfill({json:{items:[{...token('any'),name:'Kimi Code'},{...token('kimi'),id:2,name:'Second Kimi Code'}]}}))
+  await page.goto('/ai');await page.locator('.n-tabs-tab').filter({hasText:/^MCP$/}).click()
+  const name=page.locator('.n-data-table-td b').filter({hasText:/^Kimi Code$/})
+  await expect(name).toBeVisible()
+  const cell=await name.evaluate(el=>({width:el.closest('td')!.getBoundingClientRect().width,textHeight:el.getBoundingClientRect().height}))
+  expect(cell.width).toBeGreaterThanOrEqual(180)
+  expect(cell.textHeight).toBeLessThanOrEqual(32)
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width+1)
+  await page.getByRole('button',{name:'Token / Prompt',exact:true}).first().click()
+  await expect(page.locator('.n-modal .n-card-header__main')).toContainText('Kimi Code')
+})

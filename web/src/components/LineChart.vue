@@ -231,23 +231,24 @@ svg {
   place-items: center;
   color: var(--text-secondary);
 }
-:global(.mobile-ui .legend) {
-    font-size: 14px;
-    gap: 12px;
-    margin-bottom: 8px;
-  }
-:global(.mobile-ui .area) {
-    margin-left: 56px;
-  }
-:global(.mobile-ui .ylab),
-  :global(.mobile-ui .xlab) {
-    font-size: 12px;
-  }
-:global(.mobile-ui .ylab) {
-    width: 52px;
-  }
-:global(.mobile-ui .tip) {
-    padding: 8px 10px;
-    font-size: 13px;
-  }
+/* Keep mobile chart geometry scoped: other pages also use .area/.legend. */
+.mobile-ui .legend {
+  font-size: 14px;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.mobile-ui .area {
+  margin-left: 56px;
+}
+.mobile-ui .ylab,
+.mobile-ui .xlab {
+  font-size: 12px;
+}
+.mobile-ui .ylab {
+  width: 52px;
+}
+.mobile-ui .tip {
+  padding: 8px 10px;
+  font-size: 13px;
+}
 </style>

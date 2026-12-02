@@ -14,7 +14,7 @@
 | App Store | 多版本 PHP（Low／Busy 共享 pools、Auto 智能切換）、Node.js、Python、Java、MySQL、MariaDB、PostgreSQL、MongoDB、SQL Server、Redis、Memcached、WP-CLI、Adminer、phpMyAdmin；容器或 source compile、patch update、immutable project releases |
 | 資料庫 | 建庫及用戶、權限、設定、Redis keys、phpMyAdmin、備份／匯入、回收站、資料表 repair／optimize／engine／comment／structure tools |
 | Docker | Containers、Images、Volumes、Networks、Compose、registries、即時用量、日誌、exec terminal、綁定域名 |
-| 檔案 / Terminal | `os.Root` 路徑沙盒、分塊上傳、編輯歷史、權限／擁有者、回收站、分享、全文搜尋、遠程下載、zip/tar.gz/7z/rar、CodeMirror、xterm.js PTY |
+| 檔案 / Terminal | `os.Root` 路徑沙盒、分塊上傳、編輯歷史、權限／擁有者、回收站、分享、全文搜尋、遠程下載、zip/tar.gz/7z/rar、CodeMirror、xterm.js PTY、多分頁、遠端 SSH 登入 |
 | 安全 | nftables、Cloudflare／Linode 封鎖同步、IP/UA/URL lists、可信 IP feeds、Cloudflare／Tunnel 可信來源真實 IP、WAF + OWASP CRS、CrowdSec、自動封鎖、流量總覽、安全掃描、Webshell 掃描、防篡改 |
 | 運維 | Dashboard、資源監控、日誌中心、Cron、網站報表、告警、可取消 durable tasks、FTP/SFTP、WordPress、Composer、Varnish、工具箱（系統、systemd 進程守護及撥測） |
 | 備份 / 遷移 | 網站、資料庫、Docker volumes、任意目錄及面板備份；SHA256 manifest、獨立 key 加密、隔離還原演練、本地、Google Drive、OneDrive；整機快照、升級、回滾、離線安裝 |
@@ -23,7 +23,9 @@
 
 呢個係**單機管理面板**：子用戶只係操作員，唔係 cPanel tenant；目前冇 Reseller、套餐或多機 Agent。
 
-MCP 支援 Streamable HTTP 及 SSH stdio，常用專用工具加 `list_api_endpoints` / `call_api` 可控制全部 JSON REST 功能；每個 Token 有獨立 UUID URL，可只允許 Kimi／DeepSeek／Claude／ChatGPT（兼容舊 Codex Token），介面可複製包含實際 URL 及 Token 嘅連線 Prompt。詳見 [MCP 設定教學](docs/MCP.md)。
+MCP 支援 Streamable HTTP 及 SSH stdio，常用專用工具加 `list_api_endpoints` / `call_api` 可控制全部 JSON REST 功能；每個 Token 有獨立 UUID URL，可只允許 Kimi／DeepSeek／Claude／ChatGPT（兼容舊 Codex Token），介面可複製包含實際 URL 及 Token 嘅連線 Prompt。新增 IP／信任名單完整分頁、IP 國家與命中證據、UA／URL 模式及雲端防火牆實際規則唯讀工具。詳見 [MCP 設定教學](docs/MCP.md)。
+
+告警中心可新增「WAF 自動封鎖 IP（未命中其他黑名單）」規則，選擇通知渠道後啟用：只通知由 WAF 觸發嘅新自動封鎖，而且該 IP／網段未被本機有效封鎖清單覆蓋（包含 CIDR）。手動、MCP、其他自動封鎖、清單／社群同步及續期都唔觸發。只檢查面板保存資料，唔會將 IP 傳去外部黑名單查詢。
 
 ## 系統需求
 
@@ -128,7 +130,9 @@ npx playwright install chromium webkit
 npm run build && npm run test:ui
 ```
 
-側欄選單及網站統計彈窗有獨立捲軸；檔案日期與時間分行，備註提示及逐行操作常駐顯示，網站 SSL 欄名保持單行，WordPress 備註以警告圖示開啟。檔案編輯器整個視窗支援明亮／黑暗／跟隨面板；日期入口統一今日／昨日／自訂，監控保留多日範圍。網站監控爬蟲、來源及狀態碼可開請求／IP 詳情；監控路徑原始請求亦顯示 IP 狀態，完整 IPv6 與地理資料限制於欄內換行，監控與計劃任務日期／時間固定分行。IP 標籤顯示所屬封鎖／白名單，多個來源以 +N 展開。日誌另設面板終端機分頁。安全頁採分組導航，狀態卡集中總覽；帳戶側欄直接列出主題、語言及維護操作，更新彈窗、長文字詳情同消息盒子適應窄螢幕。手機檔案頁支援單擊開啟、逐項操作選單及多選；上傳同編輯器支援窄螢幕及 safe area。PWA 重新整理保留 Push 訂閱，首次載入後會保存已用到嘅 app assets；離線重開顯示清楚提示，唔會緩存 API 資料。
+側欄選單及網站統計彈窗有獨立捲軸；檔案日期與時間分行，備註提示及逐行操作常駐顯示，網站 SSL 欄名保持單行，WordPress 備註以警告圖示開啟。檔案編輯器整個視窗支援明亮／黑暗／跟隨面板；日期入口統一今日／昨日／自訂，監控保留多日範圍。網站監控爬蟲、來源及狀態碼可開請求／IP 詳情；監控路徑原始請求亦顯示 IP 狀態，完整 IPv6 與地理資料限制於欄內換行，監控與計劃任務日期／時間固定分行。IP 標籤顯示所屬封鎖／白名單，多個來源以 +N 展開。日誌另設面板終端機分頁。安全頁採分組導航，狀態卡集中總覽；帳戶側欄直接列出主題、語言及維護操作，更新彈窗、長文字詳情同消息盒子適應窄螢幕。手機檔案頁支援單擊開啟、逐項操作選單及多選；搜尋預設以放大鏡收起，點按先展開。網站列表移除分類篩選，網站及 Docker 容器搜尋改為點按圖示先展開；容器狀態篩選採可換行獨立按鈕。計劃任務及備份週期會以文字顯示每日／每週等時間；複雜自訂式保留原 Cron 供核對。上傳同編輯器支援窄螢幕及 safe area。PWA 重新整理保留 Push 訂閱，首次載入後會保存已用到嘅 app assets；離線重開顯示清楚提示，唔會緩存 API 資料。
+
+終端支援最多 12 個本機／遠端 SSH 分頁，切換保持連線，關閉分頁或離開頁面會斷線。SSH 由面板伺服器發起，先驗證面板密碼，再在終端輸入遠端認證及確認新主機指紋；不保存密碼。數量卡加入千位逗號，回應時間按大小自動選擇 ms／s／min／h／d。
 
 GitHub Actions：
 

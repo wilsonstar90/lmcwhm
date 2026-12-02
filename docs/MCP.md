@@ -146,3 +146,25 @@ DeepSeek 是模型供應商，MCP 設定取決於實際 host application。先�
 - 撤銷外洩 Token 可在面板刪除並重新建立；stdio 的安全性取決於 SSH 帳號及 sudo/root 權限。
 
 客戶端官方說明：[Kimi Code MCP](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/mcp.html)、[Claude Code MCP](https://docs.anthropic.com/en/docs/claude-code/mcp)、[ChatGPT／Codex MCP](https://learn.chatgpt.com/docs/extend/mcp)、[ChatGPT 插件認證](https://developers.openai.com/plugins/build/auth)、[Cloudflare 端口](https://developers.cloudflare.com/fundamentals/reference/network-ports/)。
+
+## 防火牆、IP 名單與事件覆蓋
+
+MCP 專用唯讀入口與既有 JSON API 共用資料與權限；未有專用寫入工具的功能用 `list_api_endpoints` 發現，再經 `call_api` 調用。讀取需要 `read`；新增、修改、刪除、刷新、同步需要 `operate` 或 `admin`，執行前說明影響並取得確認。
+
+| 功能 | 專用讀取工具／API | 修改／更新入口 |
+|---|---|---|
+| 本機防火牆、端口及生效規則 | `firewall_status`；`GET /firewall` 包含 live ruleset | `PUT /firewall`、`POST /firewall/rules`、`PUT /firewall/rules/{id}`、`POST /firewall/rules/{id}/delete`；有 confirm 回應時沿用確認窗口 |
+| 所有 IP 名單 | `list_ip_entries`；`GET /firewall/ips/all`；含 block／allow／trust、manual／feed／autoban／CrowdSec／MCP 等來源 | `/firewall/ips` 新增、`/{id}` 修改、`/{id}/delete` 刪除；`/import`、`/clear` 管理手動名單；自動黑名單要先 `/{id}/keep` 才可作手動編輯 |
+| IP 記錄、攔截原因及命中規則 | `security_events`、`ip_investigation`；`GET /security/events`、`/security/ip`、`/security/activity`、`/security/ip-status`；`waf_events`、`crowdsec_alerts` | 攔截事件為證據；相關規則用 `/protect/rules`、WAF 設定及 CRS disabled API 修改 |
+| IP 國家、ASN、組織 | `ip_geolocation`（唯讀、本機 DB）；既有 `POST /geoip/lookup` 由通用 method-scope 判為 operate | `POST /geoip/update` 更新 GeoIP DB，不是修改 IP 實際國家 |
+| 雲端防火牆實際規則 | `cloud_firewall_rules`；`GET /firewall/cloud/rules`，Linode inbound／outbound 或 Cloudflare 指定 zone IP Access Rules | 沿用 `/firewall` 雲端設定、`/firewall/sync`、Linode attach、Cloudflare level；同步只管理面板擁有的規則，讀取亦可見其他管理員建立的規則 |
+| 爬蟲／CDN IP | `list_ip_feeds` 看 catalog、群組、訂閱、來源、數量、更新工作；`list_ip_entries` 以 `list=trust`、`source=feed:googlebot` 等讀實際 IP／CIDR | `PUT /firewall/feeds` 修改訂閱／自訂來源，`POST /firewall/feeds/refresh` 更新；GET feeds 的 running／status／jobs 查進度。先讀現值並保留未修改的 enabled／custom 設定 |
+| 爬蟲 UA、UA／URL 黑白名單 | `list_security_patterns`；`GET /protect/settings` 的 crawlers 是 UA token，與爬蟲 IP 範圍分開 | `/firewall/patterns` CRUD／import／clear；`PUT /protect/settings` 修改 crawlers，先讀現值保留其他設定 |
+
+`list_ip_entries` 及 `/firewall/ips/all` 接受 `list`、`source`、`q`、`offset`、`limit`（最多 500）、`include_expired`；回傳 `items/total/offset/limit/has_more`。持續取下一頁直到 `has_more=false`。舊 `list_ip_rules` 保留相容，最多 500 筆；完整查詢改用新工具。手動 IP、下載來源及自動封鎖有不同擁有者：官方／自訂 feed 的 IP 由來源重建，不將信任爬蟲改成會放行所有連接埠的手動 allow。要改爬蟲 IP 集合，管理其訂閱／自訂 trust feed；要改偵測爬蟲的 UA，管理 protect settings。
+
+`ip_investigation` 將目前名單命中／優先次序、GeoIP 資料及最近 30 日已保存事件分開回傳。`security_events` 可按 IP、source、action、site、keyword、Unix from/to 及 offset/limit 翻頁。事件保留上限由現有約 30 日收集／清理機制決定；未記錄的 kernel drops、已輪替刪除的日誌或雲端平台事件不能推斷成完整流量。新專用讀取工具不主動 collect，避免查詢觸發 auto-ban。GeoIP 沒有已安裝資料時會回傳 database status，不虛構國家。
+
+Cloudflare 規則必須指定 `provider=cloudflare`、`zone_id`，使用 `page/size`，持續跟隨 `next_page` 至 0；這個入口讀 zone IP Access Rules，並不聲稱覆蓋所有 Cloudflare WAF／Rulesets／Access 產品。Linode 使用 `provider=linode`，可指定 `firewall_id`，否則讀面板已設定的 firewall。上游 API 或權限失敗會保留失敗狀態，不回傳假空規則。
+
+`ban_ip` 建立的來源為 MCP，只在本機生效；目前雲端同步只推送永久的手動黑白名單，並非所有自動封鎖。

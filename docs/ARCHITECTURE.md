@@ -134,13 +134,27 @@ deploy/                 install、offline bundle、Linux E2E scripts
 - PWA：inline 啟動畫面支援 reduced motion；safe-area、標準 viewport、16px 手機輸入字級及約 44px 觸控目標。重新整理只更新 Service Worker，保留 registration 及 Push subscription；首次控制頁面後補存已載入 app assets，API 永不緩存。Login 隨主 bundle 載入，離線重開仍可顯示登入及離線提示。通知／入口重新認證以 sessionStorage 保存安全嘅相對 return path。`sw.js` 使用 `no-cache`，hashed assets 保持 immutable；navigation 遇 5xx 可回到已保存 shell。
 - 面板設定集中系統、SSH、告警規則及通知渠道。`SettingsSystem`／`SettingsSSH` 共用原有 Toolbox API；告警中心與面板設定共用 `Alerts.vue`，設定分頁只隱藏歷史。工具箱保留進程、連線、磁碟及清理，舊 system／SSH 連結會轉到面板設定。
 - 時區警告按目前 UTC offset 比較，唔會將相同 offset 誤報為不一致；`Etc/GMT` 會額外提示 POSIX 符號係反向，例如 `Etc/GMT+8` 實際係 UTC−8。手機主題、語言及面板維護由頂欄帳戶側欄提供；更新／修復／重啟直接列出，確認框在側欄關閉後開啟，進度跨 breakpoint 保持掛載，消息 badge 會顯示運行中工作及未讀更新失敗；打開告警分頁後，同一次失敗會標記已讀。TaskModal 可縮小到消息盒子，背景工作唔會取消，並可由運行中列表重新開啟即時日誌；手機頂欄亦會顯示目前面板版本。
+- 數量統計使用共用 `count` 格式化千位分隔，涵蓋首頁總數及 Docker 資源卡；連接埠、版本、IP、識別碼維持原始格式。
+- 計劃任務及備份計劃的執行週期以本地化文字顯示每日／每週／每月與常用間隔，保留原 Cron 於提示及編輯器。小時步進列出當日實際時間，分鐘／秒步進不整除 60 時列出每小時／分鐘的位置；帶 TZ 的任務保留指定時區。不支援準確簡述的複雜表達式標示自訂並顯示原式，不改排程資料或執行邏輯。
+- Docker 容器搜尋預設收起成圖示，展開聚焦、收起清除搜尋；狀態篩選使用獨立圓角按鈕，隱藏相連 radio group 分隔線，允許換行並保留選中及鍵盤操作樣式。
+- 網站列表工具列移除分類篩選，預設只顯示搜尋圖示；按下展開並聚焦，收起或 Escape 清除篩選及還原所有分類的網站。批次分類操作保留。
+- 手機及平板檔案搜尋預設收起成路徑列放大鏡；點按展開並聚焦，收起或 Escape 清除篩選並還原列表。桌面保留常駐搜尋欄；每個檔案分頁有獨立搜尋狀態與控制 ID。
+- 回應時間共用毫秒格式化器，按大小選擇 ms／s／min／h／d，顯示一位小數；網站監控、IP 活動及可用性監控沿用同一規則。
+- 手機／平板輸入字級由 Input／InternalSelection theme 及原生欄位樣式共同維持至少 16px，涵蓋 small／tiny、篩選選單及編輯器；保留使用者縮放，避免依賴關閉 viewport 縮放限制。
+- Popup 關閉按鈕以標題列為定位基準固定右上角，保持 44px 觸控範圍並為長標題留位；卡片、確認框、抽屜及自訂編輯器分別驗證位置同點按行為。
+- 圖表手機樣式保持 component scoped，避免座標軸預留空間套用至檔案清單等其他頁面；回歸檢查包含先載入監控圖表，再以 SPA 導航至檔案頁。
 - Gates：授權 IP → 綁定域名 → BasicAuth → 安全入口；可自訂未認證回應。安全入口 cookie 使用 HttpOnly + SameSite=Lax，讓 Cloudflare Access 等外部身份提供者完成頂層 GET 跳轉後仍能進入登入頁；cookie 保存 30 日，令 PWA 重開後仍可通過入口。呢個 cookie 只證明已通過入口，唔係登入 session。
 - API Token：驗證使用 SHA-256 hash；新 Token 另用面板 master key 以 AES-256-GCM 加密保存，管理員可按需翻查。scope 為 read／operate／admin，可設 expiry、IP allowlist、編輯到期日或即時暫停／恢復。每個 Token 有獨立 UUIDv4 MCP endpoint，URL 與 Token 必須匹配；可限制只用 Kimi／DeepSeek／Claude／ChatGPT（兼容舊 Codex Token），身份來自 MCP clientInfo 及 User-Agent。舊 hash-only Token 不可翻查，只可撤銷後重建。
+- WAF 自動封鎖告警：安全事件服務將封鎖原因來源獨立傳遞，WAF 主因使用 `AddWAFBan`；同一資料庫 transaction 先比對有效封鎖 IP／覆蓋 CIDR，再新增記錄，成功後才觸發 `firewall_ban`。手動／MCP／其他 auto-ban、feed／community 同步與既有封鎖續期略過。啟用規則與通知渠道後才發送，不作外部 IP 查詢。
 - 子用戶：按模組及可選網站 IDs 授權；未映射嘅新 API route 預設只限管理員。
 - 全局 running tasks、task history 及清除歷史只限管理員。隨機 12 字元 task ID 作為 caller 查詢自己背景工作進度嘅 capability，避免列出或讀取他人任務。
 - Terminal 開啟前需要再次驗證；主機及容器 terminal 都係高權限功能。
+- `/terminal` 可同時保留最多 12 個本機／SSH 分頁；切換只隱藏畫面，保留各自 xterm、PTY WebSocket 及輸出。關閉分頁、離開頁面或重新整理會關閉對應連線。等待 ticket 期間關閉分頁亦不會建立連線；分頁和密碼不寫入瀏覽器儲存。
+- 沿用 terminal 權限與面板密碼重驗。`POST /terminal/ticket` 可傳 `ssh: {host,user,port}`，不能混用 container／shell／root；host 接受 DNS、IPv4／IPv6，port 預設 22。短效單次 ticket 綁定登入用戶，WebSocket 維持同源驗證。
+- SSH 由面板所在主機的 OpenSSH client 發起，遠端密碼／驗證碼在 PTY 互動輸入。新主機指紋必須確認，已變更的 host key 不自動接受；使用面板服務帳戶的 known_hosts。命令採獨立 argv，略過 SSH config、停用轉發和本機命令，保留 host-key 驗證。服務器未有 ssh 時回報穩定錯誤。審計只保存連線目標、操作者及時間，不保存輸入輸出。
 - 可選 `LMCWHM_PRIVILEGED_HELPER=1` 會啟動獨立 root helper subprocess，以 `0600` Unix socket 接受固定 Docker／proxy actions；呢個係 process boundary，唔代表面板已非 root 化，亦唔接受任意 shell。
 - MCP AI 助手只提供 read-only tools；operate／admin MCP tools 具有真實系統修改能力，全部需要審計。Tool arguments 會按欄位 redact secrets；`run_shell` 只記錄 command SHA-256，唔記錄原文，shell output 喺串流寫入時已限制為最後 100 KiB。
+- MCP 網絡調查：`list_ip_entries`／`/firewall/ips/all` 涵蓋所有名單及來源並完整分頁；`ip_geolocation` 只查本機 DB；`ip_investigation` 分開回傳目前名單命中與歷史事件；`security_events` 只讀已保存事件，不在工具中 collect／auto-ban。`cloud_firewall_rules`／`/firewall/cloud/rules` 讀 Linode 網絡規則或 Cloudflare zone IP Access Rules（含非面板管理規則），只執行上游 GET，Cloudflare 分頁不中途靜默截斷；寫入同步仍只處理自有規則。名單、UA、爬蟲及更新入口見 docs/MCP.md 覆蓋表。
 - `list_api_endpoints` / `call_api` 經主 router 覆蓋所有已註冊 JSON REST 路由，按 method、模組及 Token scope 授權。通用調用以乾淨 routing context 執行真實 handler，只略過已驗證 MCP caller 嘅瀏覽器 gate；審計只記錄 method 及移除 query 後嘅 path，唔記錄 body。
 
 ## 8. 背景服務與一致性

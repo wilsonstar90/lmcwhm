@@ -10,6 +10,7 @@ import { bytes, datetime } from '../format'
 import TaskModal from '../components/TaskModal.vue'
 import PathInput from '../components/PathInput.vue'
 import SchedulePicker from '../components/SchedulePicker.vue'
+import ScheduleLabel from '../components/ScheduleLabel.vue'
 import RemarkCell from '../components/RemarkCell.vue'
 
 interface Rec { id: number; kind: string; target: string; target_id: number; name: string; size: number; dest: string; dest_name: string; job_id: number; created_at: number }
@@ -222,7 +223,7 @@ const jobCols = computed<DataTableColumns<Job>>(() => [
   { title: () => t('bk.dest'), key: 'dests', render: (j) => (JSON.parse(j.command) as Plan).dests.map(destLabel).join(', ') },
   { title: () => t('bk.keep'), key: 'keep', width: 80, render: (j) => (JSON.parse(j.command) as Plan).keep || '∞' },
   { title: () => t('site.remark'), key: 'remark', minWidth: 140, render: (j) => h(RemarkCell, { value: j.remark, save: (v: string) => put(`/cron/${j.id}/remark`, { remark: v }).then(() => (j.remark = v)) }) },
-  { title: () => t('cron.schedule'), key: 'schedule', width: 130, render: (j) => h('code', j.schedule) },
+  { title: () => t('cron.schedule'), key: 'schedule', width: 240, render: (j) => h(ScheduleLabel, { expression: j.schedule }) },
   { title: () => t('cron.next'), key: 'next', width: 170, render: (j) => (j.enabled && j.next ? datetime(j.next, locale.value) : '—') },
   { title: () => t('cron.last'), key: 'last', width: 100, render: (j) => (j.last ? h(NTag, { size: 'small', type: j.last.status === 'success' ? 'success' : j.last.status === 'running' ? 'info' : 'error' }, () => t(`cron.status.${j.last!.status}`)) : '—') },
   {

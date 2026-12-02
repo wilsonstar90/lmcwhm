@@ -21,6 +21,7 @@ const main = ref<HTMLElement | null>(null)
 const online = ref(navigator.onLine)
 const quick = computed(() => ['home', 'website', 'files', 'security', 'alerts', 'settings'].filter((key) => menu.value.some((item) => item.key === key)))
 const filesPage = computed(() => route.name === 'files')
+const terminalPage = computed(() => route.name === 'terminal')
 function resize() {
   kind.value = currentLayoutKind()
   if (kind.value === 'desktop') drawerOpen.value = false
@@ -82,9 +83,9 @@ onBeforeUnmount(() => {
       </nav>
       <!-- Keep this element and router-view mounted across every breakpoint.
            Rotating a tablet or resizing a PWA must not discard in-progress edits. -->
-      <main id="main-content" ref="main" class="panel-content" :class="{ 'files-content': filesPage }" tabindex="-1">
+      <main id="main-content" ref="main" class="panel-content" :class="{ 'files-content': filesPage, 'terminal-content': terminalPage }" tabindex="-1">
         <div class="page-heading"><h1>{{ pageTitle }}</h1></div>
-        <div class="page-container" :class="{ 'files-container': filesPage }"><router-view /></div>
+        <div class="page-container" :class="{ 'files-container': filesPage, 'terminal-container': terminalPage }"><router-view /></div>
       </main>
     </div>
   </div>
@@ -113,6 +114,8 @@ onBeforeUnmount(() => {
 .page-heading { flex: none; margin-bottom: 20px; }
 .page-heading h1 { margin: 0; color: var(--lm-text); font-size: 24px; font-weight: 650; line-height: 1.3; letter-spacing: -.03em; overflow-wrap: anywhere; }
 .files-content { overflow: hidden; }
+.terminal-content { overflow: hidden; }
+.terminal-container { display: flex; flex: 1; min-height: 0; }
 .files-content .page-heading { margin-bottom: 12px; }
 .files-container { display: flex; flex: 1; min-height: 0; }
 .quick-nav { display: flex; flex-direction: column; flex: 0 0 88px; gap: 8px; padding: 12px 8px; overflow: auto; background: var(--lm-surface); border-right: 1px solid var(--lm-border); }

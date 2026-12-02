@@ -362,7 +362,9 @@
     },
     "terminal": {
       "invalid_target": "容器無效",
-      "invalid_ticket": "終端機連線已逾時，請重新連線"
+      "invalid_ticket": "終端機連線已逾時，請重新連線",
+      "invalid_ssh": "SSH 主機、使用者名稱或連接埠無效",
+      "ssh_missing": "面板伺服器未安裝 OpenSSH 用戶端"
     },
     "maint": {
       "running": "已有更新或修復正在執行",
@@ -407,7 +409,8 @@
       "in_allow": "此 IP 已在手動白名單，請先從白名單移除",
       "in_block": "此 IP 已在手動黑名單，請先從黑名單移除",
       "self_server": "這是伺服器自己的 IP，封鎖會使網站與 Docker 無法連線到自己",
-      "allowed": "此 IP 在白名單（或為伺服器自己的 IP），不會自動封鎖"
+      "allowed": "此 IP 在白名單（或為伺服器自己的 IP），不會自動封鎖",
+      "cloud_read_failed": "無法讀取 {provider} 防火牆規則，請檢查憑證、資源 ID 及讀取權限。"
     },
     "waf": {
       "invalid_settings": "WAF 設定無效",
@@ -911,7 +914,10 @@
       "logout": "登出",
       "logout_confirm": "登出 {server}？",
       "server_hint": "留空即 Docker Hub"
-    }
+    },
+    "search_button": "搜尋容器",
+    "hide_search": "清除並收起搜尋",
+    "filter_label": "容器狀態"
   },
   "files": {
     "name": "名稱",
@@ -952,7 +958,28 @@
     "connect": "連線",
     "reconnect": "重新連線",
     "disconnect": "中斷連線",
-    "closed": "連線已結束。"
+    "closed": "連線已結束。",
+    "new_local": "新增本機分頁",
+    "new_ssh": "遠端 SSH",
+    "local_tab": "本機終端 {n}",
+    "tabs": "終端分頁",
+    "close_tab": "關閉並中斷 {name}",
+    "tabs_hint": "切換分頁會保持連線；關閉分頁或離開此頁會中斷對應連線。",
+    "no_tabs": "開啟本機或 SSH 分頁開始使用。",
+    "ssh_host": "SSH 主機／IP",
+    "ssh_port": "SSH 連接埠",
+    "ssh_user": "SSH 使用者名稱",
+    "add_tab": "新增分頁",
+    "verify_ssh": "重新輸入面板密碼以連線至 {user}{'@'}{host}:{port}。",
+    "ssh_hint": "SSH 由面板伺服器發起；遠端密碼、驗證碼及新主機指紋確認請在終端內輸入。",
+    "panel_password": "面板密碼",
+    "session": "終端連線",
+    "status": {
+      "idle": "未連線",
+      "connecting": "連線中",
+      "connected": "已連線",
+      "closed": "已結束"
+    }
   },
   "route": {
     "intro": "443/80 埠上的每個網域及其去向。每個網域只屬於一個網站、Docker 綁定或反向代理；完全相符優先於萬用字元，較深的萬用字元優先於較淺的。",
@@ -1185,7 +1212,22 @@
     "mw_paths": "掃描目錄",
     "mw_paths_hint": "須位於網站根目錄下；留空即掃描所有網站",
     "mw_clam": "同時使用 ClamAV 掃描（較慢）",
-    "unit_h": "小時"
+    "unit_h": "小時",
+    "period": {
+      "every_second": "每秒",
+      "every_minute": "每分鐘",
+      "seconds": "每 {n} 秒",
+      "minutes": "每 {n} 分鐘",
+      "seconds_at": "每分鐘第 {values} 秒",
+      "minutes_at": "每小時第 {values} 分鐘",
+      "hourly": "每小時第 {minute} 分鐘",
+      "daily": "每日 {time}",
+      "weekly": "每逢{day} {time}",
+      "monthly": "每月 {day} 日 {time}",
+      "yearly": "每年 {month} 月 {day} 日 {time}",
+      "zone": "{schedule}（{zone}）",
+      "custom": "自訂週期"
+    }
   },
   "sec": {
     "firewall": "防火牆",
@@ -1654,7 +1696,8 @@
       "malware": "木馬掃描發現可疑檔案",
       "security_scan": "安全掃描：嚴重風險",
       "app_update": "有軟體更新",
-      "panel_restart": "面板啟動／重啟"
+      "panel_restart": "面板啟動／重啟",
+      "firewall_ban": "WAF 自動封鎖 IP（未命中其他黑名單）"
     },
     "rule_desc": {
       "cpu": "CPU {minutes} 分鐘平均 ≥ {threshold}%",
@@ -1667,7 +1710,8 @@
       "cron_failed": "排程或備份失敗／逾時",
       "login_failed": "{minutes} 分鐘內面板登入失敗 ≥ {count} 次",
       "panel_login": "每次面板成功登入",
-      "ssh_login": "每次 SSH 成功登入"
+      "ssh_login": "每次 SSH 成功登入",
+      "firewall_ban": "只通知由 WAF 觸發、未被其他有效封鎖 IP／網段涵蓋的新自動封鎖；手動、MCP、其他自動封鎖、清單同步與續期不觸發。"
     },
     "params": {
       "threshold": "閾值",
@@ -3280,7 +3324,8 @@
     "select_name": "選取 {name}",
     "open_name": "開啟 {name}",
     "actions_name": "{name} 的操作",
-    "edit_path": "前往路徑"
+    "edit_path": "前往路徑",
+    "hide_search": "清除並收合搜尋"
   },
   "fe": {
     "title": "線上文字編輯器",
@@ -3544,7 +3589,9 @@
       "expiry": "設定到期時間",
       "category": "設定分類",
       "delete": "刪除"
-    }
+    },
+    "search_button": "搜尋網站",
+    "hide_search": "清除並收起搜尋"
   },
   "bm": {
     "title": "安裝方式",

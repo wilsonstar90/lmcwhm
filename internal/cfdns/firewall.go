@@ -145,3 +145,13 @@ func (c *Client) SyncAccess(ctx context.Context, zoneID string, blocks, allows [
 	}
 	return added, removed, skipped, nil
 }
+
+// AccessRulesPage reads ALL IP Access Rules in one zone, including rules owned
+// by other administrators. Unlike AccessRules it never filters on AccessNote;
+// the synchronisation write path deliberately keeps using AccessRules.
+func (c *Client) AccessRulesPage(ctx context.Context, zoneID string, page, size int) ([]AccessRule, error) {
+	q := url.Values{"per_page": {strconv.Itoa(size)}, "page": {strconv.Itoa(page)}}
+	out := []AccessRule{}
+	err := c.do(ctx, http.MethodGet, "/zones/"+zoneID+"/firewall/access_rules/rules?"+q.Encode(), nil, &out)
+	return out, err
+}

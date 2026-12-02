@@ -33,7 +33,7 @@ const (
 	KindLoginFailed  = "login_failed"  // count, minutes
 	KindPanelLogin   = "panel_login"   // every successful panel login
 	KindSSHLogin     = "ssh_login"     // every accepted SSH login
-	KindFirewallDrop = "firewall_ban"  // event: an IP was banned automatically
+	KindFirewallDrop = "firewall_ban"  // event: a new WAF-triggered block not already covered by another block entry
 	KindTamper       = "tamper"        // event: a protected website file changed
 	KindMalware      = "malware"       // event: the webshell scan found files
 	KindSecurityScan = "security_scan" // event: the scheduled security scan found critical risks
@@ -49,7 +49,7 @@ var (
 	ErrRule     = errors.New("alert.invalid_rule")
 	kinds       = map[string]bool{KindCPU: true, KindMem: true, KindLoad: true, KindDisk: true, KindServiceDown: true, KindSSLExpiry: true,
 		KindProbeDown: true, KindCronFailed: true, KindLoginFailed: true, KindPanelLogin: true, KindSSHLogin: true,
-		KindTamper: true, KindMalware: true, KindSecurityScan: true, KindAppUpdate: true, KindSiteExpiry: true}
+		KindFirewallDrop: true, KindTamper: true, KindMalware: true, KindSecurityScan: true, KindAppUpdate: true, KindSiteExpiry: true}
 )
 
 type Channel struct {

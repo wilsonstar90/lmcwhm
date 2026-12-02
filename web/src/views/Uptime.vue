@@ -6,7 +6,7 @@ import {
   NRadioGroup, NSpace, NSwitch, NTag, NTooltip, useMessage, type DataTableColumns,
 } from 'naive-ui'
 import { get, post, put, ApiError } from '../api/client'
-import { datetime } from '../format'
+import { datetime, durationMs } from '../format'
 import LineChart from '../components/LineChart.vue'
 
 interface Probe {
@@ -52,7 +52,7 @@ async function save() {
 async function checkNow(p: Probe) {
   try {
     const r = await post<Result>(`/probes/${p.id}/check`)
-    if (r.ok) msg.success(`OK · ${r.latency} ms`)
+    if (r.ok) msg.success(`OK · ${durationMs(r.latency)}`)
     else msg.error(r.error ?? 'failed')
   } catch (e) {
     fail(e)
@@ -82,7 +82,7 @@ const stateType = (s: string) => (s === 'up' ? 'success' : s === 'down' ? 'error
 const cols = computed<DataTableColumns<Probe>>(() => [
   { title: () => t('common.status'), key: 'state', width: 90, render: (p) => h(NTag, { size: 'small', type: p.enabled ? stateType(p.state) : 'default' }, () => (p.enabled ? t(`probe.state.${p.state}`) : t('probe.paused'))) },
   { title: () => t('probe.name'), key: 'name', render: (p) => h('div', [h('b', p.name), h('div', { style: 'font-size:12px;opacity:.65' }, `${p.type.toUpperCase()} · ${p.target}`)]) },
-  { title: () => t('probe.latency'), key: 'latency', width: 100, render: (p) => (p.last_check ? `${p.latency} ms` : '—') },
+  { title: () => t('probe.latency'), key: 'latency', width: 100, render: (p) => (p.last_check ? durationMs(p.latency) : '—') },
   { title: '24h', key: 'uptime_24h', width: 90, render: (p) => pct(p.uptime_24h) },
   { title: '7d', key: 'uptime_7d', width: 90, render: (p) => pct(p.uptime_7d) },
   { title: 'SSL', key: 'cert_days', width: 100, render: (p) => (p.cert_days >= 0 ? h(NTag, { size: 'small', type: p.cert_days < 7 ? 'error' : p.cert_days < 21 ? 'warning' : 'default' }, () => t('probe.days', { n: p.cert_days })) : '—') },
@@ -145,10 +145,10 @@ const cols = computed<DataTableColumns<Probe>>(() => [
         <n-radio-button v-for="r in ['1h', '24h', '7d', '30d']" :key="r" :value="r">{{ t(`monitor.ranges.${r}`) }}</n-radio-button>
       </n-radio-group>
       <div class="strip" :aria-label="t('probe.availability')">
-        <span v-for="(r, i) in results" :key="i" :class="['cell', r.ok ? 'ok' : 'bad']" :title="`${datetime(r.t, locale)} · ${r.ok ? r.latency + ' ms' : r.error}`" />
+        <span v-for="(r, i) in results" :key="i" :class="['cell', r.ok ? 'ok' : 'bad']" :title="`${datetime(r.t, locale)} · ${r.ok ? durationMs(r.latency) : r.error}`" />
       </div>
       <n-card size="small" :title="t('probe.latency')" style="margin-top: 12px">
-        <LineChart :times="results.map((r) => r.t)" :series="[{ name: t('probe.latency'), values: results.map((r) => (r.ok ? r.latency : NaN)) }]" :format="(v: number) => `${Math.round(v)} ms`" />
+        <LineChart :times="results.map((r) => r.t)" :series="[{ name: t('probe.latency'), values: results.map((r) => (r.ok ? r.latency : NaN)) }]" :format="(v: number) => durationMs(v)" />
       </n-card>
       <n-card size="small" :title="t('probe.failures')" style="margin-top: 12px">
         <p v-if="!failures.length" class="hint">{{ t('probe.no_failures') }}</p>

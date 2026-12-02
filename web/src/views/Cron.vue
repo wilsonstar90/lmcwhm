@@ -7,6 +7,7 @@ import {
 } from 'naive-ui'
 import PathTags from '../components/PathTags.vue'
 import SchedulePicker from '../components/SchedulePicker.vue'
+import ScheduleLabel from '../components/ScheduleLabel.vue'
 import DateTime from '../components/DateTime.vue'
 import RemarkCell from '../components/RemarkCell.vue'
 import { get, post, put, ApiError } from '../api/client'
@@ -127,7 +128,7 @@ const columns: DataTableColumns<Job> = [
   { title: () => t('cron.name'), key: 'name', minWidth: 180, render: (j) => h('b', j.name) },
   { title: () => t('cron.type'), key: 'type', width: 200, render: (j) => typeLabel(j) },
   { title: () => t('site.remark'), key: 'remark', minWidth: 140, render: (j) => h(RemarkCell, { value: j.remark, save: (v: string) => put(`/cron/${j.id}/remark`, { remark: v }).then(() => (j.remark = v)) }) },
-  { title: () => t('cron.schedule'), key: 'schedule', width: 150, render: (j) => h('code', j.schedule) },
+  { title: () => t('cron.schedule'), key: 'schedule', width: 240, render: (j) => h(ScheduleLabel, { expression: j.schedule }) },
   { title: () => t('cron.next'), key: 'next', width: 170, render: (j) => (j.enabled && j.next ? h(DateTime, { unix: j.next }) : '—') },
   {
     title: () => t('cron.last'),
@@ -189,7 +190,7 @@ watch(() => f.value?.type, (ty, old) => {
     <n-button @click="fromTemplate('apt')">{{ t('cron.tpl.apt') }}</n-button>
     <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
   </n-space>
-  <n-data-table size="small" :columns="columns" :data="jobs" :loading="loading" :row-key="(j: Job) => j.id" :scroll-x="1400" />
+  <n-data-table size="small" :columns="columns" :data="jobs" :loading="loading" :row-key="(j: Job) => j.id" :scroll-x="1520" />
 
   <n-modal :show="!!f" @update:show="(v: boolean) => !v && (f = null)">
     <n-card v-if="f" :title="f.id ? t('common.edit') : t('cron.create')" style="width: min(640px, calc(100vw - 32px))" closable @close="f = null">

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"mime"
+	"net"
 	"net/http"
 	"path"
 	"strconv"
@@ -362,6 +363,7 @@ func (s *Server) handleTerminalTicket(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Password, Container, Shell string
 		Root                       bool
+		SSH                        *terminal.SSHTarget `json:"ssh"`
 	}
 	if err := decode(r, &in); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
@@ -373,12 +375,22 @@ func (s *Server) handleTerminalTicket(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errBadPass)
 		return
 	}
-	t, err := s.Term.Issue(sess.User.Username, in.Container, in.Shell, in.Root)
+	var ticket string
+	var err error
+	if in.SSH != nil {
+		if in.Container != "" || in.Shell != "" || in.Root {
+			writeErr(w, http.StatusBadRequest, terminal.ErrBadTarget)
+			return
+		}
+		ticket, err = s.Term.IssueSSH(sess.User.Username, *in.SSH)
+	} else {
+		ticket, err = s.Term.Issue(sess.User.Username, in.Container, in.Shell, in.Root)
+	}
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"ticket": t})
+	writeJSON(w, http.StatusOK, map[string]string{"ticket": ticket})
 }
 
 func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
@@ -394,7 +406,9 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	target := "host"
-	if t.Container != "" {
+	if t.SSH != nil {
+		target = "ssh " + t.SSH.User + "@" + net.JoinHostPort(t.SSH.Host, strconv.Itoa(t.SSH.Port))
+	} else if t.Container != "" {
 		target = "container " + t.Container
 	}
 	s.auditCat(r, "terminal", "terminal.open", target)

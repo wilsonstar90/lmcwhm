@@ -33,8 +33,9 @@ Report: the most likely cause with evidence (quote log lines), then concrete fix
 1. firewall_status: is the firewall on, which ports are open, is Linode / Cloudflare sync on?
 2. ssh_logins: failed logins, top attacking IPs, any accepted logins from unusual IPs.
 3. panel_logins: failed panel logins and their IPs.
-4. waf_events (if the WAF is on) and crowdsec_alerts (if installed): attack types, sources, targeted sites.
-5. For the busiest site(s) from list_sites, analyze_access_log and look at the "suspicious" requests.
+4. security_events and ip_investigation (when available), waf_events and crowdsec_alerts: recorded attack types, matched rule IDs/messages and current IP/CIDR list precedence. Keep current policy separate from historical request evidence.
+5. list_ip_entries and list_ip_feeds: inspect every page and source, including crawler/CDN trust ranges. list_security_patterns reads UA/URL allow/block patterns. cloud_firewall_rules reads actual Linode network or Cloudflare zone IP Access Rules, following pagination.
+6. For the busiest site(s) from list_sites, analyze_access_log and look at the "suspicious" requests.
 Report: a short risk summary (critical / warning / ok), the IPs or networks worth blocking with reasons (do not block them yourself unless asked), and hardening steps (e.g. enable firewall drop policy, WAF, 2FA, security entry, CrowdSec).`
 		},
 	},

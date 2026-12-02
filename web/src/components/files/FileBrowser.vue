@@ -2,7 +2,7 @@
 // One file manager tab (like aaPanel): path bar, toolbar, list or grid,
 // click to select / double-click to open, context menu, inline remarks,
 // directory sizes, clipboard and drop-to-upload.
-import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { currentLayoutKind } from '../../viewport'
 import { useAsk } from '../../composables/ask'
@@ -42,6 +42,21 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncViewport))
 const selected = ref<string[]>([])
 const anchor = ref('')
 const search = ref('')
+const searchId = 'file-search-' + useId()
+const searchOpen = ref(false)
+const searchEl = ref<InstanceType<typeof NInput> | null>(null)
+const searchToggle = ref<InstanceType<typeof NButton> | null>(null)
+async function toggleSearch() {
+  if (searchOpen.value) { closeSearch(); return }
+  searchOpen.value = true
+  await nextTick()
+  searchEl.value?.focus()
+}
+function closeSearch() {
+  search.value = ''; searchOpen.value = false
+  if (mobile.value) nextTick(() => searchToggle.value?.$el.focus())
+}
+watch(mobile, (compact) => { if (compact && search.value) searchOpen.value = true })
 const view = ref<'list' | 'grid'>((() => {
   try {
     return localStorage.getItem('lmcwhm.files.view') === 'grid' ? 'grid' : 'list'
@@ -785,7 +800,8 @@ onBeforeUnmount(cancelPress)
         @keyup.enter="goPath" @keyup.esc="editingPath = false" @blur="editingPath = false"
       />
       <n-button size="small" quaternary :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="load(cwd, false)"><Icon name="refresh" /></n-button>
-      <n-input v-model:value="search" size="small" clearable :placeholder="t('fm.search')" :input-props="{ 'aria-label': t('fm.search') }" class="search"><template #suffix><HintIcon :text="t('fm.hint')" /></template></n-input>
+      <n-button v-if="mobile" ref="searchToggle" quaternary :aria-label="searchOpen ? t('fm.hide_search') : t('fm.search')" :aria-expanded="searchOpen" :aria-controls="searchId" @click="toggleSearch"><Icon :name="searchOpen ? 'close' : 'search'" /></n-button>
+      <n-input v-if="!mobile || searchOpen" ref="searchEl" :id="searchId" v-model:value="search" @keyup.esc="closeSearch" size="small" clearable :placeholder="t('fm.search')" :input-props="{ 'aria-label': t('fm.search') }" class="search"><template #suffix><HintIcon :text="t('fm.hint')" /></template></n-input>
     </div>
 
     <div class="mobile-file-toolbar">

@@ -250,7 +250,7 @@ func (s *Server) buildMCP() *mcp.Server {
 				return map[string]any{"enabled": c.Enabled, "policy": c.Policy, "ping": c.Ping, "protected_ports": s.Firewall.ProtectedPorts(ctx),
 					"rules": rules, "blocked_ips": len(blocks), "allowed_ips": len(allows), "linode_sync": c.LinodeSync, "cloudflare_sync": c.CFSync}, nil
 			}))
-		add(read, "list_ip_rules", "Blocked / allowed IPs", "IP block or allow list entries with source (manual, crowdsec, mcp) and expiry.",
+		add(read, "list_ip_rules", "Blocked / allowed IPs", "Legacy block/allow list, at most 500 entries. Use list_ip_entries for every source including crawler trust feeds, filtering and complete pagination.",
 			O(map[string]any{"list": S("which list", "block", "allow")}, "list"), false,
 			func(ctx context.Context, raw json.RawMessage) (any, error) {
 				var a struct{ List string }
@@ -263,7 +263,7 @@ func (s *Server) buildMCP() *mcp.Server {
 				}
 				return ips, err
 			})
-		add(operate, "ban_ip", "Block an IP", "Adds an IP or CIDR to the firewall block list (also synced to Linode / Cloudflare when enabled).",
+		add(operate, "ban_ip", "Block an IP", "Adds a local MCP-sourced IP/CIDR block. MCP bans are not synced to cloud providers; cloud sync covers permanent manual entries only.",
 			O(map[string]any{"ip": S("IP address or CIDR"), "minutes": I("block duration; 0 = permanent", 0, 525600), "reason": S("why")}, "ip"), true,
 			func(ctx context.Context, raw json.RawMessage) (any, error) {
 				var a struct {
@@ -472,6 +472,7 @@ func (s *Server) buildMCP() *mcp.Server {
 			})
 	}
 	s.addMCPAPITools(m)
+	s.addMCPNetworkTools(m)
 	addPrompts(m)
 	return m
 }

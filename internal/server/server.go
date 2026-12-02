@@ -118,6 +118,9 @@ func New(d Deps) (*Server, error) {
 	}
 	s := &Server{Deps: d, secret: secret, restart: make(chan struct{}, 1)}
 	s.MCP = s.buildMCP()
+	if s.Firewall != nil && s.Alerts != nil {
+		s.Firewall.OnWAFBlock = s.wafBlockAlert
+	}
 	if s.DBs != nil && s.Backup != nil {
 		s.DBs.BeforeDrop = s.keepDroppedDB
 	}

@@ -171,11 +171,11 @@ const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => m
 const scopeType = (s: string) => (s === 'admin' ? 'error' : s === 'operate' ? 'warning' : 'success')
 const expired = (tk: Token) => tk.expires_at > 0 && tk.expires_at <= Date.now() / 1000
 const tokenCols = computed<DataTableColumns<Token>>(() => [
-  { title: () => t('alert.name'), key: 'name', render: (x) => h('div', [h('b', x.name), h('div', { style: 'font-size:12px;opacity:.6' }, x.hint + '…')]) },
+  { title: () => t('alert.name'), key: 'name', width: 200, minWidth: 200, render: (x) => h('div', [h('b', x.name), h('div', { style: 'font-size:12px;opacity:.6' }, x.hint + '…')]) },
   { title: () => t('ai.scope'), key: 'scope', width: 100, render: (x) => h(NTag, { size: 'small', type: scopeType(x.scope) }, () => t(`ai.scopes.${x.scope}`)) },
   { title: () => t('ai.client'), key: 'client', width: 120, render: (x) => t(`ai.clients.${x.client}`) },
   { title: () => t('common.status'), key: 'disabled', width: 100, render: (x) => h(NTag, { size: 'small', type: x.disabled || expired(x) ? 'error' : 'success' }, () => t(`ai.status.${x.disabled ? 'paused' : expired(x) ? 'expired' : 'active'}`)) },
-  { title: () => t('ai.ips'), key: 'ips', render: (x) => (x.ips.length ? x.ips.join(', ') : t('ai.any_ip')) },
+  { title: () => t('ai.ips'), key: 'ips', width: 160, minWidth: 160, render: (x) => (x.ips.length ? x.ips.join(', ') : t('ai.any_ip')) },
   { title: () => t('ai.expires'), key: 'expires_at', width: 170, render: (x) => (x.expires_at ? datetime(x.expires_at, locale.value) : t('ai.never')) },
   { title: () => t('ai.last_used'), key: 'last_used', width: 180, render: (x) => (x.last_used ? `${datetime(x.last_used, locale.value)} · ${x.last_ip}` : '—') },
   {
@@ -249,7 +249,7 @@ onMounted(() => {
       </n-card>
       <n-card size="small" :title="t('ai.tokens')" style="margin-top: 16px">
         <template #header-extra><router-link :to="{ name: 'apidocs' }">{{ t('api.docs') }} <Icon name="arrow-right" /></router-link></template>
-        <n-data-table size="small" :columns="tokenCols" :data="tokens" :row-key="(x: Token) => x.id" :scroll-x="900" />
+        <n-data-table size="small" :columns="tokenCols" :data="tokens" :row-key="(x: Token) => x.id" :scroll-x="1400" />
       </n-card>
       <n-card v-if="info" size="small" :title="t('ai.tools', { n: info.tools.length })" style="margin-top: 16px">
         <n-data-table size="small" :columns="toolCols" :data="info.tools" :row-key="(x: Tool) => x.name" :max-height="420" />

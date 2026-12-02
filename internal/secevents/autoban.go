@@ -119,9 +119,9 @@ func (sv *Service) autoBan(ctx context.Context, evs []Event, logf func(string, .
 		// The rule seen most often names the ban.
 		var src, rule string
 		sv.st.DB.QueryRowContext(ctx, `SELECT source, rule FROM sec_events WHERE ip = ? AND time >= ? AND action != 'detected' AND source IN (`+marks+`)
-			GROUP BY source, rule ORDER BY COUNT(*) DESC LIMIT 1`, args...).Scan(&src, &rule)
+			GROUP BY source, rule ORDER BY COUNT(*) DESC, source, rule LIMIT 1`, args...).Scan(&src, &rule)
 		remark := fmt.Sprintf("%d / %dm · %s %s", n, a.Window, src, rule)
-		if err := sv.Ban(ctx, ip, time.Duration(a.BanMinutes)*time.Minute, remark); err != nil && logf != nil {
+		if err := sv.Ban(ctx, ip, time.Duration(a.BanMinutes)*time.Minute, remark, src); err != nil && logf != nil {
 			logf("auto-ban", "ip", ip, "err", err)
 		}
 	}

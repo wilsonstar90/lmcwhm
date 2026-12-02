@@ -362,7 +362,9 @@
     },
     "terminal": {
       "invalid_target": "Invalid container",
-      "invalid_ticket": "The terminal session expired; connect again"
+      "invalid_ticket": "The terminal session expired; connect again",
+      "invalid_ssh": "Invalid SSH host, username or port",
+      "ssh_missing": "OpenSSH client is not installed on the panel server"
     },
     "maint": {
       "running": "An update or repair is already running",
@@ -407,7 +409,8 @@
       "in_allow": "This address is on the manual allow list; remove it there first",
       "in_block": "This address is on the manual block list; remove it there first",
       "self_server": "This is the server's own address: blocking it cuts websites and containers off from it",
-      "allowed": "This address is allowed (or the server's own) and is not banned automatically"
+      "allowed": "This address is allowed (or the server's own) and is not banned automatically",
+      "cloud_read_failed": "Unable to read {provider} firewall rules. Check the configured credential, resource ID and read permissions."
     },
     "waf": {
       "invalid_settings": "Invalid WAF settings",
@@ -911,7 +914,10 @@
       "logout": "Log out",
       "logout_confirm": "Log out of {server}?",
       "server_hint": "Leave empty for Docker Hub"
-    }
+    },
+    "search_button": "Search containers",
+    "hide_search": "Clear and hide search",
+    "filter_label": "Container state"
   },
   "files": {
     "name": "Name",
@@ -952,7 +958,28 @@
     "connect": "Connect",
     "reconnect": "Reconnect",
     "disconnect": "Disconnect",
-    "closed": "Session closed."
+    "closed": "Session closed.",
+    "new_local": "New local tab",
+    "new_ssh": "Remote SSH",
+    "local_tab": "Local terminal {n}",
+    "tabs": "Terminal tabs",
+    "close_tab": "Close and disconnect {name}",
+    "tabs_hint": "Switching tabs keeps sessions connected. Closing a tab or leaving this page disconnects its session.",
+    "no_tabs": "Open a local or SSH tab to begin.",
+    "ssh_host": "SSH host / IP",
+    "ssh_port": "SSH port",
+    "ssh_user": "SSH username",
+    "add_tab": "Add tab",
+    "verify_ssh": "Re-enter your panel password to connect to {user}{'@'}{host}:{port}.",
+    "ssh_hint": "SSH starts from the panel server. Enter the remote password, verification code and new-host fingerprint confirmation inside the terminal.",
+    "panel_password": "Panel password",
+    "session": "Terminal session",
+    "status": {
+      "idle": "Not connected",
+      "connecting": "Connecting",
+      "connected": "Connected",
+      "closed": "Closed"
+    }
   },
   "route": {
     "intro": "Every hostname on ports 443/80 and where it goes. A hostname belongs to exactly one website, Docker binding or proxy; exact names win over wildcards, and a deeper wildcard over a shallower one.",
@@ -1185,7 +1212,22 @@
     "mw_paths": "Paths",
     "mw_paths_hint": "Under the website root; empty = every website",
     "mw_clam": "Also scan with ClamAV (slower)",
-    "unit_h": "hours"
+    "unit_h": "hours",
+    "period": {
+      "every_second": "Every second",
+      "every_minute": "Every minute",
+      "seconds": "Every {n} seconds",
+      "minutes": "Every {n} minutes",
+      "seconds_at": "Each minute at seconds {values}",
+      "minutes_at": "Each hour at minutes {values}",
+      "hourly": "Every hour at minute {minute}",
+      "daily": "Daily at {time}",
+      "weekly": "Every {day} at {time}",
+      "monthly": "Day {day} of each month at {time}",
+      "yearly": "Every year on {month}/{day} at {time}",
+      "zone": "{schedule} ({zone})",
+      "custom": "Custom schedule"
+    }
   },
   "sec": {
     "firewall": "Firewall",
@@ -1654,7 +1696,8 @@
       "malware": "Webshell scan found files",
       "security_scan": "Security scan: critical risks",
       "app_update": "Software update available",
-      "panel_restart": "Panel startup / restart"
+      "panel_restart": "Panel startup / restart",
+      "firewall_ban": "WAF auto-ban outside other IP blocklists"
     },
     "rule_desc": {
       "cpu": "CPU ≥ {threshold}% averaged over {minutes} min",
@@ -1667,7 +1710,8 @@
       "cron_failed": "A cron or backup job fails or times out",
       "login_failed": "{count} or more failed panel logins within {minutes} min",
       "panel_login": "Every successful panel login",
-      "ssh_login": "Every accepted SSH login"
+      "ssh_login": "Every accepted SSH login",
+      "firewall_ban": "Notify only for a new WAF-triggered automatic IP/range block not already covered by an active block entry. Manual, MCP, other auto-bans, list synchronisation and renewals do not notify."
     },
     "params": {
       "threshold": "Threshold",
@@ -3231,7 +3275,8 @@
     "select_name": "Select {name}",
     "open_name": "Open {name}",
     "actions_name": "Actions for {name}",
-    "edit_path": "Go to path"
+    "edit_path": "Go to path",
+    "hide_search": "Clear and hide search"
   },
   "fe": {
     "title": "Online text editor",
@@ -3495,7 +3540,9 @@
       "expiry": "Set expiry",
       "category": "Set category",
       "delete": "Delete"
-    }
+    },
+    "search_button": "Search websites",
+    "hide_search": "Clear and hide search"
   },
   "bm": {
     "title": "Install method",

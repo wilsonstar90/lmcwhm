@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAsk } from '../composables/ask'
 import {
@@ -8,7 +8,7 @@ import {
 } from 'naive-ui'
 import { get, post, put, ApiError } from '../api/client'
 import type { Container } from '../api/types'
-import { bytes, datetime } from '../format'
+import { bytes, datetime, count } from '../format'
 import DockerContainer from './DockerContainer.vue'
 import DockerVolumes from './DockerVolumes.vue'
 import RemarkCell from './RemarkCell.vue'
@@ -23,6 +23,21 @@ const fail = (e: unknown) => msg.error(e instanceof ApiError ? e.text : String(e
 const items = ref<Container[]>([])
 const loading = ref(false)
 const search = ref('')
+const searchOpen = ref(false)
+const searchId = 'container-search-' + useId()
+const searchEl = ref<InstanceType<typeof NInput> | null>(null)
+const searchToggle = ref<InstanceType<typeof NButton> | null>(null)
+function closeSearch() {
+  search.value = ''
+  searchOpen.value = false
+  nextTick(() => searchToggle.value?.$el.focus())
+}
+async function toggleSearch() {
+  if (searchOpen.value) { closeSearch(); return }
+  searchOpen.value = true
+  await nextTick()
+  searchEl.value?.focus()
+}
 const state = ref<'all' | 'running' | 'stopped' | 'paused'>('all')
 const open = ref<{ c: Container; tab?: string } | null>(null)
 const showCreate = ref(false)
@@ -126,18 +141,19 @@ async function create() {
 
 <template>
   <div class="bar">
-    <n-space align="center">
+    <n-space align="center" class="main-actions">
       <n-button type="primary" @click="showCreate = true">{{ t('docker.create') }}</n-button>
-      <n-radio-group v-model:value="state" size="small">
+      <n-radio-group v-model:value="state" :name="searchId + '-state'" size="small" class="state-filters" :aria-label="t('docker.filter_label')">
         <n-radio-button v-for="k in (['all', 'running', 'stopped', 'paused'] as const)" :key="k" :value="k">
-          {{ t(`docker.filter.${k}`) }} {{ counts[k] }}
+          {{ t(`docker.filter.${k}`) }} {{ count(counts[k]) }}
         </n-radio-button>
       </n-radio-group>
     </n-space>
-    <n-space>
-      <n-input v-model:value="search" size="small" clearable :placeholder="t('docker.search')" style="width: 200px" />
-      <n-button size="small" @click="load()">{{ t('common.refresh') }}</n-button>
-    </n-space>
+    <div class="search-tools">
+      <n-input v-if="searchOpen" :id="searchId" ref="searchEl" v-model:value="search" size="small" clearable :placeholder="t('docker.search')" :input-props="{ 'aria-label': t('docker.search') }" class="search" @keyup.esc="closeSearch" />
+      <n-button ref="searchToggle" size="small" class="search-toggle" :title="searchOpen ? t('docker.hide_search') : t('docker.search_button')" :aria-label="searchOpen ? t('docker.hide_search') : t('docker.search_button')" :aria-expanded="searchOpen" :aria-controls="searchId" @click="toggleSearch"><Icon :name="searchOpen ? 'close' : 'search'" :size="17" /></n-button>
+      <n-button size="small" class="refresh" @click="load()">{{ t('common.refresh') }}</n-button>
+    </div>
   </div>
 
   <n-spin :show="loading && !items.length">
@@ -243,6 +259,23 @@ async function create() {
   justify-content: space-between;
   margin-bottom: 14px;
 }
+.main-actions { max-width: 100%; min-width: 0; }
+.search-tools { display: flex; align-items: center; gap: 8px; max-width: 100%; min-width: 0; }
+.search-tools .search { width: 200px; flex: 1 1 200px; min-width: 0; }
+.search-toggle { width: 44px; padding: 0; }
+.search-toggle, .refresh { flex: none; min-height: 44px; }
+/* Separate filter buttons must not retain the connected group's separator bars. */
+.state-filters.n-radio-group { display: flex; flex-wrap: wrap; max-width: 100%; gap: 8px; height: auto; line-height: normal; }
+.state-filters :deep(.n-radio-group__splitor) { display: none; }
+.state-filters :deep(.n-radio-button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid var(--n-button-border-color);
+  border-radius: 7px;
+}
+.state-filters :deep(.n-radio-button--checked) { border-color: var(--n-button-border-color-active); }
+.state-filters.n-radio-group :deep(.n-radio-button .n-radio-button__state-border) { border-radius: inherit; }
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -375,8 +408,6 @@ async function create() {
   cursor: default;
 }
 @media (max-width: 767px) {
-  .bar :deep(.n-radio-group) { display: flex; flex-wrap: wrap; max-width: 100%; gap: 4px; }
-  .bar :deep(.n-radio-button) { border: 1px solid var(--lm-border); border-radius: 6px; }
   .cards { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

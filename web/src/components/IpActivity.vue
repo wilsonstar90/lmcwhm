@@ -3,7 +3,7 @@ import { computed, h, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NAlert, NDataTable, NEmpty, NSpin, NTabPane, NTabs, type DataTableColumns } from 'naive-ui'
 import { get, ApiError } from '../api/client'
-import { bytes } from '../format'
+import { bytes, durationMs } from '../format'
 import DateTime from './DateTime.vue'
 import IpGeo from './IpGeo.vue'
 import IPStatusTags from './IPStatusTags.vue'
@@ -47,7 +47,7 @@ const requestCols = computed<DataTableColumns<Access>>(() => [
   { title: () => t('smon.request'), key: 'path', minWidth: 240, ellipsis: { tooltip: true }, render: (x) => `${x.method} ${x.host}${x.path}` },
   { title: () => t('common.status'), key: 'status', width: 80, render: (x) => x.status },
   { title: () => t('evt.reason'), key: 'block', minWidth: 180, render: (x) => x.block ? reason(x.block.split(':')[0], x.block.split(':').slice(1).join(':')) : '—' },
-  { title: () => t('smon.response_time'), key: 'duration', width: 100, render: (x) => x.duration > 0 ? `${(x.duration * 1000).toFixed(0)} ms` : '—' },
+  { title: () => t('smon.response_time'), key: 'duration', width: 100, render: (x) => x.duration > 0 ? durationMs(x.duration * 1000) : '—' },
 ])
 const eventCols = computed<DataTableColumns<SecEvent>>(() => [
   { title: () => t('common.time'), key: 'time', width: 150, render: (x) => h(DateTime, { unix: x.time }) },
@@ -71,7 +71,7 @@ function hTag(action: string, status: number) {
           <div><span>{{ t('smon.requests') }}</span><b>{{ data.activity.summary.hits.toLocaleString(locale) }}</b></div>
           <div><span>{{ t('stats.traffic') }}</span><b>{{ bytes(data.activity.summary.bytes) }}</b></div>
           <div><span>{{ t('stats.errors') }}</span><b>{{ data.activity.summary.errors.toLocaleString(locale) }}</b></div>
-          <div><span>{{ t('smon.avg_response') }}</span><b>{{ data.activity.summary.avg_ms ? `${data.activity.summary.avg_ms.toFixed(1)} ms` : '—' }}</b></div>
+          <div><span>{{ t('smon.avg_response') }}</span><b>{{ data.activity.summary.avg_ms ? durationMs(data.activity.summary.avg_ms) : '—' }}</b></div>
         </div>
         <n-tabs type="segment" size="small">
           <n-tab-pane name="requests" :tab="`${t('smon.recent_requests')} (${data.activity.requests.length})`">

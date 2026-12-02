@@ -33,7 +33,6 @@ func (s *Server) siteMonitorRoutes(r chi.Router) {
 	r.Get("/sitemonitor/live", s.handleSiteMonitorLive)
 	r.Get("/sitemonitor/logs", s.handleSiteMonitorLogs)
 	r.Get("/sitemonitor/path", s.handleSiteMonitorPath)
-	r.Get("/security/ip-status", s.handleIPStatuses)
 	r.Get("/sitemonitor/ip-status", s.handleIPStatuses)
 	r.Get("/sitemonitor/ip", s.handleSiteMonitorIP)
 	r.Get("/security/ip", s.handleSiteMonitorIP)

@@ -284,6 +284,7 @@ const diskDetail = (mount: string) => detail.value?.disks?.find((d) => d.mount =
   font-size: 12px;
 }
 .mount {
+  font-weight: 700;
   max-width: 120px;
   overflow: hidden;
   text-overflow: ellipsis;

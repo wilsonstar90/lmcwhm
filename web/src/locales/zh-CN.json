@@ -362,7 +362,9 @@
     },
     "terminal": {
       "invalid_target": "容器无效",
-      "invalid_ticket": "终端会话已过期，请重新连接"
+      "invalid_ticket": "终端会话已过期，请重新连接",
+      "invalid_ssh": "SSH 主机、用户名或端口无效",
+      "ssh_missing": "面板服务器未安装 OpenSSH 客户端"
     },
     "maint": {
       "running": "已有更新或修复正在执行",
@@ -407,7 +409,8 @@
       "in_allow": "该 IP 已在手动白名单，请先从白名单移除",
       "in_block": "该 IP 已在手动黑名单，请先从黑名单移除",
       "self_server": "这是服务器自身的 IP，封禁会导致网站和 Docker 无法连接自己",
-      "allowed": "该 IP 在白名单（或为服务器自身 IP），不会自动封禁"
+      "allowed": "该 IP 在白名单（或为服务器自身 IP），不会自动封禁",
+      "cloud_read_failed": "无法读取 {provider} 防火墙规则，请检查凭证、资源 ID 及读取权限。"
     },
     "waf": {
       "invalid_settings": "WAF 设置无效",
@@ -911,7 +914,10 @@
       "logout": "登出",
       "logout_confirm": "登出 {server}？",
       "server_hint": "留空即 Docker Hub"
-    }
+    },
+    "search_button": "搜索容器",
+    "hide_search": "清除并收起搜索",
+    "filter_label": "容器状态"
   },
   "files": {
     "name": "名称",
@@ -952,7 +958,28 @@
     "connect": "连接",
     "reconnect": "重新连接",
     "disconnect": "断开",
-    "closed": "会话已结束。"
+    "closed": "会话已结束。",
+    "new_local": "新增本机分页",
+    "new_ssh": "远程 SSH",
+    "local_tab": "本机终端 {n}",
+    "tabs": "终端分页",
+    "close_tab": "关闭并断开 {name}",
+    "tabs_hint": "切换分页会保持连接；关闭分页或离开此页会断开对应连接。",
+    "no_tabs": "打开本机或 SSH 分页开始使用。",
+    "ssh_host": "SSH 主机／IP",
+    "ssh_port": "SSH 端口",
+    "ssh_user": "SSH 用户名",
+    "add_tab": "新增分页",
+    "verify_ssh": "重新输入面板密码以连接到 {user}{'@'}{host}:{port}。",
+    "ssh_hint": "SSH 由面板服务器发起；远程密码、验证码和新主机指纹确认请在终端内输入。",
+    "panel_password": "面板密码",
+    "session": "终端连接",
+    "status": {
+      "idle": "未连接",
+      "connecting": "连接中",
+      "connected": "已连接",
+      "closed": "已结束"
+    }
   },
   "route": {
     "intro": "443/80 端口上的每个域名及其去向。每个域名只属于一个网站、Docker 绑定或反向代理；精确匹配优先于通配符，更深的通配符优先于更浅的。",
@@ -1185,7 +1212,22 @@
     "mw_paths": "扫描目录",
     "mw_paths_hint": "须在网站根目录下；留空即扫描所有网站",
     "mw_clam": "同时用 ClamAV 扫描（较慢）",
-    "unit_h": "小时"
+    "unit_h": "小时",
+    "period": {
+      "every_second": "每秒",
+      "every_minute": "每分钟",
+      "seconds": "每 {n} 秒",
+      "minutes": "每 {n} 分钟",
+      "seconds_at": "每分钟第 {values} 秒",
+      "minutes_at": "每小时第 {values} 分钟",
+      "hourly": "每小时第 {minute} 分钟",
+      "daily": "每天 {time}",
+      "weekly": "每逢{day} {time}",
+      "monthly": "每月 {day} 日 {time}",
+      "yearly": "每年 {month} 月 {day} 日 {time}",
+      "zone": "{schedule}（{zone}）",
+      "custom": "自定义周期"
+    }
   },
   "sec": {
     "firewall": "防火墙",
@@ -1654,7 +1696,8 @@
       "malware": "木马扫描发现可疑文件",
       "security_scan": "安全扫描：严重风险",
       "app_update": "有软件更新",
-      "panel_restart": "面板启动/重启"
+      "panel_restart": "面板启动/重启",
+      "firewall_ban": "WAF 自动封禁 IP（未命中其他黑名单）"
     },
     "rule_desc": {
       "cpu": "CPU {minutes} 分钟平均 ≥ {threshold}%",
@@ -1667,7 +1710,8 @@
       "cron_failed": "计划任务或备份失败/超时",
       "login_failed": "{minutes} 分钟内面板登录失败 ≥ {count} 次",
       "panel_login": "每次面板成功登录",
-      "ssh_login": "每次 SSH 成功登录"
+      "ssh_login": "每次 SSH 成功登录",
+      "firewall_ban": "仅通知由 WAF 触发、未被其他有效封禁 IP／网段覆盖的新自动封禁；手动、MCP、其他自动封禁、清单同步和续期不触发。"
     },
     "params": {
       "threshold": "阈值",
@@ -3280,7 +3324,8 @@
     "select_name": "选择 {name}",
     "open_name": "打开 {name}",
     "actions_name": "{name} 的操作",
-    "edit_path": "前往路径"
+    "edit_path": "前往路径",
+    "hide_search": "清除并收起搜索"
   },
   "fe": {
     "title": "在线文本编辑器",
@@ -3544,7 +3589,9 @@
       "expiry": "设置到期时间",
       "category": "设置分类",
       "delete": "删除"
-    }
+    },
+    "search_button": "搜索网站",
+    "hide_search": "清除并收起搜索"
   },
   "bm": {
     "title": "安装方式",

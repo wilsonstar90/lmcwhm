@@ -2,7 +2,7 @@
 // Websites (like aaPanel's 網站管理): status, backups, root, today's traffic,
 // expiry, remark (edited in place), PHP, SSL and actions per row; batch
 // operations; categories; the settings window.
-import { computed, h, nextTick, onMounted, ref } from 'vue'
+import { computed, h, nextTick, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import {
@@ -37,7 +37,21 @@ const settings = ref<{ id: number; section: string } | null>(null)
 const task = ref<{ id: string; title: string } | null>(null)
 const tab = ref('sites')
 const search = ref('')
-const category = ref<string | null>(null)
+const searchOpen = ref(false)
+const searchId = 'website-search-' + useId()
+const searchEl = ref<InstanceType<typeof NInput> | null>(null)
+const searchToggle = ref<InstanceType<typeof NButton> | null>(null)
+function closeSearch() {
+  search.value = ''
+  searchOpen.value = false
+  nextTick(() => searchToggle.value?.$el.focus())
+}
+async function toggleSearch() {
+  if (searchOpen.value) { closeSearch(); return }
+  searchOpen.value = true
+  await nextTick()
+  searchEl.value?.focus()
+}
 const checked = ref<number[]>([])
 
 async function load() {
@@ -62,7 +76,6 @@ const open = (s: Site, section = 'domains') => (settings.value = { id: s.id, sec
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
   return sites.value.filter((s) =>
-    (category.value === null || (s.category ?? '') === category.value) &&
     (!q || [s.domain, ...s.aliases, s.remark, s.root].some((x) => x.toLowerCase().includes(q))))
 })
 
@@ -253,11 +266,6 @@ const statCols = computed<DataTableColumns<StatRow>>(() => [
 const batchOptions = computed(() =>
   ['start', 'stop', 'backup', 'expiry', 'category', 'delete'].map((k) => ({ label: t(`ws.batch.${k}`), value: k })),
 )
-const catOptions = computed(() => [
-  { label: t('ws.all_categories'), value: null as unknown as string },
-  { label: t('ws.uncategorised'), value: '' },
-  ...categories.value.map((c) => ({ label: c, value: c })),
-])
 </script>
 
 <template>
@@ -271,8 +279,8 @@ const catOptions = computed(() => [
           <n-button @click="openOverview">{{ t('ws.overview') }}</n-button>
         </div>
         <div class="filters">
-          <n-select v-model:value="category" :options="catOptions" size="small" class="category" />
-          <n-input v-model:value="search" size="small" clearable :placeholder="t('ws.search')" class="search" />
+          <n-input v-if="searchOpen" :id="searchId" ref="searchEl" v-model:value="search" size="small" clearable :placeholder="t('ws.search')" :input-props="{ 'aria-label': t('ws.search') }" class="search" @keyup.esc="closeSearch" />
+          <n-button ref="searchToggle" size="small" class="search-toggle" :title="searchOpen ? t('ws.hide_search') : t('ws.search_button')" :aria-label="searchOpen ? t('ws.hide_search') : t('ws.search_button')" :aria-expanded="searchOpen" :aria-controls="searchId" @click="toggleSearch"><Icon :name="searchOpen ? 'close' : 'search'" :size="17" /></n-button>
           <n-button size="small" class="refresh" :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="load"><Icon name="refresh" :size="17" /></n-button>
         </div>
       </div>
@@ -393,11 +401,15 @@ const catOptions = computed(() => [
   gap: 8px;
   min-width: 0;
 }
-.category {
-  width: 150px;
-}
 .search {
   width: 220px;
+}
+.search-toggle,
+.refresh {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  flex: none;
 }
 .website-table {
   overflow: hidden;
@@ -487,20 +499,14 @@ const catOptions = computed(() => [
     width: 100%;
   }
   .filters {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 42px;
     width: 100%;
-  }
-  .category {
-    grid-column: 1 / -1;
-    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
   }
   .search {
-    width: 100%;
-  }
-  .refresh {
-    width: 42px;
-    padding: 0;
+    flex: 1;
+    min-width: 0;
+    width: 0;
   }
 }
 </style>

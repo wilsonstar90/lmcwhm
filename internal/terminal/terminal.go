@@ -1,5 +1,5 @@
 // Package terminal bridges a browser xterm.js over WebSocket to a PTY running
-// a host shell or `docker exec` into a container.
+// a host shell, container exec, or interactive OpenSSH client.
 package terminal
 
 import (
@@ -7,9 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/netip"
 	"os"
 	"os/exec"
 	"regexp"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -20,15 +23,56 @@ import (
 )
 
 var (
-	ErrBadTarget = errors.New("terminal.invalid_target")
-	ErrTicket    = errors.New("terminal.invalid_ticket")
+	ErrBadTarget  = errors.New("terminal.invalid_target")
+	ErrTicket     = errors.New("terminal.invalid_ticket")
+	ErrBadSSH     = errors.New("terminal.invalid_ssh")
+	ErrSSHMissing = errors.New("terminal.ssh_missing")
 )
 
 var containerRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.\-]{0,127}$`)
+var sshUserRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$`)
+var sshHostLabelRe = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
+
+// SSHTarget identifies an interactive SSH connection made from the panel host.
+type SSHTarget struct {
+	Host string `json:"host"`
+	User string `json:"user"`
+	Port int    `json:"port"`
+}
+
+func normalizeSSH(t SSHTarget) (SSHTarget, error) {
+	t.Host, t.User = strings.TrimSpace(t.Host), strings.TrimSpace(t.User)
+	if strings.HasPrefix(t.Host, "[") && strings.HasSuffix(t.Host, "]") {
+		t.Host = strings.TrimSuffix(strings.TrimPrefix(t.Host, "["), "]")
+	}
+	if t.Port == 0 {
+		t.Port = 22
+	}
+	if t.Port < 1 || t.Port > 65535 || !sshUserRe.MatchString(t.User) {
+		return t, ErrBadSSH
+	}
+	if addr, err := netip.ParseAddr(t.Host); err == nil {
+		if addr.Zone() != "" {
+			return t, ErrBadSSH
+		}
+		t.Host = addr.Unmap().String()
+	} else {
+		if len(t.Host) == 0 || len(t.Host) > 253 {
+			return t, ErrBadSSH
+		}
+		for _, label := range strings.Split(strings.TrimSuffix(t.Host, "."), ".") {
+			if !sshHostLabelRe.MatchString(label) {
+				return t, ErrBadSSH
+			}
+		}
+	}
+	return t, nil
+}
 
 // Ticket authorises one terminal connection shortly after the password was re-entered.
 type Ticket struct {
 	User      string
+	SSH       *SSHTarget
 	Container string // "" = host shell
 	Shell     string // in a container: "bash", "sh" or "" (bash when present)
 	Root      bool   // in a container: exec as uid 0
@@ -50,6 +94,21 @@ func (s *Service) Issue(user, container, shell string, root bool) (string, error
 	if shell != "" && shell != "bash" && shell != "sh" {
 		return "", ErrBadTarget
 	}
+	return s.issue(Ticket{User: user, Container: container, Shell: shell, Root: root}), nil
+}
+
+func (s *Service) IssueSSH(user string, target SSHTarget) (string, error) {
+	target, err := normalizeSSH(target)
+	if err != nil {
+		return "", err
+	}
+	if _, err := exec.LookPath("ssh"); err != nil {
+		return "", ErrSSHMissing
+	}
+	return s.issue(Ticket{User: user, SSH: &target}), nil
+}
+
+func (s *Service) issue(ticket Ticket) string {
 	id := settings.RandomString(32, settings.Alnum)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -59,8 +118,9 @@ func (s *Service) Issue(user, container, shell string, root bool) (string, error
 			delete(s.tickets, k)
 		}
 	}
-	s.tickets[id] = Ticket{User: user, Container: container, Shell: shell, Root: root, expires: now.Add(30 * time.Second)}
-	return id, nil
+	ticket.expires = now.Add(30 * time.Second)
+	s.tickets[id] = ticket
+	return id
 }
 
 // Redeem consumes a ticket issued to user.
@@ -76,6 +136,11 @@ func (s *Service) Redeem(id, user string) (Ticket, error) {
 }
 
 func command(t Ticket) *exec.Cmd {
+	if t.SSH != nil {
+		cmd := exec.Command("ssh", "-tt", "-F", "/dev/null", "-o", "StrictHostKeyChecking=ask", "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "PermitLocalCommand=no", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3", "-p", strconv.Itoa(t.SSH.Port), "-l", t.SSH.User, "--", t.SSH.Host)
+		cmd.Env = append(os.Environ(), "TERM=xterm-256color")
+		return cmd
+	}
 	if t.Container != "" {
 		args := []string{"exec", "-it", "-e", "TERM=xterm-256color"}
 		if t.Root {

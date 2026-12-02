@@ -7,7 +7,7 @@ import {
   NTabPane, NTabs, NTag, type DataTableColumns,
 } from 'naive-ui'
 import { get, ApiError } from '../api/client'
-import { bytes } from '../format'
+import { bytes, durationMs } from '../format'
 import { countryName, flag } from '../geo'
 import LineChart from '../components/LineChart.vue'
 import DatePeriodPicker from '../components/DatePeriodPicker.vue'
@@ -63,7 +63,7 @@ const pathError = ref('')
 const { statuses: ipStatuses, loading: ipStatusLoading, enabled: showIPStatus } = useIPStatuses(() => [...(rep.value?.top.ip ?? []).map(item => item.key), ...(rep.value?.bots ?? []).map(item => item.ip), ...recent.value.map(item => item.ip), ...(selectedPath.value ? pathDetail.value?.requests ?? [] : []).map(item => item.ip)])
 let timer: number | undefined
 const num = (n: number) => n.toLocaleString(locale.value)
-const ms = (n: number) => n > 0 ? `${n.toFixed(1)} ms` : '—'
+const ms = (n: number) => n > 0 ? durationMs(n) : '—'
 const fail = (e: unknown) => { error.value = e instanceof ApiError ? e.text : String(e) }
 const midnight = (ts: number) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime() }
 const dateDisabled = (ts: number) => ts > Date.now() || midnight(ts) < midnight(Date.now()) - 29 * 86400000
@@ -233,7 +233,7 @@ const requestCols = computed<DataTableColumns<Access>>(() => [
   ...(showIPStatus.value ? [{ title: () => t('ip_policy.column'), key: 'ip_policy', minWidth: 220, render: (x: Access) => h(IPStatusTags, { status: ipStatuses.value[x.ip], loading: ipStatusLoading.value }) }] : []),
   { title: () => t('smon.request'), key: 'path', minWidth: 280, ellipsis: { tooltip: true }, render: (x) => `${x.method} ${x.host}${x.path}` },
   { title: () => t('common.status'), key: 'status', width: 100, render: (x) => h(NTag, { size: 'small', type: x.status >= 500 ? 'error' : x.status >= 400 ? 'warning' : 'success' }, () => x.status) },
-  { title: () => t('smon.response_time'), key: 'duration', width: 110, align: 'right', render: (x) => x.duration ? `${(x.duration * 1000).toFixed(0)} ms` : '—' },
+  { title: () => t('smon.response_time'), key: 'duration', width: 110, align: 'right', render: (x) => x.duration ? durationMs(x.duration * 1000) : '—' },
   { title: () => t('stats.traffic'), key: 'bytes', width: 100, align: 'right', render: (x) => bytes(x.bytes) },
 ])
 function siteTypeLabel(site?: string) {
@@ -257,7 +257,7 @@ const pathRequestCols = computed<DataTableColumns<Access>>(() => [
   { title: () => t('smon.path_site'), key: 'site', minWidth: 280, render: (x) => siteTypeLabel(x.site) },
   { title: () => t('smon.request'), key: 'path', minWidth: 280, ellipsis: { tooltip: true }, render: (x) => `${x.method} ${x.host}${x.path}` },
   { title: () => t('common.status'), key: 'status', width: 100, render: (x) => h(NTag, { size: 'small', type: x.status >= 500 ? 'error' : x.status >= 400 ? 'warning' : 'success' }, () => x.status) },
-  { title: () => t('smon.response_time'), key: 'duration', width: 110, align: 'right', render: (x) => x.duration ? `${(x.duration * 1000).toFixed(0)} ms` : '—' },
+  { title: () => t('smon.response_time'), key: 'duration', width: 110, align: 'right', render: (x) => x.duration ? durationMs(x.duration * 1000) : '—' },
   { title: () => t('stats.traffic'), key: 'bytes', width: 100, align: 'right', render: (x) => bytes(x.bytes) },
 ])
 const pathRows = computed<DetailRow[]>(() => selectedPath.value ? [{ label: t('stats.url'), value: selectedPath.value, mono: true }] : [])
