@@ -211,7 +211,7 @@ test('security event details wrap long requests and remain scrollable on touch s
   await expect(drawer).toBeHidden()
 })
 
-test('task popup keeps its navigation and close control reachable', async ({page}) => {
+test('task popup keeps its navigation and close control reachable', async ({page},info) => {
   await page.goto('/files')
   await page.getByRole('button',{name:'Messages',exact:true}).click()
   const modal=page.locator('.task-box')
@@ -222,7 +222,9 @@ test('task popup keeps its navigation and close control reachable', async ({page
   expect(box!.y).toBeGreaterThanOrEqual(0)
   expect(box!.x+box!.width).toBeLessThanOrEqual(page.viewportSize()!.width+1)
   expect(box!.y+box!.height).toBeLessThanOrEqual(page.viewportSize()!.height+1)
-  await modal.locator('.n-card-header__close').click()
+  const close=modal.locator('.n-card-header__close')
+  if(info.project.name !== 'desktop') { const target=await close.boundingBox(); expect(target!.width).toBeGreaterThanOrEqual(44); expect(target!.height).toBeGreaterThanOrEqual(44) }
+  await close.click()
   await expect(modal).toHaveCount(0)
 })
 
