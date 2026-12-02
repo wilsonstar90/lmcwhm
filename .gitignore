@@ -6,3 +6,6 @@
 !/web/dist/.keep
 /.dev-*/
 .DS_Store
+
+/web/test-results/
+/web/playwright-report/

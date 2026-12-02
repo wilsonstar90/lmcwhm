@@ -209,7 +209,7 @@ func (s *Server) handleManifest(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	json.NewEncoder(w).Encode(map[string]any{
 		"name": name, "short_name": name, "start_url": start, "scope": "/", "id": "/",
-		"display": "standalone", "background_color": "#101014", "theme_color": "#18a058",
+		"display": "standalone", "background_color": "#f8fafc", "theme_color": "#ffffff",
 		"icons": []map[string]string{
 			{"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
 			{"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},

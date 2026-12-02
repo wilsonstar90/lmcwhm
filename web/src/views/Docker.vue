@@ -163,4 +163,8 @@ const tiles = computed<Tile[]>(() => {
   font-size: 12px;
   opacity: 0.6;
 }
+@media (max-width: 767px) {
+  .head { flex-wrap: wrap; gap: 8px; }
+  .head h2 { overflow-wrap: anywhere; }
+}
 </style>

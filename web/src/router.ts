@@ -1,10 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useSession } from './stores/session'
+import Login from './views/Login.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/login', name: 'login', component: () => import('./views/Login.vue'), meta: { public: true } },
+    { path: '/login', name: 'login', component: Login, meta: { public: true } },
     {
       path: '/',
       component: () => import('./views/Layout.vue'),

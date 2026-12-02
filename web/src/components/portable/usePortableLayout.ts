@@ -18,7 +18,7 @@ export function usePortableLayout() {
   const drawerOpen = ref(false)
   const ips = ref({ ipv4: '', ipv6: '' })
   const viewportWidth = ref(window.innerWidth)
-  const viewportDiagnostic = ref('')
+  const refreshing = ref(false)
 
   const can = (key: string) => {
     const u = session.user
@@ -41,16 +41,7 @@ export function usePortableLayout() {
 
   function resize() {
     viewportWidth.value = window.innerWidth
-    const visual = window.visualViewport
-    const overflow = Array.from(document.querySelectorAll('body *')).filter((el) => {
-      const r = el.getBoundingClientRect()
-      return r.width > 0 && (r.width > window.innerWidth + 1 || r.right > window.innerWidth + 1 || r.left < -1)
-    }).slice(0, 3).map((el) => el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '')).join(', ') || 'none'
-    viewportDiagnostic.value = [
-      `inner=${window.innerWidth}×${window.innerHeight}; screen=${window.screen.width}×${window.screen.height}; DPR=${window.devicePixelRatio}`,
-      `visual=${visual?.width ?? '—'} @ ${visual?.scale ?? '—'}`,
-      `scrollWidth=${document.documentElement.scrollWidth}; overflow=${overflow}`,
-    ].join('\n')
+
   }
 
   onMounted(() => {
@@ -78,22 +69,22 @@ export function usePortableLayout() {
   }
 
   async function refreshPWA() {
-    msg.loading(t('common.refreshing_app'), { duration: 1200 })
+    if (refreshing.value) return
+    refreshing.value = true
     try {
-      if ('caches' in window) {
-        const keys = await caches.keys()
-        await Promise.all(keys.filter((key) => key.startsWith('lmcwhm-')).map((key) => caches.delete(key)))
-      }
+      // Updating preserves the registration and its Web Push subscription.
+      // Unregistering also revokes push on installed iOS PWAs.
       if ('serviceWorker' in navigator) {
         const registrations = await navigator.serviceWorker.getRegistrations()
-        await Promise.all(registrations.map((registration) => registration.unregister()))
+        await Promise.all(registrations.map((registration) => registration.update()))
       }
+      const url = new URL(window.location.href)
+      url.searchParams.set('_pwa_refresh', Date.now().toString())
+      window.location.replace(url)
     } catch {
-      /* Reload even when Cache Storage or service workers are unavailable. */
+      msg.error(t('common.refresh_failed'))
+      refreshing.value = false
     }
-    const url = new URL(window.location.href)
-    url.searchParams.set('_pwa_refresh', Date.now().toString())
-    window.setTimeout(() => window.location.replace(url), 200)
   }
 
   async function logout() {
@@ -103,5 +94,5 @@ export function usePortableLayout() {
 
   const drawerWidth = computed(() => Math.min(320, viewportWidth.value - 48))
 
-  return { t, route, session, menu, pageTitle, drawerOpen, drawerWidth, ips, viewportDiagnostic, copyIP, refreshPWA, logout }
+  return { t, route, session, menu, pageTitle, drawerOpen, drawerWidth, ips, refreshing, can, copyIP, refreshPWA, logout }
 }

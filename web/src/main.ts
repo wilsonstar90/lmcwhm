@@ -23,6 +23,7 @@ setUnauthorizedHandler((kind) => {
   if (current.name === 'login' && kind === 'panel') return
   const redirect = current.name !== 'login' && current.fullPath.startsWith('/') ? current.fullPath : '/'
   if (session.entry) {
+    try { sessionStorage.setItem('lmcwhm.auth.return', redirect) } catch { /* private mode */ }
     if (!authRedirecting) {
       authRedirecting = true
       window.location.assign(session.entry)
@@ -75,7 +76,18 @@ async function boot() {
   // Installable app (PWA). Browsers refuse service workers on untrusted
   // certificates (the self-signed panel SSL), which is harmless.
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
-    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {})
+    const warmShell = () => {
+      const urls = performance.getEntriesByType('resource').map((entry) => entry.name).filter((value) => {
+        const url = new URL(value)
+        return url.origin === location.origin && url.pathname.startsWith('/assets/')
+      })
+      navigator.serviceWorker.controller?.postMessage({ type: 'CACHE_ASSETS', urls })
+    }
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(async () => {
+      await navigator.serviceWorker.ready
+      if (navigator.serviceWorker.controller) warmShell()
+      else navigator.serviceWorker.addEventListener('controllerchange', warmShell, { once: true })
+    }).catch(() => {})
   }
 }
 boot()

@@ -73,7 +73,7 @@ const lookExt = () =>
     '.cm-panels': { fontSize: '13px' },
     '.cm-panel.cm-search, .cm-panel.cm-gotoLine': { padding: '8px 36px 8px 10px', lineHeight: '2.1' },
     '.cm-panel input.cm-textfield': {
-      fontSize: '13px', padding: '4px 8px', margin: '2px 6px 2px 0', borderRadius: '4px', minWidth: '200px',
+      fontSize: '16px', padding: '4px 8px', margin: '2px 6px 2px 0', borderRadius: '4px', minWidth: 'min(200px, calc(100vw - 80px))',
       border: '1px solid rgba(128,128,128,.4)', background: 'transparent', color: 'inherit', outline: 'none',
     },
     '.cm-panel input.cm-textfield:focus': { borderColor: '#20a53a', boxShadow: '0 0 0 2px rgba(32,165,58,.18)' },

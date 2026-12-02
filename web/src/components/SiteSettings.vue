@@ -772,7 +772,7 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
 }
 .menu button.on {
   background: rgba(32, 165, 58, 0.1);
-  color: #20a53a;
+  color: var(--lm-primary);
   font-weight: 500;
 }
 .menu-select {
@@ -815,7 +815,7 @@ ul.hint {
   padding-left: 18px;
 }
 :deep(.op) {
-  color: #20a53a;
+  color: var(--lm-primary);
   cursor: pointer;
 }
 :deep(.op.danger) {

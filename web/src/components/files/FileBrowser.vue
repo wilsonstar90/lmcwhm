@@ -4,6 +4,7 @@
 // directory sizes, clipboard and drop-to-upload.
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { currentLayoutKind } from '../../viewport'
 import { useAsk } from '../../composables/ask'
 import { useRouter } from 'vue-router'
 import {
@@ -31,6 +32,12 @@ const fail = (e: unknown) => msg.error(e instanceof ApiError ? e.text : String(e
 const cwd = ref(props.path || '/www/wwwroot')
 const items = ref<FileEntry[]>([])
 const loading = ref(false)
+const compactFiles = () => window.innerWidth < 900 || currentLayoutKind() === 'mobile'
+const mobile = ref(compactFiles())
+const selecting = ref(false)
+const syncViewport = () => { mobile.value = compactFiles() }
+onMounted(() => window.addEventListener('resize', syncViewport, { passive: true }))
+onBeforeUnmount(() => window.removeEventListener('resize', syncViewport))
 const selected = ref<string[]>([])
 const anchor = ref('')
 const search = ref('')
@@ -534,6 +541,7 @@ const moreOps = (e: FileEntry): DropdownOption[] => [
 const columns = computed<DataTableColumns<FileEntry>>(() => [
   {
     title: () => h(NCheckbox, {
+      'aria-label': t('fm.select_all'),
       checked: !!shown.value.length && selected.value.length === shown.value.length,
       indeterminate: !!selected.value.length && selected.value.length < shown.value.length,
       'onUpdate:checked': (v: boolean) => (selected.value = v ? shown.value.map((i) => i.path) : []),
@@ -541,6 +549,7 @@ const columns = computed<DataTableColumns<FileEntry>>(() => [
     key: 'sel',
     width: 40,
     render: (e) => h(NCheckbox, {
+      'aria-label': t('fm.select_name', { name: e.name }),
       checked: selected.value.includes(e.path),
       onClick: (ev: MouseEvent) => ev.stopPropagation(),
       'onUpdate:checked': (v: boolean) => (selected.value = v ? [...selected.value, e.path] : selected.value.filter((p) => p !== e.path)),
@@ -554,7 +563,7 @@ const columns = computed<DataTableColumns<FileEntry>>(() => [
     render: (e) =>
       h('span', { class: 'name' }, [
         h(FileIcon, { class: 'icon', name: e.name, dir: e.is_dir, size: 20 }),
-        h('a', { class: 'fname', onClick: (ev: MouseEvent) => { if (pointer !== 'touch') { ev.stopPropagation(); open(e) } } }, e.name),
+        h('button', { type: 'button', class: 'fname', onKeydown: (ev: KeyboardEvent) => ev.stopPropagation(), onClick: (ev: MouseEvent) => { ev.stopPropagation(); open(e) } }, e.name),
         e.link ? h('span', { class: 'muted' }, ` → ${e.link}`) : null,
       ]),
   },
@@ -588,6 +597,24 @@ function actOne(k: string, e: FileEntry) {
   act(k, e)
 }
 const rowProps = (e: FileEntry) => ({
+  id: 'file-row-' + e.path,
+  tabindex: 0,
+  'aria-selected': selected.value.includes(e.path),
+  onKeydown: (ev: KeyboardEvent) => {
+    if (ev.target !== ev.currentTarget) return
+    if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); open(e) }
+    else if (ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); toggleSelection(e) }
+    else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault(); ev.stopPropagation()
+      const i = shown.value.findIndex((x) => x.path === e.path) + (ev.key === 'ArrowDown' ? 1 : -1)
+      const next = shown.value[i]
+      if (next) document.getElementById('file-row-' + next.path)?.focus()
+    } else if (ev.key === 'ContextMenu' || ev.key === 'F10' && ev.shiftKey) {
+      ev.preventDefault(); ev.stopPropagation()
+      const box = (ev.currentTarget as HTMLElement).getBoundingClientRect()
+      showMenu(e, box.left + 24, box.top + 24)
+    }
+  },
   class: selected.value.includes(e.path) ? 'row-on' : '',
   style: 'cursor: default',
   onPointerdown: onPointerDown,
@@ -699,18 +726,53 @@ function onToolbar(k: string) {
   if (k === 'calc') return calcAll()
   act(k, sel.value[0] ?? null)
 }
+const batchTools = computed<DropdownOption[]>(() => [
+  { label: t('fm.copy'), key: 'copy', icon: icon('copy') },
+  { label: t('fm.cut'), key: 'cut', icon: icon('cut') },
+  { label: t('files.compress'), key: 'compress', icon: icon('archive') },
+  { label: t('fm.properties'), key: 'props', icon: icon('info') },
+  { label: t('common.delete'), key: 'delete', icon: icon('trash') },
+])
+const mobileTools = computed<DropdownOption[]>(() => [
+  { label: t('fm.edit_path'), key: 'path', icon: icon('folder') },
+  { label: t('fx.search'), key: 'search', icon: icon('search') },
+  { label: t('fx.favorites'), key: 'favs', icon: icon('star') },
+  { label: t('fx.remote'), key: 'remote', icon: icon('globe') },
+  { label: t('fx.shares'), key: 'shares', icon: icon('link') },
+  { label: t('fm.terminal'), key: 'terminal', icon: icon('terminal') },
+  { label: t('fm.calc_all'), key: 'calc', icon: icon('calc') },
+  { label: t('files.trash'), key: 'trash', icon: icon('trash') },
+  { label: t(view.value === 'list' ? 'fm.grid' : 'fm.list'), key: 'view', icon: icon(view.value === 'list' ? 'grid' : 'list') },
+])
+function onMobileTool(key: string) {
+  if (key === 'path') editPath()
+  else if (key === 'search') extras.value?.search()
+  else if (key === 'favs') extras.value?.favorites()
+  else if (key === 'remote') extras.value?.remote()
+  else if (key === 'shares') extras.value?.shares()
+  else if (key === 'terminal') router.push({ path: '/terminal', query: { cwd: cwd.value } })
+  else if (key === 'calc') calcAll()
+  else if (key === 'trash') emit('trash')
+  else if (key === 'view') view.value = view.value === 'list' ? 'grid' : 'list'
+}
+function toggleSelection(e: FileEntry) {
+  selected.value = selected.value.includes(e.path) ? selected.value.filter((p) => p !== e.path) : [...selected.value, e.path]
+}
+function fileActions(e: FileEntry): DropdownOption[] {
+  return [{ label: t('fm.open'), key: 'open', icon: icon('folder-open') }, ...rowOps(e).map(([key, label]) => ({ key, label })), ...moreOps(e)]
+}
 onBeforeUnmount(cancelPress)
 </script>
 
 <template>
   <div
-    ref="root" class="browser" tabindex="0" @keydown="onKey" @dragenter.prevent="onDragEnter" @dragover.prevent @dragleave="onDragLeave" @drop.prevent="onDrop"
+    ref="root" class="browser" :class="{ 'compact-files': mobile }" tabindex="0" @keydown="onKey" @dragenter.prevent="onDragEnter" @dragover.prevent @dragleave="onDragLeave" @drop.prevent="onDrop"
   >
     <div class="pathbar">
-      <n-button size="small" quaternary :disabled="!history.length" :title="t('fm.back')" @click="back"><Icon name="back" /></n-button>
+      <n-button size="small" quaternary :disabled="!history.length" :title="t('fm.back')" :aria-label="t('fm.back')" @click="back"><Icon name="back" /></n-button>
       <div v-if="!editingPath" class="crumbs" @click.self="editPath">
         <template v-for="(c, i) in crumbs" :key="c.path">
-          <a class="crumb" @click="load(c.path)">{{ c.name }}</a>
+          <button type="button" class="crumb" @click="load(c.path)">{{ c.name }}</button>
           <span v-if="i < crumbs.length - 1 || true" class="sep" @click="editPath">›</span>
         </template>
         <span class="fill" @click="editPath" />
@@ -719,11 +781,22 @@ onBeforeUnmount(cancelPress)
         v-else ref="pathEl" v-model:value="pathText" size="small" class="crumbs-input"
         @keyup.enter="goPath" @keyup.esc="editingPath = false" @blur="editingPath = false"
       />
-      <n-button size="small" quaternary :title="t('common.refresh')" @click="load(cwd, false)"><Icon name="refresh" /></n-button>
-      <n-input v-model:value="search" size="small" clearable :placeholder="t('fm.search')" class="search"><template #suffix><HintIcon :text="t('fm.hint')" /></template></n-input>
+      <n-button size="small" quaternary :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="load(cwd, false)"><Icon name="refresh" /></n-button>
+      <n-input v-model:value="search" size="small" clearable :placeholder="t('fm.search')" :input-props="{ 'aria-label': t('fm.search') }" class="search"><template #suffix><HintIcon :text="t('fm.hint')" /></template></n-input>
     </div>
 
-    <div class="toolbar">
+    <div class="mobile-file-toolbar">
+      <n-button type="primary" @click="openUpload(cwd)"><template #icon><Icon name="upload" /></template>{{ t('files.upload') }}</n-button>
+      <n-dropdown :options="newMenu" trigger="click" @select="onToolbar"><n-button><template #icon><Icon name="plus" /></template>{{ t('fm.new') }}</n-button></n-dropdown>
+      <n-button :aria-label="t('fm.select_items')" :aria-pressed="selecting" @click="selecting = !selecting; selected = []"><Icon name="check" :size="19" /></n-button>
+      <n-dropdown :options="mobileTools" trigger="click" @select="onMobileTool"><n-button :aria-label="t('common.actions')"><Icon name="more" :size="20" /></n-button></n-dropdown>
+    </div>
+    <div v-if="mobile && selecting" class="mobile-selection" role="region" :aria-label="t('fm.select_items')">
+      <n-checkbox :checked="!!shown.length && selected.length === shown.length" :indeterminate="!!selected.length && selected.length < shown.length" @update:checked="(v: boolean) => selected = v ? shown.map((e) => e.path) : []">{{ t('fm.selected_n', { n: selected.length }) }}</n-checkbox>
+      <n-dropdown :options="batchTools" trigger="click" @select="(k: string) => act(k)"><n-button size="small" :disabled="!selected.length">{{ t('common.actions') }}<Icon name="chevron" /></n-button></n-dropdown>
+    </div>
+    <div v-if="mobile && clipboard" class="mobile-paste"><n-button block type="primary" ghost @click="paste">{{ t(clipboard.mode === 'copy' ? 'fm.paste_copy' : 'fm.paste_cut', { n: clipboard.paths.length }) }}</n-button><n-button quaternary :aria-label="t('common.cancel')" @click="clipboard = null"><Icon name="close" /></n-button></div>
+    <div class="toolbar desktop-toolbar">
       <div class="main-tools">
         <n-dropdown :options="upMenu" trigger="click" @select="onToolbar">
           <n-button size="small"><template #icon><Icon name="updown" /></template>{{ t('fm.updown') }}<Icon name="chevron" class="caret" /></n-button>
@@ -754,32 +827,24 @@ onBeforeUnmount(cancelPress)
       </div>
     </div>
 
-    <div class="area" @contextmenu="onContext(null, $event)" @click.self="selected = []" @touchstart.self="onTouchStart(null, $event)" @touchend="cancelPress">
-      <template v-if="view === 'list'">
-        <n-data-table
-          size="small" class="list desktop-list" flex-height :columns="columns" :data="shown" :loading="loading"
-          :row-key="(r: FileEntry) => r.path" :row-props="rowProps" :scroll-x="1180" :pagination="shown.length > 200 ? { pageSize: 200 } : false"
-        />
-        <div class="grid mobile-grid" @click.self="selected = []">
-          <div
-            v-for="e in shown" :key="e.path" class="cell" :class="{ on: selected.includes(e.path) }" :title="e.remark || autoText(e) || e.name"
-            @pointerdown="onPointerDown" @click="clickItem(e, $event)" @dblclick="open(e)" @contextmenu="onContext(e, $event)"
-            @touchstart="onTouchStart(e, $event)" @touchend="cancelPress" @touchmove="cancelPress"
-          >
-            <img v-if="thumb(e)" :src="thumb(e)" loading="lazy" alt="" class="thumb" />
-            <FileIcon v-else class="big" :name="e.name" :dir="e.is_dir" :size="44" />
-            <span class="cname">{{ e.name }}</span>
-            <span class="cell-meta">{{ e.is_dir ? t('fm.folder') : bytes(e.size) }}</span>
-          </div>
-          <p v-if="!shown.length && !loading" class="muted">{{ t('fm.empty') }}</p>
+    <div class="area" @contextmenu="onContext(null, $event)" @click.self="selected = []">
+      <div v-if="mobile" class="mobile-files" :class="{ 'file-grid': view === 'grid' }" :aria-busy="loading">
+        <p v-if="loading && !shown.length" class="file-empty" role="status">{{ t('common.loading') }}</p>
+        <div v-for="e in shown" :key="e.path" class="file-row" :class="{ 'is-selected': selected.includes(e.path) }">
+          <n-checkbox v-if="selecting" :aria-label="t('fm.select_name', { name: e.name })" :checked="selected.includes(e.path)" @update:checked="(v: boolean) => selected = v ? [...selected, e.path] : selected.filter((p) => p !== e.path)" />
+          <button type="button" class="file-open" :aria-label="t('fm.open_name', { name: e.name })" @click="selecting ? toggleSelection(e) : open(e)">
+            <FileIcon :name="e.name" :dir="e.is_dir" :size="30" />
+            <span class="file-copy"><span class="file-name">{{ e.name }}</span><span class="file-meta">{{ e.is_dir ? t('fm.folder') : bytes(e.size) }} · {{ datetime(e.mtime, locale) }}</span></span>
+          </button>
+          <n-dropdown :options="fileActions(e)" scrollable content-style="max-height: calc(100dvh - 32px)" trigger="click" placement="bottom-end" @select="(k: string) => actOne(k, e)"><n-button quaternary class="file-more" :aria-label="t('fm.actions_name', { name: e.name })"><Icon name="more" :size="20" /></n-button></n-dropdown>
         </div>
-      </template>
+        <p v-if="!shown.length && !loading" class="file-empty">{{ t('fm.empty') }}</p>
+      </div>
+      <n-data-table v-else-if="view === 'list'" size="small" class="list" flex-height :columns="columns" :data="shown" :loading="loading" :row-key="(r: FileEntry) => r.path" :row-props="rowProps" :scroll-x="1180" :pagination="shown.length > 200 ? { pageSize: 200 } : false" />
       <div v-else class="grid" @click.self="selected = []">
-        <div
-          v-for="e in shown" :key="e.path" class="cell" :class="{ on: selected.includes(e.path) }" :title="e.remark || autoText(e) || e.name"
-          @pointerdown="onPointerDown" @click="clickItem(e, $event)" @dblclick="open(e)" @contextmenu="onContext(e, $event)"
-          @touchstart="onTouchStart(e, $event)" @touchend="cancelPress" @touchmove="cancelPress"
-        >
+        <div v-for="e in shown" :key="e.path" class="cell" :class="{ on: selected.includes(e.path) }" :title="e.remark || autoText(e) || e.name" tabindex="0" role="button"
+          @pointerdown="onPointerDown" @click="clickItem(e, $event)" @dblclick="open(e)" @keydown.enter.stop="open(e)" @contextmenu="onContext(e, $event)"
+          @touchstart="onTouchStart(e, $event)" @touchend="cancelPress" @touchmove="cancelPress">
           <img v-if="thumb(e)" :src="thumb(e)" loading="lazy" alt="" class="thumb" />
           <FileIcon v-else class="big" :name="e.name" :dir="e.is_dir" :size="48" />
           <span class="cname">{{ e.name }}</span>
@@ -796,8 +861,8 @@ onBeforeUnmount(cancelPress)
     <n-modal :show="!!prompt" :mask-closable="!running" @update:show="(v: boolean) => !v && !running && (prompt = null)">
       <n-card v-if="prompt" :title="prompt.title" style="width: min(520px, calc(100vw - 32px))" :closable="!running" @close="prompt = null">
         <n-form label-placement="top" @submit.prevent="submitPrompt">
-          <n-form-item v-for="f in prompt.fields" :key="f.key" :label="f.label">
-            <n-input v-model:value="f.value" @keyup.enter="submitPrompt" />
+          <n-form-item v-for="(f, index) in prompt.fields" :key="f.key" :label="f.label" :label-props="{ for: 'file-prompt-' + f.key }">
+            <n-input v-model:value="f.value" :autofocus="index === 0" :input-props="{ id: 'file-prompt-' + f.key }" @keyup.enter="submitPrompt" />
           </n-form-item>
           <n-radio-group v-if="prompt.format" :value="prompt.format" @update:value="setFormat">
             <n-radio-button v-for="x in FORMATS" :key="x" :value="x" :disabled="running">{{ x }}</n-radio-button>
@@ -937,6 +1002,10 @@ ul.conflicts {
   min-width: 0;
 }
 .crumb {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   padding: 2px 6px;
   border-radius: 4px;
   cursor: pointer;
@@ -973,126 +1042,37 @@ ul.conflicts {
   gap: 6px;
   min-width: 0;
 }
-.grid.mobile-grid {
-  display: none;
-}
-.grow {
-  flex: 1;
-}
-@media (max-width: 767px) {
-  .pathbar {
-    display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) 40px;
-    gap: 6px;
-    padding: 6px;
-    border-color: var(--lm-border);
-    border-radius: 10px;
-    background: var(--lm-surface);
-  }
-  .pathbar > .n-button {
-    width: 40px;
-    min-height: 40px;
-    padding: 0;
-  }
-  .crumbs,
-  .crumbs-input {
-    grid-column: 2;
-  }
-  .pathbar .search {
-    grid-column: 1 / -1;
-    width: 100%;
-  }
-  .toolbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
-  .main-tools,
-  .extra-tools,
-  .utility-tools {
-    display: grid;
-    gap: 8px;
-  }
-  .main-tools {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .extra-tools {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .utility-tools {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .main-tools :deep(.n-button),
-  .extra-tools :deep(.n-button),
-  .utility-tools :deep(.n-button) {
-    width: 100%;
-    min-width: 0;
-    padding-inline: 8px;
-  }
-  .extra-tools :deep(.n-button) {
-    font-size: 14px;
-  }
-  .disk-button,
-  .utility-tools .n-tag {
-    grid-column: 1 / -1;
-    order: 3;
-  }
-  .grow {
-    display: none;
-  }
-  .list-tools {
-    justify-content: space-between;
-    flex-wrap: nowrap;
-  }
-  .desktop-list {
-    display: none;
-  }
-  .grid.mobile-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 2px;
-    overflow: auto;
-  }
-  .mobile-grid .cell {
-    flex-direction: row;
-    min-height: 64px;
-    padding: 12px;
-    gap: 12px;
-    border-color: var(--lm-border);
-    border-radius: 10px;
-    background: var(--lm-surface);
-  }
-  .mobile-grid .big {
-    width: 28px;
-    height: 28px;
-    flex: none;
-  }
-  .mobile-grid .thumb {
-    width: 32px;
-    height: 32px;
-  }
-  .mobile-grid .cname {
-    flex: 1;
-    min-width: 0;
-    font-size: 14px;
-    line-height: 1.4;
-    text-align: left;
-    -webkit-line-clamp: 1;
-  }
-  .cell-meta {
-    flex: none;
-    color: var(--lm-text-muted);
-    font-size: 12px;
-  }
-  .mobile-grid > .muted {
-    text-align: center;
-  }
-}
+.mobile-file-toolbar { display: none; }
+.compact-files .desktop-toolbar { display: none; }
+.compact-files .pathbar { padding: 4px; border-color: var(--lm-border); background: var(--lm-surface); flex-wrap: wrap; }
+.compact-files .pathbar > .n-button { width: 44px; min-height: 44px; padding: 0; }
+.compact-files .crumbs { min-height: 44px; }
+.compact-files .crumb { min-height: 40px; }
+.compact-files .pathbar .search { width: 100%; flex: 0 0 100%; }
+.compact-files .mobile-file-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px 44px; gap: 8px; }
+.compact-files .mobile-file-toolbar :deep(.n-button) { min-height: 44px; padding-inline: 10px; }
+
+.mobile-selection, .mobile-paste { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; padding: 4px 0; }
+.mobile-paste > :first-child { flex: 1; }
+.mobile-files { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--lm-border); border-radius: 10px; background: var(--lm-surface); }
+.file-row { display: flex; align-items: center; gap: 6px; flex: none; min-height: 72px; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--lm-border); }
+.file-row:last-child { border-bottom: 0; }
+.file-row.is-selected { background: var(--lm-primary-muted); }
+.file-open { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 60px; padding: 6px 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
+.file-open > :first-child { flex: none; }
+.file-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.file-name { font-size: 15px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.file-meta { color: var(--lm-text-muted); font-size: 12px; line-height: 1.4; }
+.file-more { flex: none; width: 44px; min-height: 44px; padding: 0; }
+.file-empty { margin: auto; padding: 32px 16px; text-align: center; color: var(--lm-text-muted); }
+.file-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; border: 0; background: transparent; gap: 8px; }
+.file-grid .file-row { flex-wrap: wrap; min-width: 0; padding: 8px; border: 1px solid var(--lm-border); border-radius: 10px; background: var(--lm-surface); }
+.file-grid .file-open { flex-direction: column; flex-basis: 100%; align-items: flex-start; min-height: 100px; }
+.file-grid .file-more { margin-left: auto; }
 .area {
   position: relative;
   flex: 1;
-  min-height: 200px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
@@ -1111,6 +1091,7 @@ ul.conflicts {
   visibility: hidden;
 }
 .list :deep(tr:hover .ops),
+.list :deep(tr:focus-within .ops),
 .list :deep(.row-on .ops) {
   visibility: visible;
 }
@@ -1124,13 +1105,13 @@ ul.conflicts {
 .tamper,
 .list :deep(.calc),
 .list :deep(.tamper) {
-  color: #20a53a;
+  color: var(--lm-primary);
   cursor: pointer;
   font-size: 12px;
 }
 .list :deep(.tamper:not(.on)) {
-  color: inherit;
-  opacity: 0.55;
+  color: var(--lm-text-muted);
+  opacity: 1;
 }
 .list :deep(.name) {
   display: inline-flex;
@@ -1139,6 +1120,11 @@ ul.conflicts {
   user-select: none;
 }
 .list :deep(.fname) {
+  border: 0;
+  background: transparent;
+  color: var(--lm-primary);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 .muted,

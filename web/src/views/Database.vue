@@ -319,7 +319,7 @@ const columns: DataTableColumns<Database> = [
   white-space: nowrap;
 }
 :deep(.link) {
-  color: #20a53a;
+  color: var(--lm-primary);
   cursor: pointer;
 }
 :deep(.link.none) {

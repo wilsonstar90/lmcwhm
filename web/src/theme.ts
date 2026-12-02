@@ -36,6 +36,7 @@ export function useDark(): ComputedRef<boolean> {
     const d = computed(() => (themeMode.value === 'auto' ? os.value === 'dark' : themeMode.value === 'dark'))
     watchEffect(() => {
       document.documentElement.dataset.theme = d.value ? 'dark' : 'light'
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', d.value ? '#0f172a' : '#ffffff')
     })
     dark = d
   }

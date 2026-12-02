@@ -87,7 +87,7 @@ const cols = computed<DataTableColumns<Rec>>(() => [
   margin: 8px 0 0;
 }
 :deep(.op) {
-  color: #20a53a;
+  color: var(--lm-primary);
   cursor: pointer;
 }
 :deep(.op.danger) {

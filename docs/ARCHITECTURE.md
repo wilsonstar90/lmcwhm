@@ -1,6 +1,6 @@
 # lmcwhm 架構與驗證
 
-本文描述 **`v0.24.0` 實際實作**，唔再將早期構想當成現狀。最後一節先係尚未完成嘅方向。
+本文描述 **`v0.29.0` 實際實作**，唔再將早期構想當成現狀。最後一節先係尚未完成嘅方向。
 
 ## 1. 核心決策
 
@@ -120,10 +120,10 @@ deploy/                 install、offline bundle、Linux E2E scripts
 ## 7. 認證、授權與高風險操作
 
 - Browser：HttpOnly + SameSite=Strict session、非 GET CSRF、bcrypt、TOTP、按 IP 登入鎖定。
-- PWA：iOS/iPadOS 16.4+ 加入主畫面後可用 Web Push。App Push 係 alert channel，裝置訂閱獨立於 login session，logout 唔會撤銷。每個 PWA installation 有穩定 client ID；browser 更換 push endpoint 時沿用原本 device ID，通知渠道唔使重新選擇。Service Worker 以 event ID／通知時間保留 10 分鐘去重記錄，避免同一訊息重複顯示。VAPID private key、endpoint 同裝置 keys 加密保存，可逐部裝置撤銷及測試。VAPID subject 使用 ACME email 或 HTTPS 面板網域，避免 `.local` contact 被 push service 拒絕。通知包含已記錄 event ID，點擊後以 `/alerts?event=<ID>` 開啟詳情；需要登入時會保留 redirect，登入後返回原記錄。
+- PWA Push：iOS/iPadOS 16.4+ 加入主畫面後可用 Web Push。App Push 係 alert channel，裝置訂閱獨立於 login session，logout 唔會撤銷。每個 PWA installation 有穩定 client ID；browser 更換 push endpoint 時沿用原本 device ID，通知渠道唔使重新選擇。Service Worker 以 event ID／通知時間保留 10 分鐘去重記錄，避免同一訊息重複顯示。VAPID private key、endpoint 同裝置 keys 加密保存，可逐部裝置撤銷及測試。VAPID subject 使用 ACME email 或 HTTPS 面板網域，避免 `.local` contact 被 push service 拒絕。通知包含已記錄 event ID，點擊後以 `/alerts?event=<ID>` 開啟詳情；需要登入時會保留 redirect，登入後返回原記錄。
 - 告警記錄同時顯示喺告警中心及消息盒子，每筆可開詳情。面板 process 啟動／重啟及 listener rebuild 以 `panel_restart` 寫入歷史，唔會強制發送通知。
-- Responsive shell：`viewport.ts` 按裝置／視窗選擇 Desktop（≥1024px）、Tablet（768–1023px）及 Mobile（<768px）；`Layout.vue` 只負責選擇 `DesktopLayout.vue`、`TabletLayout.vue` 或 `MobileLayout.vue`。Desktop 保留原 sidebar／頂欄；Tablet 有獨立快速導航；Mobile 使用固定單行頂欄，將 IP、Aa、維護及登出收納入統一三點選單。Portable composable 只共用 session、選單、IP、維護、登出及診斷，唔共用桌面排版。Naive UI `GlobalThemeOverrides` 只喺 Tablet／Mobile 生效；自訂手機 CSS 跟穩定 `mobile-ui` class，而唔係 pinch zoom 時不斷改變嘅 media query。
-- PWA 啟動畫面以 inline HTML/CSS 提供 lmcwhm 標誌、背景、loading 動畫及離線狀態，唔依賴外部圖片或字體；Vue mount 後自動淡出。手機介面喺 `<768px` 使用 Naive UI `GlobalThemeOverrides`：17px 正文、14–16px 次要文字、42–48px component heights 及約 44px 觸控目標；Dashboard 圓環以每個欄位嘅 container query 填滿可用寬度，摘要數字按容器放大，避免固定像素令大手機偏細或細手機溢出；側邊選單、表格、表單、圖表刻度及 teleport popup／drawer 共用放大後嘅字級。Viewport 使用標準 `width=device-width`、`initial-scale=1` 及 `viewport-fit=cover`；手機 `Aa` 彈窗提供 inner／screen／visual viewport、DPR、scrollWidth 及超出元素診斷，實機比例仍需實機數據確認；電腦版維持原有主題尺寸。頁面說明、表單 feedback 及 notes 共用 `HintIcon` 按鈕，點擊後以可鍵盤操作嘅 popover 顯示；表格內容、即時狀態、錯誤及危險操作確認維持顯示。維護三點選單同 IP 複製放喺頂欄。`⟳` 清除 lmcwhm Cache Storage、註銷現有 Service Worker，再用一次性 query 重新載入，確保 navigation 唔再受舊 worker 控制；新版啟動時以 `updateViaCache: none` 重新註冊 worker 並取得 CSS、JS 及 offline shell，Push subscription 會按穩定 device ID 恢復；唔會清除 session 或使用者設定。`sw.js` 以 `no-cache` 提供，hashed assets 維持 immutable。PWA 每分鐘、由背景返回及網絡恢復時檢查 session；面板 `401` 會保留原頁 redirect 去登入，Cloudflare Access 嘅 redirect／HTML 回應則用頂層 navigation 重新認證，唔會再留喺冇反應嘅舊介面。需要重新認證時會返回已驗證嘅 security entry，唔會直接撞入受 gate 保護嘅 `/login` 而變成 404。Cloudflare 521／502 等 5xx HTML 唔會再誤當 Access 登入；navigation 遇 5xx 時優先使用已保存嘅 app shell，等待服務恢復。
+- Responsive shell：`Layout.vue` 使用同一個持續掛載嘅 router-view；按 CSS viewport 選擇 Desktop（≥1024px sidebar）、Tablet（768–1023px；iPad mini 等短邊 ≥600px 嘅 touch tablet 在橫向亦保留快捷導航）及 Mobile（<768px drawer）。旋轉、split-screen 或 PWA 視窗 resize 唔會清空未儲存表單。Tablet 快捷導航同主選單共用權限及隱藏設定。保留 Naive UI，色彩、間距、焦點及狀態按 Nuxt UI 設計原則統一；新版本唔依賴 Nuxt framework 或 Nuxt UI runtime。
+- PWA：inline 啟動畫面支援 reduced motion；safe-area、標準 viewport、16px 手機輸入字級及約 44px 觸控目標。重新整理只更新 Service Worker，保留 registration 及 Push subscription；首次控制頁面後補存已載入 app assets，API 永不緩存。Login 隨主 bundle 載入，離線重開仍可顯示登入及離線提示。通知／入口重新認證以 sessionStorage 保存安全嘅相對 return path。`sw.js` 使用 `no-cache`，hashed assets 保持 immutable；navigation 遇 5xx 可回到已保存 shell。
 - 面板設定集中系統、SSH、告警規則及通知渠道。`SettingsSystem`／`SettingsSSH` 共用原有 Toolbox API；告警中心與面板設定共用 `Alerts.vue`，設定分頁只隱藏歷史。工具箱保留進程、連線、磁碟及清理，舊 system／SSH 連結會轉到面板設定。
 - 時區警告按目前 UTC offset 比較，唔會將相同 offset 誤報為不一致；`Etc/GMT` 會額外提示 POSIX 符號係反向，例如 `Etc/GMT+8` 實際係 UTC−8。手機主題及語言由頂欄 `Aa` 彈窗提供，消息 badge 會顯示運行中工作及未讀更新失敗；打開告警分頁後，同一次失敗會標記已讀。TaskModal 可縮小到消息盒子，背景工作唔會取消，並可由運行中列表重新開啟即時日誌；手機頂欄亦會顯示目前面板版本。
 - Gates：授權 IP → 綁定域名 → BasicAuth → 安全入口；可自訂未認證回應。安全入口 cookie 使用 HttpOnly + SameSite=Lax，讓 Cloudflare Access 等外部身份提供者完成頂層 GET 跳轉後仍能進入登入頁；cookie 保存 30 日，令 PWA 重開後仍可通過入口。呢個 cookie 只證明已通過入口，唔係登入 session。
@@ -187,7 +187,7 @@ E2E scripts 會安裝套件、操作 Docker、nftables 及 systemd，只可以�
 - Google Drive／OneDrive、真實 Cloudflare／Linode 生產帳戶。
 - Claude／OpenRouter API、Email／Telegram／Slack 等實際送達。
 - docker-mailserver 實際收發、ClamAV、離線安裝包及 beta channel。PWA 已做 iPhone／iPad viewport 同 mock Web Push 測試，但真實 iOS 裝置安裝及 Apple Push 送達仍需實機驗收。
-- 前端目前主要依靠 TypeScript build 及 E2E，冇獨立 Vitest／Playwright suite。
+- 前端新增 Playwright suite，以 synthetic API 覆蓋全部主要路由嘅 desktop、tablet、mobile、small PWA viewport、登入、多選／改名／上傳／編輯、resize 保留狀態及 Service Worker 離線重開。CI 及 Release 都要通過；呢啲測試唔代表真實 iOS keyboard、安裝或 Apple Push 已完成實機驗收。
 
 ## 11. 效能與資源管理
 

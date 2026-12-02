@@ -20,7 +20,7 @@ const session = useSession()
 .logo-text {
   font-weight: 600;
   font-size: 18px;
-  color: #20a53a;
+  color: var(--lm-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -147,7 +147,7 @@ const columns = computed<DataTableColumns<Table>>(() => [
   white-space: nowrap;
 }
 :deep(.ops a) {
-  color: #20a53a;
+  color: var(--lm-primary);
   cursor: pointer;
   font-size: 12px;
 }

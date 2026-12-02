@@ -275,7 +275,7 @@ const changed = computed(() => done.value && progress.value!.version !== started
 }
 .ver {
   font-size: 12px;
-  opacity: 0.7;
+  color: var(--lm-text-muted);
   margin-right: 4px;
   font-variant-numeric: tabular-nums;
 }

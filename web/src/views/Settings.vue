@@ -382,7 +382,7 @@ const unauthOptions = [404, 403, 401, 400, 408, 416, 444].map((c) => ({ label: t
   color: #e88080;
 }
 .tz-warn a {
-  color: #20a53a;
+  color: var(--lm-primary);
   margin-left: 4px;
   text-decoration: underline;
 }

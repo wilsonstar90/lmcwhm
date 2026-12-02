@@ -168,19 +168,19 @@ async function close() {
         class="zone" :class="{ on: dragging, has: queue.length }" @dragenter.prevent="dragging = true" @dragover.prevent
         @dragleave.self="dragging = false" @drop.prevent="onDrop" @click="!queue.length && onPick('file')"
       >
-        <p v-if="!queue.length" class="big">{{ t('up.drop') }}</p>
+        <n-button v-if="!queue.length" quaternary class="pick-files" @click.stop="onPick('file')">{{ t('up.files') }}</n-button>
         <table v-else class="q">
           <thead><tr><th>{{ t('files.name') }}</th><th>{{ t('files.size') }}</th><th>{{ t('up.status') }}</th><th /></tr></thead>
           <tbody>
             <tr v-for="it in queue" :key="it.id">
-              <td class="n" :title="it.rel"><FileIcon :name="it.rel" :size="16" /> {{ it.rel }}</td>
-              <td>{{ bytes(it.file.size) }}</td>
-              <td class="s">
+              <td class="n" :data-label="t('files.name')" :title="it.rel"><FileIcon :name="it.rel" :size="16" /> {{ it.rel }}</td>
+              <td class="file-size" :data-label="t('files.size')">{{ bytes(it.file.size) }}</td>
+              <td class="s" :data-label="t('up.status')">
                 <n-progress v-if="it.status === 'run'" type="line" :percentage="Math.floor((it.sent / Math.max(it.file.size, 1)) * 100)" :height="8" />
                 <span v-else :class="it.status" :title="it.error">{{ t(`up.st.${it.status}`) }}</span>
                 <div v-if="it.status === 'error' && it.error" class="why">{{ it.error }}</div>
               </td>
-              <td><a v-if="it.status === 'wait' || it.status === 'run' || it.status === 'error'" @click.stop="cancel(it)">{{ t('common.cancel') }}</a></td>
+              <td class="cancel-cell"><button type="button" v-if="it.status === 'wait' || it.status === 'run' || it.status === 'error'" @click.stop="cancel(it)">{{ t('common.cancel') }}</button></td>
             </tr>
           </tbody>
         </table>
@@ -259,12 +259,16 @@ async function close() {
 .q .s {
   width: 150px;
 }
-.q a {
-  color: #20a53a;
+.q button {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  min-height: 44px;
+  color: var(--lm-primary);
   cursor: pointer;
 }
 .done {
-  color: #20a53a;
+  color: var(--lm-primary);
 }
 .error {
   color: #d03050;
@@ -281,5 +285,18 @@ async function close() {
 .muted {
   opacity: 0.6;
   font-size: 12px;
+}
+.pick-files { min-height: 100px; width: 100%; }
+@media (max-width: 767px) {
+  .zone { min-height: 150px; max-height: 45dvh; }
+  .q, .q tbody { display: block; }
+  .q thead { display: none; }
+  .q tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 12px; border-bottom: 1px solid var(--lm-border); }
+  .q td { padding: 4px 0; border: 0; font-size: 14px; }
+  .q .n { grid-column: 1 / -1; max-width: none; white-space: normal; overflow-wrap: anywhere; font-weight: 600; }
+  .q .s { grid-column: 1; width: auto; min-width: 0; }
+  .q .file-size { grid-column: 1; color: var(--lm-text-muted); }
+  .q .cancel-cell { grid-column: 2; grid-row: 2 / 4; align-self: center; }
+  .q button { padding: 8px 12px; }
 }
 </style>

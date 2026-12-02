@@ -1,7 +1,7 @@
 // lmcwhm service worker: installable PWA with an offline-capable app shell.
 // The API is never cached; hashed /assets/* are cache-first; pages are
 // network-first with the cached shell as fallback.
-const CACHE = 'lmcwhm-shell-v6'
+const CACHE = 'lmcwhm-shell-v7'
 const PUSH_DEDUPE = 'lmcwhm-push-dedupe-v1'
 const recentPushes = new Map()
 
@@ -16,6 +16,17 @@ self.addEventListener('activate', (e) => {
   )
 })
 
+// The first page loads before the new worker controls it. Warm only the
+// app assets that page already used, so its first offline restart can work.
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'CACHE_ASSETS' || !Array.isArray(event.data.urls)) return
+  const urls = event.data.urls.slice(0, 256).filter((value) => {
+    try { const url = new URL(value); return url.origin === self.location.origin && url.pathname.startsWith('/assets/') }
+    catch { return false }
+  })
+  event.waitUntil(caches.open(CACHE).then((cache) => Promise.allSettled(urls.map((url) => cache.add(url)))))
+})
+
 self.addEventListener('fetch', (e) => {
   const req = e.request
   const url = new URL(req.url)
@@ -28,7 +39,10 @@ self.addEventListener('fetch', (e) => {
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()))
+            if (res.ok) {
+              const copy = res.clone()
+              e.waitUntil(caches.open(CACHE).then((c) => c.put(req, copy)))
+            }
             return res
           }),
       ),
@@ -40,7 +54,10 @@ self.addEventListener('fetch', (e) => {
       fetch(req)
         .then((res) => {
           if (res.status >= 500) return caches.match('/').then((hit) => hit || res)
-          if (res.ok) caches.open(CACHE).then((c) => c.put('/', res.clone()))
+          if (res.ok) {
+            const copy = res.clone()
+            e.waitUntil(caches.open(CACHE).then((c) => c.put('/', copy)))
+          }
           return res
         })
         .catch(() => caches.match('/').then((hit) => hit || Response.error())),

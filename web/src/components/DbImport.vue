@@ -190,7 +190,7 @@ const columns = computed<DataTableColumns<File>>(() => [
   white-space: nowrap;
 }
 :deep(.link) {
-  color: #20a53a;
+  color: var(--lm-primary);
   cursor: pointer;
 }
 :deep(.link.danger) {

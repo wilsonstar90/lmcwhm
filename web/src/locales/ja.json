@@ -14,8 +14,8 @@
     "failed": "失敗",
     "detail": "詳細",
     "refresh": "更新",
-    "refresh_app": "PWA キャッシュを消去して再読み込み",
-    "refreshing_app": "PWA キャッシュを消去中…",
+    "refresh_app": "アプリを更新",
+    "refreshing_app": "更新中…",
     "language": "言語",
     "coming": "このモジュールは {m} で提供予定",
     "close": "閉じる",
@@ -30,7 +30,11 @@
     "create": "作成",
     "created": "作成日時",
     "deleted": "削除しました",
-    "total": "合計 {n} 件"
+    "total": "合計 {n} 件",
+    "navigation": "ナビゲーション",
+    "skip_content": "本文へ移動",
+    "offline_hint": "オフラインです。サーバー操作には接続が必要です。",
+    "refresh_failed": "更新できません。接続を確認して再試行してください。"
   },
   "login": {
     "title": "ログイン",
@@ -1778,7 +1782,11 @@
     "expiry_never": "空欄の場合は無期限です。",
     "pause": "今すぐ停止",
     "resume": "再開",
-    "status": { "active": "有効", "paused": "停止中", "expired": "期限切れ" },
+    "status": {
+      "active": "有効",
+      "paused": "停止中",
+      "expired": "期限切れ"
+    },
     "prompt_intro": "lmcwhm MCP を Token「{name}」で設定して接続してください。AI クライアントを起動する環境に LMCWHM_TOKEN（上記の完全な Token）を設定し、Git にコミットしないでください。",
     "client_prompts": {
       "kimi": "Kimi Code：mcp.json に次を追加し、新しい session で /mcp を確認：\n{\n  \"mcpServers\": {\n    \"lmcwhm\": {\n      \"url\": \"{url}\",\n      \"bearerTokenEnvVar\": \"LMCWHM_TOKEN\"\n    }\n  }\n}",
@@ -3255,7 +3263,12 @@
     "p_exec": "実行",
     "n_items": "{n} 項目",
     "compressing": "圧縮中…大きなファイルは時間がかかります",
-    "extracting": "展開中…大きなファイルは時間がかかります"
+    "extracting": "展開中…大きなファイルは時間がかかります",
+    "select_items": "ファイルを選択",
+    "select_name": "{name} を選択",
+    "open_name": "{name} を開く",
+    "actions_name": "{name} の操作",
+    "edit_path": "パスへ移動"
   },
   "fe": {
     "title": "オンラインエディタ",

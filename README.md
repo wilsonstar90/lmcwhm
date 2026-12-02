@@ -2,7 +2,7 @@
 
 自研單機 Linux 伺服器控制面板，定位接近 aaPanel／寶塔：**Go 單一 Binary + Vue 3 / Naive UI**，以網頁管理網站、資料庫、Docker、安全、備份及系統設定。
 
-目前文件對應 **`v0.24.0`**。實際架構、驗證範圍及後續路線見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；開發及 AI agent 工作守則見 [AGENTS.md](AGENTS.md)。
+目前文件對應 **`v0.29.0`**。實際架構、驗證範圍及後續路線見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；開發及 AI agent 工作守則見 [AGENTS.md](AGENTS.md)。
 
 ## 功能總覽
 
@@ -19,7 +19,7 @@
 | 運維 | Dashboard、資源監控、日誌中心、Cron、網站報表、告警、可取消 durable tasks、FTP/SFTP、WordPress、Composer、Varnish、工具箱（系統、systemd 進程守護及撥測） |
 | 備份 / 遷移 | 網站、資料庫、Docker volumes、任意目錄及面板備份；SHA256 manifest、獨立 key 加密、隔離還原演練、本地、Google Drive、OneDrive；整機快照、升級、回滾、離線安裝 |
 | 整合 | Cloudflare DNS Zone Editor、郵件伺服器、REST API + OpenAPI、可加密翻查／編輯到期／暫停嘅 API Token、獨立 UUID MCP URL、指定 AI Agent、完整 MCP 工具及連線 Prompt、Claude／OpenRouter AI 助手 |
-| UX | 五種語言、iPhone／iPad 響應式導航、PWA App Push（logout 後仍接收，可直達告警詳情）、深色主題、可自訂選單及品牌 Logo、包含任務及告警詳情嘅消息盒子；獨立網站監控頁提供 PV／UV、QPS、頻寬、錯誤、回應時間、GeoIP／ASN、真假 Bot、最近請求及 IP 行為，並連結網站撥測與防火牆 |
+| UX | 五種語言、沿用 Naive UI 並依 Nuxt UI 設計原則統一主題、保持編輯狀態嘅響應式導航、PWA App Push（logout 後仍接收，可直達告警詳情）、深色主題、可自訂選單及品牌 Logo、包含任務及告警詳情嘅消息盒子；獨立網站監控頁提供 PV／UV、QPS、頻寬、錯誤、回應時間、GeoIP／ASN、真假 Bot、最近請求及 IP 行為，並連結網站撥測與防火牆 |
 
 呢個係**單機管理面板**：子用戶只係操作員，唔係 cPanel tenant；目前冇 Reseller、套餐或多機 Agent。
 
@@ -68,7 +68,7 @@ curl -fsSL https://raw.githubusercontent.com/wilsonstar90/lmcwhm/main/deploy/ins
 curl -fsSL https://raw.githubusercontent.com/wilsonstar90/lmcwhm/main/deploy/install.sh | sudo bash -s -- --port 8888 --entry /console --username admin
 ```
 
-其他選項包括 `--password`、`--version v0.24.0`、`--skip-docker`、`--binary ./lmcwhm-linux-amd64`、`--channel beta` 及 `--offline <包>`。`--repair-docker` 只應喺明確接受 Docker 及所有容器中斷時使用。
+其他選項包括 `--password`、`--version v0.29.0`、`--skip-docker`、`--binary ./lmcwhm-linux-amd64`、`--channel beta` 及 `--offline <包>`。`--repair-docker` 只應喺明確接受 Docker 及所有容器中斷時使用。
 
 新建立嘅備份會附 SHA256 及 `.manifest.json`；本地／雲端還原前會先驗證 archive，舊備份冇 checksum 時仍保持兼容。可喺告警中心啟用 App Push；亦可以喺備份頁啟用獨立 recovery key 加密及執行唔覆蓋正式資料嘅還原演練。Recovery key 必須另外離線保存。
 
@@ -120,9 +120,19 @@ cd web && npm run build
 for f in deploy/*.sh; do bash -n "$f"; done
 ```
 
+前端跨裝置回歸（含 iPhone 14 Pro Max 及 iPad mini 直／橫向；使用 synthetic API，唔連正式 Server）：
+
+```bash
+cd web
+npx playwright install chromium
+npm run build && npm run test:ui
+```
+
+手機檔案頁支援單擊開啟、逐項操作選單及多選；上傳同編輯器支援窄螢幕及 safe area。PWA 重新整理保留 Push 訂閱，首次載入後會保存已用到嘅 app assets；離線重開顯示清楚提示，唔會緩存 API 資料。
+
 GitHub Actions：
 
-- `ci.yml`：Go vet/test、前端及 Linux build、Ubuntu 22.04/24.04 installer E2E、Ubuntu 24.04 sites/apps Docker E2E。
+- `ci.yml`：Go vet/test、跨裝置 Playwright UX、前端及 Linux build、Ubuntu 22.04/24.04 installer E2E、Ubuntu 24.04 sites/apps Docker E2E。
 - `source-check.yml`：按修改及每週檢查 source compile recipes。
 - `release.yml`：推送 `v*` tag 後測試、建置 amd64/arm64、產生 SHA256SUMS 並建立 Release。
 

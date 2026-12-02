@@ -374,4 +374,9 @@ async function create() {
   padding-top: 4px;
   cursor: default;
 }
+@media (max-width: 767px) {
+  .bar :deep(.n-radio-group) { display: flex; flex-wrap: wrap; max-width: 100%; gap: 4px; }
+  .bar :deep(.n-radio-button) { border: 1px solid var(--lm-border); border-radius: 6px; }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+}
 </style>

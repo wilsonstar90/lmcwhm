@@ -14,8 +14,8 @@
     "failed": "Failed",
     "detail": "Detail",
     "refresh": "Refresh",
-    "refresh_app": "Clear PWA cache and reload",
-    "refreshing_app": "Clearing PWA cache…",
+    "refresh_app": "Refresh app",
+    "refreshing_app": "Refreshing app…",
     "language": "Language",
     "coming": "This module ships in {m}",
     "close": "Close",
@@ -30,7 +30,11 @@
     "create": "Create",
     "created": "Created",
     "deleted": "Deleted",
-    "total": "{n} total"
+    "total": "{n} total",
+    "navigation": "Navigation",
+    "skip_content": "Skip to content",
+    "offline_hint": "You are offline. Server actions need a connection.",
+    "refresh_failed": "Unable to refresh. Check your connection and try again."
   },
   "login": {
     "title": "Sign in",
@@ -1778,7 +1782,11 @@
     "expiry_never": "Leave empty for no expiry.",
     "pause": "Pause now",
     "resume": "Resume",
-    "status": { "active": "Active", "paused": "Paused", "expired": "Expired" },
+    "status": {
+      "active": "Active",
+      "paused": "Paused",
+      "expired": "Expired"
+    },
     "prompt_intro": "Configure and connect lmcwhm MCP for the token named {name}. Set LMCWHM_TOKEN in the environment used to start the AI client (use the full token above), and never commit it to Git.",
     "client_prompts": {
       "kimi": "Kimi Code: add this to mcp.json, then start a new session and check /mcp:\n{\n  \"mcpServers\": {\n    \"lmcwhm\": {\n      \"url\": \"{url}\",\n      \"bearerTokenEnvVar\": \"LMCWHM_TOKEN\"\n    }\n  }\n}",
@@ -3206,7 +3214,12 @@
     "p_exec": "Execute",
     "n_items": "{n} items",
     "compressing": "Compressing… large files take a while",
-    "extracting": "Extracting… large files take a while"
+    "extracting": "Extracting… large files take a while",
+    "select_items": "Select files",
+    "select_name": "Select {name}",
+    "open_name": "Open {name}",
+    "actions_name": "Actions for {name}",
+    "edit_path": "Go to path"
   },
   "fe": {
     "title": "Online text editor",

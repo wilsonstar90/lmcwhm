@@ -25,6 +25,7 @@ async function loadFavs() {
   favs.value = (await get<{ items: { id: number; path: string }[] }>('/files/favorites').catch(() => ({ items: [] }))).items
 }
 onMounted(loadFavs)
+const favOpen = ref(false)
 const isFav = computed(() => favs.value.some((f) => f.path === props.cwd))
 async function toggleFav() {
   await post('/files/favorites', { path: props.cwd, on: !isFav.value }).catch(fail)
@@ -139,10 +140,15 @@ const shareCols = computed<DataTableColumns<Share>>(() => [
   },
 ])
 
-defineExpose({ share, remote: () => (fetchForm.value = { url: '', name: '' }) })
+defineExpose({ share, search: openSearch, favorites: () => { favOpen.value = true }, shares: openShares, remote: () => (fetchForm.value = { url: '', name: '' }) })
 </script>
 
 <template>
+  <n-modal v-model:show="favOpen">
+    <n-card :title="t('fx.favorites')" style="width: min(480px, calc(100vw - 24px))" closable @close="favOpen = false">
+      <n-space vertical><n-button @click="toggleFav">{{ t(isFav ? 'fx.unfav' : 'fx.fav') }}</n-button><n-button v-for="f in favs" :key="f.id" @click="emit('open', f.path, true); favOpen = false">{{ f.path }}</n-button></n-space>
+    </n-card>
+  </n-modal>
   <n-dropdown :options="favMenu" trigger="click" @select="onFav">
     <n-button size="small"><template #icon><Icon name="star" :class="{ fav: isFav }" /></template>{{ t('fx.favorites') }}</n-button>
   </n-dropdown>

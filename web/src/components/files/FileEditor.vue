@@ -3,8 +3,9 @@
 // window that can be moved, maximised and minimised, with a folder tree,
 // one tab per file, save / save all, search, replace, go to line, font size,
 // theme, a status bar and the saved versions of each file.
-import { computed, h, nextTick, reactive, ref, watch } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { onBeforeRouteLeave } from 'vue-router'
 import { useAsk } from '../../composables/ask'
 import { NButton, NCard, NDataTable, NDropdown, NEmpty, NInput, NModal, NPopconfirm, NSpace, NTree, useMessage, type TreeOption } from 'naive-ui'
 import { get, post, put, ApiError } from '../../api/client'
@@ -27,15 +28,33 @@ const cur = computed(() => docs.value.find((d) => d.path === active.value) ?? nu
 const visible = ref(false)
 const state = ref<'normal' | 'max' | 'min'>('normal')
 const narrow = ref(window.matchMedia('(max-width: 767px)').matches)
-window.matchMedia('(max-width: 767px)').addEventListener?.('change', (e) => (narrow.value = e.matches))
+const touch = window.matchMedia('(pointer: coarse)').matches
+const media = window.matchMedia('(max-width: 767px)')
+const viewportHeight = ref(window.visualViewport?.height ?? window.innerHeight)
+const viewportTop = ref(window.visualViewport?.offsetTop ?? 0)
+function syncViewport() {
+  narrow.value = media.matches
+  viewportHeight.value = window.visualViewport?.height ?? window.innerHeight
+  viewportTop.value = window.visualViewport?.offsetTop ?? 0
+}
+onMounted(() => {
+  window.addEventListener('resize', syncViewport, { passive: true })
+  window.visualViewport?.addEventListener('resize', syncViewport, { passive: true })
+  window.visualViewport?.addEventListener('scroll', syncViewport, { passive: true })
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncViewport)
+  window.visualViewport?.removeEventListener('resize', syncViewport)
+  window.visualViewport?.removeEventListener('scroll', syncViewport)
+})
 const prefs = reactive((() => {
   try {
     const saved = JSON.parse(localStorage.getItem('lmcwhm.editor') ?? '{}')
     // Before v2 the window started dark and saved that with any other change.
     if (saved.v !== 2) delete saved.theme
-    return { font: 13, theme: 'light' as 'auto' | 'light' | 'dark', tree: true, ...saved, v: 2 }
+    return { font: 13, theme: 'light' as 'auto' | 'light' | 'dark', tree: !narrow.value, ...saved, v: 2 }
   } catch {
-    return { font: 13, theme: 'light' as 'auto' | 'light' | 'dark', tree: true, v: 2 }
+    return { font: 13, theme: 'light' as 'auto' | 'light' | 'dark', tree: !narrow.value, v: 2 }
   }
 })())
 watch(prefs, (p) => {
@@ -44,6 +63,13 @@ watch(prefs, (p) => {
   } catch {
     /* private mode */
   }
+})
+
+// Desktop tree preference must not cover the editor on a phone.
+const mobileTree = ref(false)
+const treeVisible = computed({
+  get: () => narrow.value ? mobileTree.value : prefs.tree,
+  set: (value: boolean) => { if (narrow.value) mobileTree.value = value; else prefs.tree = value },
 })
 
 // Files the browsers ask to open.
@@ -71,6 +97,7 @@ async function openFile(path: string) {
     }
   }
   active.value = path
+  if (narrow.value) mobileTree.value = false
 }
 async function countVersions(d: Doc) {
   try {
@@ -83,8 +110,10 @@ const dirty = (d: Doc) => d.content !== d.saved
 async function save(d = cur.value) {
   if (!d || !dirty(d)) return
   try {
-    await put('/files/write', { path: d.path, content: d.content })
-    d.saved = d.content
+    const content = d.content
+    await put('/files/write', { path: d.path, content })
+    // Typing while the save is in flight remains unsaved.
+    d.saved = content
     countVersions(d)
     msg.success(`${t('common.saved')} · ${baseName(d.path)}`)
   } catch (e) {
@@ -249,15 +278,17 @@ function onDrag(ev: PointerEvent) {
 }
 const endDrag = () => (drag = null)
 const winStyle = computed(() =>
-  state.value === 'max' || narrow.value ? {} : { left: `${pos.x}px`, top: `${pos.y}px` },
+  narrow.value || state.value === 'max' ? { top: viewportTop.value + 'px', height: viewportHeight.value + 'px', bottom: 'auto' } : { left: `${pos.x}px`, top: `${Math.max(pos.y, viewportTop.value + 16)}px`, maxHeight: `${Math.max(200, viewportHeight.value - 64)}px` },
 )
 watch(visible, (v) => v && nextTick(() => ed.value?.focus()))
 const editorHeight = computed(() => '100%')
+onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('fe.discard_all'), { danger: true }))
 </script>
 
 <template>
   <teleport to="body">
-    <div v-if="visible && state !== 'min'" class="win" :class="[state, { narrow, light: lightWin }]" :style="winStyle" @keydown.stop>
+    <n-modal :show="visible && state !== 'min'" :mask-closable="false" @update:show="(v: boolean) => !v && closeAll()">
+    <div class="win" role="dialog" aria-modal="true" :aria-label="t('fe.title')" :class="[state, { narrow, light: lightWin }]" :style="winStyle" @keydown.stop>
       <div class="titlebar" @pointerdown="startDrag" @pointermove="onDrag" @pointerup="endDrag" @dblclick="state = state === 'max' ? 'normal' : 'max'">
         <span class="title">{{ t('fe.title') }}</span>
         <span class="grow" />
@@ -278,7 +309,7 @@ const editorHeight = computed(() => '100%')
         <button type="button" @click="showKeys = true"><Icon name="keyboard" /> {{ t('fe.keys') }}</button>
       </div>
       <div class="body">
-        <aside v-if="prefs.tree" class="tree">
+        <aside v-if="treeVisible" class="tree">
           <div class="dir" :title="treeDir">{{ t('fe.dir') }}: {{ treeDir }}</div>
           <div class="treetools">
             <button type="button" @click="treeDir = parentOf(treeDir)"><Icon name="arrow-up" /> {{ t('fe.up') }}</button>
@@ -291,18 +322,18 @@ const editorHeight = computed(() => '100%')
             expand-on-click virtual-scroll style="height: calc(100% - 92px)"
           />
         </aside>
-        <button type="button" class="toggle" :class="{ closed: !prefs.tree }" :title="t('fe.toggle_tree')" :aria-label="t('fe.toggle_tree')" @click="prefs.tree = !prefs.tree"><Icon :name="prefs.tree ? 'chevron-left' : 'chevron-right'" /></button>
+        <button type="button" class="toggle" :class="{ closed: !treeVisible }" :title="t('fe.toggle_tree')" :aria-label="t('fe.toggle_tree')" @click="treeVisible = !treeVisible"><Icon :name="treeVisible ? 'chevron-left' : 'chevron-right'" /></button>
         <section class="main">
           <div class="tabs">
             <div v-for="d in docs" :key="d.path" class="tab" :class="{ on: d.path === active }" :title="d.path" @click="active = d.path" @auxclick.middle="closeDoc(d.path)">
               <span><FileIcon :name="baseName(d.path)" :size="14" /> {{ baseName(d.path) }}<b v-if="dirty(d)" class="dot" /></span>
-              <a class="x" :aria-label="t('common.close')" @click.stop="closeDoc(d.path)"><Icon name="close" /></a>
+              <button type="button" class="x" :aria-label="t('common.close')" @click.stop="closeDoc(d.path)"><Icon name="close" /></button>
             </div>
           </div>
           <div class="editor">
             <CodeEditor
               v-if="cur && !cur.loading" :key="cur.path" ref="ed" v-model="cur.content" :language="baseName(cur.path)" :height="editorHeight"
-              :font-size="prefs.font" :theme="prefs.theme" @save="save(cur)" @cursor="(l: number, c: number) => ((cur!.line = l), (cur!.col = c))"
+              :font-size="touch || narrow ? Math.max(16, prefs.font) : prefs.font" :theme="prefs.theme" @save="save(cur)" @cursor="(l: number, c: number) => ((cur!.line = l), (cur!.col = c))"
             />
             <n-empty v-if="!cur" :description="t('fe.none')" style="margin-top: 80px" />
           </div>
@@ -318,6 +349,7 @@ const editorHeight = computed(() => '100%')
         </section>
       </div>
     </div>
+    </n-modal>
     <div v-if="visible && state === 'min'" class="minbar" @click="state = 'normal'">
       <Icon name="edit" /> {{ t('fe.title') }} · {{ docs.length }}<b v-if="docs.some(dirty)" class="dot" />
     </div>
@@ -555,6 +587,12 @@ const editorHeight = computed(() => '100%')
   border-bottom-color: #20a53a;
 }
 .x {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  min-width: 28px;
+  min-height: 28px;
+  justify-content: center;
   display: inline-flex;
   align-items: center;
   opacity: 0.6;
@@ -588,7 +626,7 @@ const editorHeight = computed(() => '100%')
   display: flex;
   gap: 18px;
   padding: 5px 14px;
-  background: #20a53a;
+  background: #166534;
   color: #fff;
   font-size: 12px;
   white-space: nowrap;
@@ -632,5 +670,17 @@ const editorHeight = computed(() => '100%')
 .muted {
   font-size: 12px;
   opacity: 0.65;
+}
+@media (max-width: 767px) {
+  .win.narrow { max-width: none; margin: 0; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .titlebar { min-height: 48px; padding-block: 0; }
+  .titlebar button { width: 44px; height: 44px; }
+  .tools { flex-wrap: nowrap; overflow-x: auto; flex: none; scrollbar-width: thin; }
+  .tools button { min-height: 44px; padding: 8px 12px; }
+  .tab { min-height: 44px; padding: 4px 8px; }
+  .tab .x { min-width: 36px; min-height: 36px; }
+  .status { gap: 12px; padding: 6px 12px; font-size: 11px; }
+  .toggle { width: 28px; height: 60px; }
+  .minbar { bottom: max(16px, env(safe-area-inset-bottom, 0px)); min-height: 44px; }
 }
 </style>

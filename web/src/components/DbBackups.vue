@@ -157,7 +157,7 @@ const columns = computed<DataTableColumns<Rec>>(() => [
   margin: 12px 0 0;
 }
 :deep(.link) {
-  color: #20a53a;
+  color: var(--lm-primary);
   cursor: pointer;
 }
 :deep(.link.danger) {

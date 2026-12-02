@@ -14,8 +14,8 @@
     "failed": "失败",
     "detail": "详情",
     "refresh": "刷新",
-    "refresh_app": "清除 PWA 缓存并重新加载",
-    "refreshing_app": "正在清除 PWA 缓存…",
+    "refresh_app": "刷新应用",
+    "refreshing_app": "正在刷新…",
     "language": "语言",
     "coming": "此模块将于 {m} 推出",
     "close": "关闭",
@@ -30,7 +30,11 @@
     "create": "创建",
     "created": "创建时间",
     "deleted": "已删除",
-    "total": "共 {n} 条"
+    "total": "共 {n} 条",
+    "navigation": "导航菜单",
+    "skip_content": "跳至主要内容",
+    "offline_hint": "目前离线，服务器操作需要网络连接。",
+    "refresh_failed": "无法刷新，请检查网络后重试。"
   },
   "login": {
     "title": "登录面板",
@@ -1778,7 +1782,11 @@
     "expiry_never": "留空即永久有效。",
     "pause": "立即暂停",
     "resume": "恢复",
-    "status": { "active": "有效", "paused": "已暂停", "expired": "已到期" },
+    "status": {
+      "active": "有效",
+      "paused": "已暂停",
+      "expired": "已到期"
+    },
     "prompt_intro": "请帮我配置并连接 lmcwhm MCP，Token 名称：{name}。先在启动 AI 客户端的环境设置 LMCWHM_TOKEN（使用上方完整 Token），不要将 Token 提交到 Git。",
     "client_prompts": {
       "kimi": "Kimi Code：在 mcp.json 添加以下配置，然后打开新 session 并用 /mcp 检查：\n{\n  \"mcpServers\": {\n    \"lmcwhm\": {\n      \"url\": \"{url}\",\n      \"bearerTokenEnvVar\": \"LMCWHM_TOKEN\"\n    }\n  }\n}",
@@ -3255,7 +3263,12 @@
     "p_exec": "执行",
     "n_items": "{n} 个项目",
     "compressing": "压缩中，文件较大时需要一些时间…",
-    "extracting": "解压中，文件较大时需要一些时间…"
+    "extracting": "解压中，文件较大时需要一些时间…",
+    "select_items": "选择文件",
+    "select_name": "选择 {name}",
+    "open_name": "打开 {name}",
+    "actions_name": "{name} 的操作",
+    "edit_path": "前往路径"
   },
   "fe": {
     "title": "在线文本编辑器",

@@ -250,7 +250,7 @@ const alertRowProps = (e: AlertEvent) => ({ style: 'cursor: pointer', onClick: (
 }
 .side button.on {
   background: var(--n-color, rgba(255, 255, 255, 0.9));
-  color: #20a53a;
+  color: var(--lm-primary);
   font-weight: 600;
 }
 .main {

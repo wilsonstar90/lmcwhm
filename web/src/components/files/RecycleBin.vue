@@ -301,7 +301,7 @@ const kinds = computed(() => (['all', 'dir', 'file', 'image', 'doc'] as const).m
 }
 .kinds button.on {
   background: rgba(32, 165, 58, 0.12);
-  color: #20a53a;
+  color: var(--lm-primary);
 }
 .muted {
   font-size: 12px;
@@ -309,7 +309,7 @@ const kinds = computed(() => (['all', 'dir', 'file', 'image', 'doc'] as const).m
   margin: 0 0 6px;
 }
 :deep(.op) {
-  color: #20a53a;
+  color: var(--lm-primary);
   cursor: pointer;
 }
 :deep(.op.danger) {

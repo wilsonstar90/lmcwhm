@@ -83,7 +83,7 @@ async function save(enabled: boolean) {
   opacity: 0.3;
 }
 .link {
-  color: #20a53a;
+  color: var(--lm-primary);
   cursor: pointer;
 }
 </style>

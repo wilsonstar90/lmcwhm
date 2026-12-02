@@ -8,7 +8,7 @@ import MaintenanceBar from '../MaintenanceBar.vue'
 import { useSession } from '../../stores/session'
 import { Icon } from '../icons'
 
-defineProps<{ ips: { ipv4: string; ipv6: string }; diagnostic: string }>()
+defineProps<{ ips: { ipv4: string; ipv6: string } }>()
 const emit = defineEmits<{ copy: [ip: string] }>()
 const { t } = useI18n()
 const session = useSession()
@@ -33,7 +33,6 @@ async function logout() {
         <n-button v-if="ips.ipv6" quaternary size="small" @click="emit('copy', ips.ipv6)">IPv6 {{ ips.ipv6 }}</n-button>
       </div>
       <div class="settings-row"><ThemeSwitch /><LangSwitch /></div>
-      <details v-if="diagnostic" class="diagnostics"><summary>Viewport</summary><pre class="diagnostic">{{ diagnostic }}</pre></details>
       <MaintenanceBar v-if="session.user?.is_admin" compact />
       <n-button quaternary size="small" class="logout" @click="logout"><Icon name="logout" :size="17" />{{ t('menu.logout') }}</n-button>
     </div>

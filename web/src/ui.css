@@ -1,14 +1,17 @@
 :root {
   --lm-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "PingFang TC", "Microsoft JhengHei", sans-serif;
   --lm-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --lm-primary: #20a53a;
-  --lm-bg: #f5f7f6;
+  --lm-primary: #15803d;
+  --lm-primary-muted: #dcfce7;
+  --lm-warning: #92400e;
+  --lm-warning-muted: #fef3c7;
+  --lm-bg: #f8fafc;
   --lm-surface: #ffffff;
-  --lm-surface-subtle: #f0f3f1;
-  --lm-text: #202522;
-  --lm-text-muted: #68716b;
-  --lm-border: #dde3df;
-  --lm-border-strong: #cbd3ce;
+  --lm-surface-subtle: #f1f5f9;
+  --lm-text: #0f172a;
+  --lm-text-muted: #475569;
+  --lm-border: #e2e8f0;
+  --lm-border-strong: #cbd5e1;
   --lm-radius: 12px;
   --lm-shadow: 0 12px 36px rgba(20, 32, 24, 0.12);
   color-scheme: light;
@@ -18,13 +21,17 @@
 }
 
 :root[data-theme='dark'] {
-  --lm-bg: #101311;
-  --lm-surface: #181c1a;
-  --lm-surface-subtle: #202522;
-  --lm-text: #e8ede9;
-  --lm-text-muted: #9aa69e;
-  --lm-border: #2c332e;
-  --lm-border-strong: #3a443d;
+  --lm-primary: #4ade80;
+  --lm-primary-muted: #052e16;
+  --lm-warning: #fde68a;
+  --lm-warning-muted: #451a03;
+  --lm-bg: #020617;
+  --lm-surface: #0f172a;
+  --lm-surface-subtle: #1e293b;
+  --lm-text: #f8fafc;
+  --lm-text-muted: #94a3b8;
+  --lm-border: #1e293b;
+  --lm-border-strong: #334155;
   --lm-shadow: 0 16px 44px rgba(0, 0, 0, 0.36);
   color-scheme: dark;
 }
@@ -180,7 +187,7 @@ button:focus-visible,
   flex: none;
 }
 
-.n-modal .n-card-content {
+.n-modal .n-card__content {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -328,3 +335,17 @@ pre,
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Shared geometry and semantic colors follow the Nuxt UI design system. */
+.skip-link { position: fixed; z-index: 9999; top: 8px; left: 8px; transform: translateY(-160%); padding: 12px 18px; border-radius: 8px; background: var(--lm-surface); color: var(--lm-primary); box-shadow: var(--lm-shadow); }
+.skip-link:focus { transform: none; }
+:is(.mobile-ui, .tablet-ui) :is(.n-input, .n-select, .n-input-number, .n-date-picker, .n-time-picker) { max-width: 100%; min-width: 0; }
+:is(.mobile-ui, .tablet-ui) .n-card > :is(.n-card-header, .n-card__content, .n-card__footer) { min-width: 0; }
+:is(.mobile-ui, .tablet-ui) .n-space > div { max-width: 100%; min-width: 0; }
+:is(.mobile-ui, .tablet-ui) :is(input, textarea, select) { font-size: 16px; }
+:is(.mobile-ui, .tablet-ui) .n-checkbox { min-height: 44px; align-items: center; }
+:is(.mobile-ui, .tablet-ui) .n-dropdown-option-body { min-height: 44px; }
+.mobile-ui .n-card-header { gap: 8px; flex-wrap: wrap; }
+.mobile-ui :is(.n-modal:not(.win), .n-dialog) { max-width: calc(100vw - 24px); }
+.mobile-ui .n-dialog__action { flex-wrap: wrap; gap: 8px; }
+.n-card__content { overflow-wrap: anywhere; }
