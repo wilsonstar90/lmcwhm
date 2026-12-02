@@ -168,7 +168,7 @@ const alertRowProps = (e: AlertEvent) => ({ style: 'cursor: pointer', onClick: (
   </n-badge>
 
   <n-modal v-model:show="show">
-    <n-card class="box" :title="t('tbx.title')" closable content-style="padding: 0" @close="show = false">
+    <n-card class="box task-box" :title="t('tbx.title')" closable content-style="padding: 0" @close="show = false">
       <div class="layout">
         <nav class="side">
           <button :class="{ on: tab === 'running' }" @click="openTab('running')">{{ t('tbx.running') }} ({{ running.length }})</button>
@@ -310,25 +310,18 @@ const alertRowProps = (e: AlertEvent) => ({ style: 'cursor: pointer', onClick: (
 :deep(.failed td) {
   color: #d03050;
 }
-:global(.mobile-ui .box) {
+:global(.mobile-ui .task-box) {
     width: calc(100vw - 16px);
   }
-:global(.mobile-ui .side button) {
-    min-height: 48px;
-    font-size: 17px;
-  }
-:global(.mobile-ui .main) {
-    padding: 14px;
-  }
-:global(.mobile-ui .run) {
+:global(.mobile-ui .task-box .run) {
     min-height: 56px;
     font-size: 17px;
   }
-:global(.mobile-ui .run .when),
-  :global(.mobile-ui .fail-note) {
+:global(.mobile-ui .task-box .run .when),
+  :global(.mobile-ui .task-box .fail-note) {
     font-size: 15px;
   }
-:global(.mobile-ui .log) {
+:global(.mobile-ui .task-box .log) {
     padding: 14px;
     font-size: 15px;
   }
@@ -345,5 +338,11 @@ const alertRowProps = (e: AlertEvent) => ({ style: 'cursor: pointer', onClick: (
   .side button {
     white-space: nowrap;
   }
+}
+@media (max-width: 900px) {
+  .layout { flex-direction: column; min-height: 0; max-height: 70dvh; }
+  .side { flex-direction: row; gap: 4px; width: 100%; overflow-x: auto; padding: 4px; border-bottom: 1px solid var(--lm-border); }
+  .side button { flex: none; min-height: 44px; padding: 8px 12px; font-size: 14px; white-space: nowrap; }
+  .main { padding: 12px; min-height: 180px; }
 }
 </style>

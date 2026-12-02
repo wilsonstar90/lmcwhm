@@ -46,17 +46,17 @@ async function save() {
 <template>
   <div v-if="a" class="ab" :class="{ on: a.enabled }">
     <div class="ab-head">
-      <n-switch v-model:value="a.enabled" size="small" />
+      <n-switch :aria-label="t('ab.title')" v-model:value="a.enabled" size="small" />
       <b>{{ t('ab.title') }}</b>
       <span class="ab-sum">{{ a.enabled ? t('ab.summary', { w: a.window, n: a.threshold, m: a.ban_minutes }) : t('ab.off') }}</span>
     </div>
     <div class="ab-rule">
       <span>{{ t('ab.within') }}</span>
-      <n-input-number v-model:value="a.window" class="ab-num" size="small" :min="1" :max="1440"><template #suffix>{{ t('ab.min') }}</template></n-input-number>
+      <n-input-number v-model:value="a.window" :show-button="false" :input-props="{ 'aria-label': t('ab.within') }" class="ab-num" size="small" :min="1" :max="1440"><template #suffix>{{ t('ab.min') }}</template></n-input-number>
       <span>{{ t('ab.refused') }}</span>
-      <n-input-number v-model:value="a.threshold" class="ab-num" size="small" :min="2" :max="100000"><template #suffix>{{ t('ab.times') }}</template></n-input-number>
+      <n-input-number v-model:value="a.threshold" :show-button="false" :input-props="{ 'aria-label': t('ab.refused') }" class="ab-num" size="small" :min="2" :max="100000"><template #suffix>{{ t('ab.times') }}</template></n-input-number>
       <span>{{ t('ab.ban_for') }}</span>
-      <n-input-number v-model:value="a.ban_minutes" class="ab-num" size="small" :min="1" :max="525600"><template #suffix>{{ t('ab.min') }}</template></n-input-number>
+      <n-input-number v-model:value="a.ban_minutes" :show-button="false" :input-props="{ 'aria-label': t('ab.ban_for') }" class="ab-num" size="small" :min="1" :max="525600"><template #suffix>{{ t('ab.min') }}</template></n-input-number>
     </div>
     <div class="ab-rule">
       <span>{{ t('ab.counts') }}</span>
@@ -91,7 +91,7 @@ async function save() {
 }
 .ab-sum {
   font-size: 12.5px;
-  opacity: 0.7;
+  color: var(--lm-text-muted);
 }
 .ab-rule {
   display: flex;

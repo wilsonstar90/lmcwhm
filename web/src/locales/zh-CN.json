@@ -34,7 +34,10 @@
     "navigation": "导航菜单",
     "skip_content": "跳至主要内容",
     "offline_hint": "目前离线，服务器操作需要网络连接。",
-    "refresh_failed": "无法刷新，请检查网络后重试。"
+    "refresh_failed": "无法刷新，请检查网络后重试。",
+    "account": "账户与偏好设置",
+    "maintenance": "面板维护",
+    "shortcuts": "快捷导航"
   },
   "login": {
     "title": "登录面板",
@@ -1261,7 +1264,10 @@
         "title": "拦截记录",
         "desc": "所有被拦截、限流或检测到的请求：入口（黑白名单、网站防护、专属规则、CC）和 OWASP（ModSecurity）。保留 30 天，可选择日期查看。"
       }
-    }
+    },
+    "status_title": "防护状态",
+    "show_all_status": "全部状态",
+    "show_less_status": "收起"
   },
   "fw": {
     "title": "服务器防火墙（nftables）",

@@ -14,6 +14,7 @@ import { Icon, menuIcon } from '../components/icons'
 import { currentLayoutKind } from '../viewport'
 
 const { t, route, session, menu, pageTitle, drawerOpen, drawerWidth, ips, refreshing, copyIP, refreshPWA, logout } = usePortableLayout()
+const maintenance = ref<InstanceType<typeof MaintenanceBar> | null>(null)
 const kind = ref(currentLayoutKind())
 const collapsed = ref(false)
 const main = ref<HTMLElement | null>(null)
@@ -53,7 +54,7 @@ onBeforeUnmount(() => {
     <header class="panel-header">
       <div class="header-leading">
         <n-button quaternary class="icon-button" :aria-label="t('common.navigation')" :aria-expanded="kind === 'desktop' ? !collapsed : drawerOpen" aria-controls="panel-navigation" @click="toggleMenu"><Icon name="menu" :size="21" /></n-button>
-        <RouterLink to="/" class="brand-link" :aria-label="t('menu.home')"><BrandLogo /></RouterLink>
+        <RouterLink to="/" class="brand-link" :aria-label="session.alias + ' · ' + t('menu.home')"><BrandLogo /></RouterLink>
         <span v-if="session.version" class="version">{{ session.version }}</span>
       </div>
       <div class="header-actions">
@@ -62,12 +63,12 @@ onBeforeUnmount(() => {
         </div>
         <TaskBox v-if="session.user?.is_admin" />
         <n-button quaternary class="icon-button" :loading="refreshing" :aria-label="t('common.refresh_app')" :title="t('common.refresh_app')" @click="refreshPWA"><Icon name="refresh" :size="19" /></n-button>
+        <MaintenanceBar v-if="session.user?.is_admin" ref="maintenance" compact :hide-controls="kind !== 'desktop'" />
         <template v-if="kind === 'desktop'">
-          <MaintenanceBar v-if="session.user?.is_admin" compact />
           <ThemeSwitch /><LangSwitch />
           <n-button quaternary size="small" @click="logout">{{ t('menu.logout') }}</n-button>
         </template>
-        <PortableMore v-else :ips="ips" @copy="copyIP" />
+        <PortableMore v-else :ips="ips" :maintenance="maintenance" @copy="copyIP" />
       </div>
     </header>
     <div v-if="!online" class="connection-banner" role="status">{{ t('common.offline_hint') }}</div>
@@ -76,7 +77,7 @@ onBeforeUnmount(() => {
         <n-menu :value="String(route.name)" :options="menu" />
         <div class="sidebar-account"><Icon name="user" :size="17" /><span>{{ session.user?.username }}</span></div>
       </nav>
-      <nav v-else-if="kind === 'tablet'" class="quick-nav" :aria-label="t('common.navigation')">
+      <nav v-else-if="kind === 'tablet'" class="quick-nav" :aria-label="t('common.shortcuts')">
         <RouterLink v-for="key in quick" :key="key" :to="{ name: key }" class="quick-link" :aria-current="route.name === key ? 'page' : undefined"><Icon :name="menuIcon[key]" :size="21" /><span>{{ t('menu.' + key) }}</span></RouterLink>
       </nav>
       <!-- Keep this element and router-view mounted across every breakpoint.

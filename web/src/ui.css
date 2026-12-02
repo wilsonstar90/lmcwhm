@@ -172,7 +172,7 @@ button:focus-visible,
   border-color: var(--lm-border);
   border-radius: 16px;
   box-shadow: var(--lm-shadow);
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
 
 .n-modal.n-card,
@@ -317,7 +317,7 @@ pre,
 @media (max-width: 767px) {
   .n-modal.n-card,
   .n-modal > .n-card {
-    max-height: calc(100dvh - 24px);
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
 
   .n-card__footer .n-space {
@@ -349,3 +349,11 @@ pre,
 .mobile-ui :is(.n-modal:not(.win), .n-dialog) { max-width: calc(100vw - 24px); }
 .mobile-ui .n-dialog__action { flex-wrap: wrap; gap: 8px; }
 .n-card__content { overflow-wrap: anywhere; }
+
+/* Drawers keep their title and actions reachable in standalone iOS. */
+.n-drawer .n-drawer-header { padding-top: max(20px, env(safe-area-inset-top)); }
+.n-drawer .n-drawer-header__main { min-width: 0; overflow-wrap: anywhere; }
+.n-drawer .n-drawer-header__close { flex: none; width: 44px; height: 44px; }
+.n-drawer .n-drawer-footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); flex-wrap: wrap; }
+.n-drawer .n-drawer-body-content-wrapper { min-width: 0; overflow-wrap: anywhere; }
+.n-drawer .n-drawer-header, .n-drawer .n-drawer-footer, .n-drawer .n-drawer-body-content-wrapper { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }

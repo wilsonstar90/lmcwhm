@@ -154,6 +154,7 @@ function pick(e: SecEvent, key: string) {
 
 const actType = (a: string) => (a === 'blocked' ? 'error' : a === 'limited' ? 'warning' : 'info')
 const columns = computed<DataTableColumns<SecEvent>>(() => [
+  { title: () => t('common.detail'), key: 'detail', width: 80, fixed: 'left', render: (e) => h(NButton, { size: 'small', quaternary: true, 'aria-label': `${t('common.detail')} ${e.method} ${e.host}`, onClick: (event: MouseEvent) => { event.stopPropagation(); detail.value = e } }, () => t('common.detail')) },
   { title: () => t('common.time'), key: 'time', width: 165, render: (e) => (e.time ? datetime(e.time, locale.value) : '') },
   { title: () => t('common.ip'), key: 'ip', width: 250, render: (e) => h(IpGeo, { ip: e.ip }) },
   { title: () => t('evt.request'), key: 'uri', minWidth: 260, ellipsis: { tooltip: true }, render: (e) => `${e.host} ${e.method} ${e.uri}` },
@@ -172,7 +173,7 @@ const columns = computed<DataTableColumns<SecEvent>>(() => [
       ]),
   },
   {
-    title: '',
+    title: () => t('common.actions'),
     key: 'ops',
     width: 80,
     render: (e) =>
@@ -211,9 +212,9 @@ const detailRows = computed<DetailRow[]>(() => {
     <n-date-picker v-if="range === 'day'" v-model:value="day" type="date" size="small" clearable :is-date-disabled="dayDisabled" style="width: 150px" />
   </div>
   <div class="bar">
-    <n-select v-if="!props.site" v-model:value="site" :options="siteOptions" size="small" filterable style="width: 200px" @update:value="reload" />
-    <n-select v-model:value="source" :options="sourceOptions" size="small" style="width: 190px" @update:value="reload" />
-    <n-select v-model:value="action" :options="actionOptions" size="small" style="width: 150px" @update:value="reload" />
+    <n-select :input-props="{ 'aria-label': t('route.site') }" v-if="!props.site" v-model:value="site" :options="siteOptions" size="small" filterable style="width: 200px" @update:value="reload" />
+    <n-select :input-props="{ 'aria-label': t('evt.reason') }" v-model:value="source" :options="sourceOptions" size="small" style="width: 190px" @update:value="reload" />
+    <n-select :input-props="{ 'aria-label': t('evt.action') }" v-model:value="action" :options="actionOptions" size="small" style="width: 150px" @update:value="reload" />
     <n-input v-model:value="q" size="small" clearable :placeholder="t('evt.search')" style="width: 220px" @keyup.enter="reload" @clear="reload" />
     <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
   </div>

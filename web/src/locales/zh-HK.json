@@ -34,7 +34,10 @@
     "navigation": "導航選單",
     "skip_content": "跳至主要內容",
     "offline_hint": "目前離線，伺服器操作需要網絡連線。",
-    "refresh_failed": "無法重新整理，請檢查網絡後再試。"
+    "refresh_failed": "無法重新整理，請檢查網絡後再試。",
+    "account": "帳戶與偏好設定",
+    "maintenance": "面板維護",
+    "shortcuts": "快捷導航"
   },
   "login": {
     "title": "登入面板",
@@ -1261,7 +1264,10 @@
         "title": "攔截記錄",
         "desc": "所有被攔截、限流或者偵測到嘅請求：入口（黑白名單、網站防護、專屬規則、CC）同 OWASP（ModSecurity）。保留 30 日，可以揀日子睇。"
       }
-    }
+    },
+    "status_title": "防護狀態",
+    "show_all_status": "全部狀態",
+    "show_less_status": "收起"
   },
   "fw": {
     "title": "伺服器防火牆（nftables）",

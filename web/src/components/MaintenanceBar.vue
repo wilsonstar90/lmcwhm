@@ -7,7 +7,7 @@ import { Icon } from './icons'
 
 // compact: the header's version, 更新, 修復 and 重啟 (a menu on narrow screens);
 // otherwise the full bar in 面板設定 with the channel and rollback.
-const props = defineProps<{ compact?: boolean }>()
+const props = defineProps<{ compact?: boolean; hideControls?: boolean }>()
 
 interface Release { current: string; latest: string; newer: boolean; notes: string; url: string; published_at: string; error?: string; rollback?: string }
 interface Status { running: boolean; log: string; exit: number; version: string }
@@ -53,7 +53,8 @@ onMounted(() => check())
 onBeforeUnmount(() => clearInterval(timer))
 
 async function run() {
-  const c = confirm.value!
+  const c = confirm.value
+  if (!c?.password.trim() || busy.value) return
   busy.value = true
   try {
     await post(`/system/${c.action}`, { password: c.password, rebuild: c.rebuild, channel: channel.value, with_data: c.withData })
@@ -118,7 +119,9 @@ async function doRestart() {
 }
 const mq = window.matchMedia('(max-width: 1279px)')
 const narrow = ref(mq.matches)
-mq.addEventListener?.('change', (e) => (narrow.value = e.matches))
+const syncNarrow = (e: MediaQueryListEvent) => { narrow.value = e.matches }
+mq.addEventListener?.('change', syncNarrow)
+onBeforeUnmount(() => mq.removeEventListener?.('change', syncNarrow))
 const menu = computed(() => [
   { key: 'update', label: rel.value?.newer ? t('maint.available', { v: rel.value.latest }) : t('maint.update'), disabled: !rel.value?.newer },
   { key: 'repair', label: t('maint.repair') },
@@ -132,10 +135,13 @@ function pick(k: string) {
 const done = computed(() => !!progress.value && !progress.value.running && progress.value.exit >= 0)
 const reload = () => window.location.reload()
 const changed = computed(() => done.value && progress.value!.version !== startedVersion.value)
+
+// Share the existing confirmation flows with the flat account drawer actions.
+defineExpose({ open: pick, release: rel, checking, check })
 </script>
 
 <template>
-  <div v-if="props.compact" class="compact">
+  <div v-if="props.compact && !props.hideControls" class="compact">
     <span v-if="!narrow" class="ver" :title="rel?.newer ? t('maint.available', { v: rel.latest }) : ''">{{ rel?.current }}</span>
     <n-dropdown v-if="narrow" :options="menu" trigger="click" @select="pick">
       <n-badge dot :show="!!rel?.newer" :offset="[-4, 4]"><n-button size="small" quaternary :aria-label="t('maint.update')"><template #icon><Icon name="more" /></template></n-button></n-badge>
@@ -148,7 +154,7 @@ const changed = computed(() => done.value && progress.value!.version !== started
       <n-button size="small" quaternary @click="restart"><template #icon><Icon name="power" /></template>{{ t('maint.restart') }}</n-button>
     </template>
   </div>
-  <n-card v-else size="small" style="margin-bottom: 16px">
+  <n-card v-else-if="!props.hideControls" size="small" style="margin-bottom: 16px">
     <n-space justify="space-between" align="center">
       <n-space align="center" :size="8">
         <b>lmcwhm {{ rel?.current }}</b>
@@ -185,11 +191,11 @@ const changed = computed(() => done.value && progress.value!.version !== started
       <n-alert type="success" :show-icon="false" style="margin-bottom: 12px">{{ t('maint.kept') }}</n-alert>
       <n-checkbox v-if="confirm.action === 'rollback'" v-model:checked="confirm.withData" style="margin-bottom: 12px">{{ t('maint.with_data') }}</n-checkbox>
       <n-checkbox v-if="confirm.action === 'repair'" v-model:checked="confirm.rebuild" style="margin-bottom: 12px">{{ t('maint.rebuild') }}</n-checkbox>
-      <n-input v-model:value="confirm.password" type="password" show-password-on="click" :placeholder="t('maint.password')" @keyup.enter="run" />
+      <n-input :input-props="{ 'aria-label': t('maint.password'), autocomplete: 'current-password' }" v-model:value="confirm.password" type="password" show-password-on="click" :placeholder="t('maint.password')" @keyup.enter="run" />
       <template #footer>
         <n-space justify="end">
           <n-button @click="confirm = null">{{ t('common.cancel') }}</n-button>
-          <n-button type="primary" :loading="busy" :disabled="!confirm.password" @click="run">{{ t('common.confirm') }}</n-button>
+          <n-button type="primary" :loading="busy" :disabled="!confirm.password.trim()" @click="run">{{ t('common.confirm') }}</n-button>
         </n-space>
       </template>
     </n-card>
@@ -229,14 +235,14 @@ const changed = computed(() => done.value && progress.value!.version !== started
     </n-card>
   </n-modal>
 
-  <n-modal :show="!!progress" :mask-closable="false">
+  <n-modal :show="!!progress" :mask-closable="false" :close-on-esc="false">
     <n-card v-if="progress" :title="t('maint.progress')" style="width: min(760px, calc(100vw - 32px))" :closable="done" @close="progress = null">
       <n-alert v-if="!done" type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('maint.wait') }}</n-alert>
       <n-alert v-else-if="progress.exit === 0" type="success" :show-icon="false" style="margin-bottom: 12px">
         {{ changed ? t('maint.done_version', { v: progress.version }) : t('maint.done') }}
       </n-alert>
       <n-alert v-else type="error" :show-icon="false" style="margin-bottom: 12px">{{ t('maint.failed', { code: progress.exit }) }}</n-alert>
-      <div style="max-height: 50vh; overflow: auto"><n-code :code="progress.log || '…'" word-wrap /></div>
+      <div class="maintenance-log"><n-code :code="progress.log || '…'" word-wrap /></div>
       <template v-if="done" #footer>
         <n-space justify="end"><n-button type="primary" @click="reload">{{ t('maint.reload') }}</n-button></n-space>
       </template>
@@ -279,4 +285,5 @@ const changed = computed(() => done.value && progress.value!.version !== started
   margin-right: 4px;
   font-variant-numeric: tabular-nums;
 }
+.maintenance-log { max-height: 50vh; max-height: 50dvh; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
 </style>

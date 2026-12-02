@@ -34,7 +34,10 @@
     "navigation": "Navigation",
     "skip_content": "Skip to content",
     "offline_hint": "You are offline. Server actions need a connection.",
-    "refresh_failed": "Unable to refresh. Check your connection and try again."
+    "refresh_failed": "Unable to refresh. Check your connection and try again.",
+    "account": "Account and preferences",
+    "maintenance": "Panel maintenance",
+    "shortcuts": "Quick navigation"
   },
   "login": {
     "title": "Sign in",
@@ -1261,7 +1264,10 @@
         "title": "Block log",
         "desc": "Every refused, rate-limited or flagged request: the edge (lists, website protection, dedicated rules, CC) and OWASP (ModSecurity). Kept for 30 days; pick the days to show."
       }
-    }
+    },
+    "status_title": "Protection status",
+    "show_all_status": "All statuses",
+    "show_less_status": "Show less"
   },
   "fw": {
     "title": "Server firewall (nftables)",

@@ -2,7 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { NMenu, NSelect, type MenuOption } from 'naive-ui'
+import { NButton } from 'naive-ui'
+import { Icon, type IconName } from '../components/icons'
 import { get } from '../api/client'
 import { datetime } from '../format'
 import SecTraffic from '../components/SecTraffic.vue'
@@ -18,8 +19,7 @@ import SecScan from '../components/SecScan.vue'
 import SecMalware from '../components/SecMalware.vue'
 import SecTamper from '../components/SecTamper.vue'
 
-// Security: an overview of every module on top (click a tile to open it),
-// then the modules grouped in a side menu: network, intrusion, checks.
+// Keep status cards on the overview and show one group of security tools at a time.
 interface Overview {
   firewall: { available: boolean; enabled: boolean; policy: string; rules: number; pending: boolean }
   ips: { block: number; allow: number; bans: number; patterns: number }
@@ -111,184 +111,71 @@ const tiles = computed<Tile[]>(() => {
   ]
 })
 
-const menu = computed<MenuOption[]>(() =>
-  groups.map((g) => ({
-    type: 'group', key: g.key, label: t(`sec.groups.${g.key}`),
-    children: g.items.map((k) => ({ key: k, label: t(`sec.s.${k}.title`) })),
-  })),
-)
-const flat = computed(() => groups.flatMap((g) => g.items.map((k) => ({ label: `${t(`sec.groups.${g.key}`)} · ${t(`sec.s.${k}.title`)}`, value: k }))))
+const activeGroup = computed(() => groups.find((group) => group.items.includes(tab.value)) ?? groups[0])
+const groupIcons: Record<string, IconName> = { overview: 'grid', network: 'globe', intrusion: 'shield', checks: 'check' }
+const showAllStatus = ref(false)
+const overviewTiles = computed(() => showAllStatus.value ? tiles.value : tiles.value.filter((tile) => ['firewall', 'waf', 'scan', 'malware'].includes(tile.key) || tile.tone === 'bad' || tile.tone === 'warn'))
 const comps = { overview: SecTraffic, firewall: SecFirewall, ips: SecIPs, lists: SecLists, cloud: SecCloud, protect: SecProtect, events: SecBlockLog, waf: SecWAF, crowdsec: SecCrowdSec, scan: SecScan, malware: SecMalware, tamper: SecTamper }
 </script>
 
 <template>
-  <div class="tiles">
-    <button v-for="x in tiles" :key="x.key" type="button" class="tile" :class="[x.tone, { active: tab === x.key }]" @click="tab = x.key">
-      <div class="tile-head">
-        <span class="tile-name">{{ t(`sec.s.${x.key}.title`) }}</span>
-        <span class="tile-status"><i class="dot" />{{ x.status }}</span>
+  <div class="security-page">
+    <nav class="security-categories" :aria-label="t('common.navigation')">
+      <button v-for="group in groups" :key="group.key" type="button" :class="{ active: activeGroup.key === group.key }" :aria-current="activeGroup.key === group.key ? 'page' : undefined" @click="tab = group.items[0]">
+        <Icon :name="groupIcons[group.key]" :size="18" />{{ t('sec.groups.' + group.key) }}
+      </button>
+    </nav>
+    <nav v-if="activeGroup.key !== 'overview'" class="security-sections" :aria-label="t('sec.groups.' + activeGroup.key)">
+      <button v-for="section in activeGroup.items" :key="section" type="button" :aria-current="tab === section ? 'page' : undefined" @click="tab = section">{{ t('sec.s.' + section + '.title') }}</button>
+    </nav>
+    <section v-if="tab === 'overview' && tiles.length" class="security-status">
+      <div class="security-status-heading"><h2>{{ t('sec.status_title') }}</h2><n-button quaternary size="small" @click="showAllStatus = !showAllStatus">{{ t(showAllStatus ? 'sec.show_less_status' : 'sec.show_all_status') }}</n-button></div>
+      <div class="security-tiles">
+        <button v-for="tile in overviewTiles" :key="tile.key" type="button" class="security-tile" :class="tile.tone" @click="tab = tile.key">
+          <span class="security-tile-name">{{ t('sec.s.' + tile.key + '.title') }}<Icon name="arrow-right" :size="16" /></span>
+          <strong :title="tile.value">{{ tile.value }}</strong>
+          <span class="security-tile-state"><i />{{ tile.status }}</span>
+          <span class="security-tile-caption">{{ tile.sub }}</span>
+        </button>
       </div>
-      <div class="tile-value">{{ x.value }}</div>
-      <div class="tile-sub">{{ x.sub }}</div>
-    </button>
-  </div>
-
-  <div class="layout">
-    <aside class="side">
-      <n-menu :value="tab" :options="menu" :indent="16" @update:value="(k: Section) => (tab = k)" />
-    </aside>
-    <n-select class="side-select" :value="tab" :options="flat" @update:value="(k: Section) => (tab = k)" />
-    <section class="main">
-      <header class="head">
-        <h2>{{ t(`sec.s.${tab}.title`) }}</h2>
-        <HintIcon :text="t(`sec.s.${tab}.desc`)" />
-      </header>
-      <KeepAlive>
-        <component :is="comps[tab]" :key="tab" @changed="loadOverview" />
-      </KeepAlive>
+    </section>
+    <section class="security-content" :aria-labelledby="'security-section-' + tab">
+      <header class="security-content-heading"><h2 :id="'security-section-' + tab">{{ t('sec.s.' + tab + '.title') }}</h2><HintIcon :text="t('sec.s.' + tab + '.desc')" /></header>
+      <KeepAlive><component :is="comps[tab]" :key="tab" @changed="loadOverview" /></KeepAlive>
     </section>
   </div>
 </template>
 
 <style scoped>
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-  gap: 10px;
-  margin-bottom: 16px;
+.security-page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.security-categories { display: flex; flex: none; gap: 4px; max-width: 100%; overflow-x: auto; padding: 4px; border: 1px solid var(--lm-border); border-radius: 10px; background: var(--lm-surface-subtle); scrollbar-width: thin; }
+.security-categories button { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1 0 auto; min-height: 44px; padding: 8px 16px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--lm-text-muted); font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.security-categories button.active { background: var(--lm-surface); color: var(--lm-primary); border-color: var(--lm-border); box-shadow: 0 1px 3px #00000008; }
+.security-sections { display: flex; gap: 8px; max-width: 100%; overflow-x: auto; border-bottom: 1px solid var(--lm-border); scrollbar-width: thin; }
+.security-sections button { flex: none; min-height: 44px; padding: 8px 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--lm-text-muted); font: inherit; font-size: 14px; white-space: nowrap; }
+.security-sections button[aria-current='page'] { border-bottom-color: var(--lm-primary); color: var(--lm-primary); font-weight: 600; }
+.security-status-heading, .security-content-heading { display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: 12px; }
+.security-status-heading { justify-content: space-between; }
+.security-status-heading h2, .security-content-heading h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.4; }
+.security-status-heading h2 { font-size: 15px; color: var(--lm-text-muted); }
+.security-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.security-tile { --tone: var(--lm-text-muted); display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; min-height: 142px; padding: 16px; border: 1px solid var(--lm-border); border-radius: 10px; background: var(--lm-surface); color: var(--lm-text); text-align: left; font: inherit; }
+.security-tile:hover { border-color: var(--lm-border-strong); }
+.security-tile.ok { --tone: var(--lm-primary); }
+.security-tile.warn { --tone: #b45309; }
+.security-tile.bad { --tone: #be123c; }
+.security-tile-name { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.security-tile strong { overflow: hidden; font-size: 25px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.security-tile-state { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--lm-text-muted); }
+.security-tile-state i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
+.security-tile-caption { color: var(--lm-text-muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.security-content { min-width: 0; }
+@container (max-width: 900px) { .security-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) {
+  .security-page { gap: 16px; }
+  .security-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .security-tile { padding: 12px; }
+  .security-categories button { gap: 6px; padding-inline: 10px; }
+  .security-status-heading { gap: 4px; }
 }
-.tile {
-  --tone: #8a8f98;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  background: var(--card, rgba(128, 128, 128, 0.06));
-  border: 1px solid rgba(128, 128, 128, 0.18);
-  border-radius: 8px;
-  padding: 10px 12px;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.tile:hover {
-  border-color: rgba(128, 128, 128, 0.45);
-}
-.tile.active {
-  border-color: var(--tone);
-  box-shadow: inset 3px 0 0 var(--tone);
-}
-.tile.ok { --tone: #18a058; }
-.tile.warn { --tone: #f0a020; }
-.tile.bad { --tone: #d03050; }
-.tile-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-}
-.tile-name {
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.tile-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  opacity: 0.8;
-  white-space: nowrap;
-}
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--tone);
-}
-.tile-value {
-  font-size: 22px;
-  font-weight: 600;
-  margin: 6px 0 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.tile-sub {
-  font-size: 12px;
-  opacity: 0.6;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.layout {
-  display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-.side {
-  position: sticky;
-  top: 12px;
-  border-right: 1px solid rgba(128, 128, 128, 0.15);
-}
-.side-select {
-  display: none;
-}
-.head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 14px;
-}
-.head h2 {
-  margin: 0;
-  font-size: 17px;
-}
-:global(.mobile-ui .tiles) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-:global(.mobile-ui .tile) {
-    min-height: 132px;
-    padding: 14px;
-  }
-:global(.mobile-ui .tile-head) {
-    font-size: 14px;
-  }
-:global(.mobile-ui .tile-status) {
-    font-size: 13px;
-  }
-:global(.mobile-ui .tile-value) {
-    font-size: 30px;
-    line-height: 1.25;
-    margin: 8px 0 4px;
-  }
-:global(.mobile-ui .tile-sub) {
-    font-size: 13px;
-    line-height: 1.4;
-    white-space: normal;
-  }
-:global(.mobile-ui .layout) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-:global(.mobile-ui .side) {
-    display: none;
-  }
-:global(.mobile-ui .side-select) {
-    display: block;
-  }
-:global(.mobile-ui .head h2) {
-    font-size: 24px;
-  }
-:global(.tablet-ui .layout) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-:global(.tablet-ui .side) {
-    display: none;
-  }
-:global(.tablet-ui .side-select) {
-    display: block;
-    margin-bottom: 12px;
-  }
 </style>

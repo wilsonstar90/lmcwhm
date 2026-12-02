@@ -152,3 +152,118 @@ test('target devices keep touch navigation after rotation', async ({page}, info)
   await expect(page.locator('input').filter({visible:true}).first()).toHaveValue('Keep this draft on rotation')
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.height)
 })
+
+
+test('account drawer keeps preferences and maintenance usable without nested menus', async ({page}, info) => {
+  test.skip(info.project.name === 'desktop')
+  const mutations: string[] = []
+  page.on('request', req => { if (req.method() === 'POST' && /\/system\/(repair|restart|reboot|update)/.test(req.url())) mutations.push(req.url()) })
+  await page.goto('/')
+  const trigger = page.getByRole('button', {name:'Account and preferences',exact:true})
+  await trigger.click()
+  const drawer=page.locator('.account-drawer')
+  await expect(drawer).toBeVisible()
+  await expect(drawer).not.toContainText('Viewport')
+  await drawer.locator('.n-radio-button').filter({hasText:/^Dark$/}).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark')
+  await drawer.locator('.n-radio-button').filter({hasText:/^Light$/}).click()
+  await expect.poll(async()=>{ const box=await drawer.boundingBox(); return box ? box.x+box.width : Infinity }).toBeLessThanOrEqual(page.viewportSize()!.width+1)
+  expect((await drawer.boundingBox())!.x).toBeGreaterThanOrEqual(0)
+  await drawer.getByRole('button',{name:'Repair',exact:true}).click()
+  await expect(drawer).toBeHidden()
+  const modal=page.locator('.n-modal')
+  await expect(modal).toBeVisible()
+  await modal.getByRole('button',{name:'Cancel',exact:true}).click()
+  await expect(modal).toHaveCount(0)
+  expect(mutations).toEqual([])
+})
+
+test('security categories preserve all tools and hide overview clutter on detail pages', async ({page}) => {
+  const errors: string[]=[]
+  page.on('pageerror', e=>errors.push(e.message))
+  await page.goto('/security')
+  await expect(page.locator('.security-tile')).toHaveCount(4)
+  await page.getByRole('button',{name:'All statuses',exact:true}).click()
+  await expect(page.locator('.security-tile')).toHaveCount(9)
+  for(const section of ['firewall','ips','lists','cloud','protect','events','waf','crowdsec','scan','malware','tamper']) {
+    await page.goto('/security?tab='+section)
+    await expect(page.locator('.security-status')).toHaveCount(0)
+    await expect(page.locator('#security-section-'+section)).toBeVisible()
+    await expect(page.locator('.security-sections button[aria-current=page]')).toHaveCount(1)
+    await page.waitForTimeout(100)
+    expect(await page.locator('#main-content').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+  }
+  expect(errors).toEqual([])
+})
+
+test('security event details wrap long requests and remain scrollable on touch screens', async ({page}) => {
+  await page.goto('/security?tab=events')
+  await page.getByRole('button',{name:/^Detail GET /}).click()
+  const drawer=page.locator('.detail-drawer')
+  await expect(drawer).toBeVisible()
+  await expect(drawer).toContainText('Synthetic detection fixture')
+  await expect(drawer).toContainText('request-data-')
+  const body=drawer.locator('.n-drawer-body-content-wrapper')
+  expect(await body.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+  await expect.poll(async()=>{ const box=await drawer.boundingBox(); return box ? box.x+box.width : Infinity }).toBeLessThanOrEqual(page.viewportSize()!.width+1)
+  expect((await drawer.boundingBox())!.x).toBeGreaterThanOrEqual(0)
+  await drawer.locator('.n-drawer-header__close').click()
+  await expect(drawer).toBeHidden()
+})
+
+test('task popup keeps its navigation and close control reachable', async ({page}) => {
+  await page.goto('/files')
+  await page.getByRole('button',{name:'Messages',exact:true}).click()
+  const modal=page.locator('.task-box')
+  await expect(modal).toBeVisible()
+  await modal.locator('.side button').filter({hasText:'History'}).click()
+  const box=await modal.boundingBox()
+  expect(box!.x).toBeGreaterThanOrEqual(0)
+  expect(box!.y).toBeGreaterThanOrEqual(0)
+  expect(box!.x+box!.width).toBeLessThanOrEqual(page.viewportSize()!.width+1)
+  expect(box!.y+box!.height).toBeLessThanOrEqual(page.viewportSize()!.height+1)
+  await modal.locator('.n-card-header__close').click()
+  await expect(modal).toHaveCount(0)
+})
+
+test.describe('update popup transport', () => {
+  test.use({serviceWorkers:'block'})
+  for (const exit of [0,7]) test(`update popup survives resizing and shows ${exit === 0 ? 'completion' : 'failure'} with long logs`, async ({page},info) => {
+    let submitted = 0, polls = 0
+    await page.route('**/api/v1/system/update**', async route => {
+      if(route.request().method() === 'POST') {
+        submitted++
+        expect(route.request().postDataJSON().password).toBe('synthetic-test-password')
+        await route.fulfill({json:{}})
+      } else await route.fulfill({json:{current:'v0.28.3',latest:'v0.29.0',newer:true,notes:'Synthetic update',url:'',published_at:'',rollback:''}})
+    })
+    await page.route('**/api/v1/system/maintenance', route => {
+      polls++
+      return route.fulfill({json:{running:polls<2,exit:polls<2?-1:exit,version:exit===0?'v0.29.0':'v0.28.3',log:'Synthetic update output\n'+'very-long-log-line-'.repeat(200)+'\n'+Array.from({length:60},(_,i)=>'Step '+i).join('\n')}})
+    })
+    await page.goto('/files')
+    if(info.project.name !== 'desktop') await page.getByRole('button',{name:'Account and preferences',exact:true}).click()
+    await page.getByRole('button',{name:'Update',exact:true}).click()
+    const confirm=page.locator('.n-modal').filter({has:page.locator('input[type=password]')})
+    await expect(confirm).toBeVisible()
+    await expect(confirm.getByRole('button',{name:'Confirm',exact:true})).toBeDisabled()
+    await confirm.getByLabel('Panel password',{exact:true}).press('Enter')
+    expect(submitted).toBe(0)
+    await confirm.getByLabel('Panel password',{exact:true}).fill('synthetic-test-password')
+    await confirm.getByRole('button',{name:'Confirm',exact:true}).click()
+    const progress=page.locator('.n-modal').filter({has:page.locator('.maintenance-log')})
+    await expect(progress).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(progress).toBeVisible()
+    // The maintenance host stays mounted even when desktop controls change.
+    await page.setViewportSize({width:info.project.name==='desktop'?430:932,height:info.project.name==='desktop'?932:430})
+    await expect(progress).toBeVisible()
+    await expect(progress).toContainText(exit===0?'Finished: now running v0.29.0.':'Failed (exit 7)',{timeout:10000})
+    await expect(progress.getByRole('button',{name:'Reload page',exact:true})).toBeInViewport()
+    const log=progress.locator('.maintenance-log')
+    expect(await log.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+    expect(submitted).toBe(1)
+    await progress.locator('.n-card-header__close').click()
+    await expect(progress).toHaveCount(0)
+  })
+})

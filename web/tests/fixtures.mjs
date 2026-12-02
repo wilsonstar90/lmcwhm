@@ -34,3 +34,20 @@ export const fixtures = {
  '/sitemonitor':{domain:'',from:now-86400,to:now,daily:false,total:zero,ips:0,avg_qps:0,live_qps:0,availability:100,error_rate:0,series:[],top:{url:[],ip:[],ref:[],spider:[],status:[]},countries:[],bots:[]},
  '/sitemonitor/live':{at:now,steps:[],qps:[],bps:[]},
 }
+
+// Security fixtures exercise real section and detail shapes without a live host.
+const event = {time:now,ip:'2001:db8:1234:5678:90ab:cdef:1234:5678',host:'a-long-synthetic-hostname-for-security-detail.review.example.test',site:'review.example.test',method:'GET',uri:'/very-long-request-path/'+'segment-'.repeat(25),ua:'Synthetic browser '+'user-agent-'.repeat(30),status:403,action:'blocked',source:'waf',rule:'942100',message:'Synthetic SQL injection detection',severity:'critical',messages:[{id:'942100',severity:'critical',message:'Synthetic detection fixture',data:'request-data-'.repeat(80)}]}
+Object.assign(fixtures, {
+ '/firewall':{available:true,enabled:false,policy:'accept',ping:true,linode_firewall:0,linode_sync:false,linode_ports:false,cf_sync:false,has_linode_token:false,has_cf_token:false,pending:false,confirm_secs:60,protected_ports:[22,8888],live:'',last_sync:{at:0},rules:[]},
+ '/firewall/ips/auto':{items:[],total:0,sources:{}},
+ '/protect/sites':{sites:[],info:{rules_on:false,spiders:[],has_asn:false}},
+ '/protect/settings':{settings:{rules_on:false,block_status:403,crawlers:[],idc:[]},idc_ranges:0},
+ '/protect/rules':{rules:[]},
+ '/waf':{settings:{enabled:false,engine:'DetectionOnly',paranoia:1,anomaly:5,disabled:[]},sites:[],image:'synthetic-review'},
+ '/crowdsec':{installed:false,state:'',community:false,last_poll:0,bans:0,community_bans:0},
+ '/malware/scans':{items:[],root:'/www/wwwroot'},
+ '/tamper':{items:[],default_exts:['php'],default_exclude:[]},
+ '/security/autoban':{enabled:false,window:5,threshold:10,ban_minutes:60,sources:['waf']},
+ '/security/events':{items:[event],total:1,sources:{waf:1},actions:{blocked:1},top_ips:[],oldest:now},
+ '/security/ip':{activity:{summary:{hits:0,bytes:0,errors:0,avg_ms:0},requests:[]},events:[]},
+})

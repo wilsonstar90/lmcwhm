@@ -34,7 +34,10 @@
     "navigation": "ナビゲーション",
     "skip_content": "本文へ移動",
     "offline_hint": "オフラインです。サーバー操作には接続が必要です。",
-    "refresh_failed": "更新できません。接続を確認して再試行してください。"
+    "refresh_failed": "更新できません。接続を確認して再試行してください。",
+    "account": "アカウントと設定",
+    "maintenance": "パネルのメンテナンス",
+    "shortcuts": "クイックナビゲーション"
   },
   "login": {
     "title": "ログイン",
@@ -1261,7 +1264,10 @@
         "title": "ブロックログ",
         "desc": "拒否・レート制限・検知されたすべてのリクエスト：エッジ（ブラック/ホワイトリスト、サイト保護、専用ルール、CC）と OWASP（ModSecurity）。30 日間保持し、日付を選んで表示できます。"
       }
-    }
+    },
+    "status_title": "保護の状態",
+    "show_all_status": "すべての状態",
+    "show_less_status": "折りたたむ"
   },
   "fw": {
     "title": "サーバーファイアウォール（nftables）",

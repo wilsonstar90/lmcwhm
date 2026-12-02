@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { NButton, NCard, NDataTable, NDatePicker, NGi, NGrid, NPopconfirm, NRadioButton, NRadioGroup, NSpace, useMessage, type DataTableColumns } from 'naive-ui'
+import { NButton, NDataTable, NDatePicker, NGi, NGrid, NPopconfirm, NRadioButton, NRadioGroup, NSpace, useMessage, type DataTableColumns } from 'naive-ui'
 import { get, post, ApiError } from '../api/client'
 import { bytes } from '../format'
 import LineChart from './LineChart.vue'
@@ -158,6 +158,7 @@ const countryDetail = computed<DetailRow[]>(() => {
 </script>
 
 <template>
+  <div class="security-traffic">
   <n-space justify="space-between" align="center" style="margin-bottom: 12px">
     <n-space align="center" :size="8">
       <n-radio-group v-model:value="mode" size="small">
@@ -186,32 +187,32 @@ const countryDetail = computed<DetailRow[]>(() => {
 
   <n-grid cols="1 l:3" responsive="screen" :x-gap="12" :y-gap="12" style="margin-top: 12px">
     <n-gi>
-      <n-card size="small" :title="t('tr.live_qps', { v: liveNow.qps.toFixed(1) })">
+      <section class="traffic-panel"><h3>{{ t('tr.live_qps', { v: liveNow.qps.toFixed(1) }) }}</h3>
         <LineChart v-if="live" :times="live.steps" :series="[{ name: t('tr.qps'), values: live.qps }]" :format="(v: number) => `${v.toFixed(1)}/s`" :height="130" />
-      </n-card>
-      <n-card size="small" :title="t('tr.live_bw', { v: bytes(liveNow.bps) })" style="margin-top: 12px">
+      </section>
+      <section class="traffic-panel" style="margin-top: 12px"><h3>{{ t('tr.live_bw', { v: bytes(liveNow.bps) }) }}</h3>
         <LineChart v-if="live" :times="live.steps" :series="[{ name: t('tr.bandwidth'), values: live.bps }]" :format="(v: number) => `${bytes(v)}/s`" :height="130" />
-      </n-card>
+      </section>
     </n-gi>
     <n-gi span="1 l:2">
-      <n-card size="small" :title="t('tr.hourly')" style="height: 100%">
+      <section class="traffic-panel" style="height: 100%"><h3>{{ t('tr.hourly') }}</h3>
         <LineChart
           v-if="tr" :times="tr.hours.map((x) => x.t)"
           :series="[{ name: t('tr.cards.requests'), values: tr.hours.map((x) => x.pv) }, { name: t('tr.cards.blocked'), values: tr.hours.map((x) => x.blocked) }]"
           :format="(v: number) => n(Math.round(v))" :height="330"
         />
-      </n-card>
+      </section>
     </n-gi>
   </n-grid>
 
-  <n-card size="small" style="margin-top: 12px">
-    <template #header><HintLabel :text="mapMode === 'block' ? t('tr.blocked_hint') : t('tr.visit_hint', { n: n(countryTotal) })">{{ t('tr.map') }}</HintLabel></template>
-    <template #header-extra>
+  <section class="traffic-panel" style="margin-top: 12px">
+    <div class="traffic-panel-heading"><h3><HintLabel :text="mapMode === 'block' ? t('tr.blocked_hint') : t('tr.visit_hint', { n: n(countryTotal) })">{{ t('tr.map') }}</HintLabel></h3></div>
+    <div class="traffic-panel-controls">
       <n-radio-group v-model:value="mapMode" size="small">
         <n-radio-button value="block">{{ t('tr.blocked_n') }}</n-radio-button>
         <n-radio-button value="visit">{{ t('tr.requests_n') }}</n-radio-button>
       </n-radio-group>
-    </template>
+    </div>
     <n-grid cols="1 l:3" responsive="screen" :x-gap="16" :y-gap="12">
       <n-gi span="1 l:2">
         <WorldMap :counts="mapCounts" :tone="mapMode" :locale="locale" :label="mapMode === 'block' ? t('tr.blocked_n') : t('tr.requests_n')" @pick="(c: string) => (country = c)" />
@@ -227,23 +228,23 @@ const countryDetail = computed<DetailRow[]>(() => {
         />
       </n-gi>
     </n-grid>
-  </n-card>
+  </section>
 
   <n-grid cols="1 l:2" responsive="screen" :x-gap="12" :y-gap="12" style="margin-top: 12px">
     <n-gi>
-      <n-card size="small" :title="t('tr.clients')">
-        <template #header-extra>
+      <section class="traffic-panel"><h3>{{ t('tr.clients') }}</h3>
+        <div class="traffic-panel-controls">
           <n-radio-group v-model:value="clients" size="small">
             <n-radio-button value="browsers">{{ t('tr.browsers') }}</n-radio-button>
             <n-radio-button value="os">{{ t('tr.os') }}</n-radio-button>
           </n-radio-group>
-        </template>
+        </div>
         <Treemap :items="(clients === 'os' ? tr?.os : tr?.browsers) ?? []" :height="240" />
-      </n-card>
+      </section>
     </n-gi>
     <n-gi>
-      <n-card size="small">
-        <template #header><HintLabel :text="t('tr.status_hint')">{{ t('tr.status') }}</HintLabel></template>
+      <section class="traffic-panel">
+        <div class="traffic-panel-heading"><h3><HintLabel :text="t('tr.status_hint')">{{ t('tr.status') }}</HintLabel></h3></div>
         <div v-for="s in statusRows" :key="s.key" class="bar-row" role="button" tabindex="0" @click="status = s.key" @keydown.enter="status = s.key">
           <span class="code" :class="`c${s.cls}`">{{ s.key }}</span>
           <span class="bar"><i :style="{ width: `${Math.max(1, s.share * 100)}%` }" /></span>
@@ -251,7 +252,7 @@ const countryDetail = computed<DetailRow[]>(() => {
           <span class="pct">{{ (s.share * 100).toFixed(1) }}%</span>
         </div>
         <p v-if="!statusRows.length" class="hint">—</p>
-      </n-card>
+      </section>
     </n-gi>
   </n-grid>
 
@@ -271,12 +272,17 @@ const countryDetail = computed<DetailRow[]>(() => {
   <DetailDrawer :show="!!status" :title="`${t('common.status')} ${status ?? ''}`" :rows="[]" :width="960" @close="status = null">
     <RequestActivity v-if="status" kind="status" :value="status" endpoint="/security/activity" :day="day" @ip="(addr) => { status = null; ip = { key: addr, hits: 0 } }" />
   </DetailDrawer>
+  </div>
 </template>
 
 <style scoped>
+.traffic-panel { min-width: 0; padding: 16px; border: 1px solid var(--lm-border); border-radius: 10px; background: var(--lm-surface); box-sizing: border-box; }
+.traffic-panel h3 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
+.traffic-panel-controls { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 .card {
@@ -290,7 +296,7 @@ const countryDetail = computed<DetailRow[]>(() => {
 }
 .card .k {
   font-size: 13px;
-  opacity: 0.7;
+  color: var(--lm-text-muted);
 }
 .card .v {
   font-size: 26px;
@@ -299,7 +305,7 @@ const countryDetail = computed<DetailRow[]>(() => {
 }
 .card .s {
   font-size: 12px;
-  opacity: 0.7;
+  color: var(--lm-text-muted);
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
@@ -309,7 +315,7 @@ const countryDetail = computed<DetailRow[]>(() => {
 }
 .hint {
   font-size: 12px;
-  opacity: 0.65;
+  color: var(--lm-text-muted);
   margin: 8px 0 0;
 }
 .bar-row {
@@ -346,29 +352,30 @@ const countryDetail = computed<DetailRow[]>(() => {
   font-variant-numeric: tabular-nums;
 }
 .pct {
-  opacity: 0.65;
+  color: var(--lm-text-muted);
 }
-:global(.mobile-ui .cards) {
+@container (max-width: 900px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+:global(.mobile-ui .security-traffic .cards) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-:global(.mobile-ui .card) {
+:global(.mobile-ui .security-traffic .card) {
     min-height: 128px;
     padding: 14px;
   }
-:global(.mobile-ui .card .k) {
+:global(.mobile-ui .security-traffic .card .k) {
     font-size: 14px;
   }
-:global(.mobile-ui .card .v) {
+:global(.mobile-ui .security-traffic .card .v) {
     font-size: 30px;
     line-height: 1.25;
     margin: 7px 0;
   }
-:global(.mobile-ui .card .s),
-  :global(.mobile-ui .hint) {
+:global(.mobile-ui .security-traffic .card .s),
+  :global(.mobile-ui .security-traffic .hint) {
     font-size: 13px;
     line-height: 1.45;
   }
-:global(.mobile-ui .bar-row) {
+:global(.mobile-ui .security-traffic .bar-row) {
     grid-template-columns: 44px minmax(0, 1fr) 72px 52px;
     font-size: 14px;
     padding: 8px 0;

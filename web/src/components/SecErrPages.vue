@@ -120,7 +120,7 @@ watch(scope, () => (extra.value = null))
 </script>
 
 <template>
-  <div class="grid">
+  <div class="error-pages-grid">
     <n-card size="small" :title="t('ep.library')" class="lib">
       <div class="pages">
         <button v-for="p in pages" :key="p.id" type="button" class="page" :class="{ on: cur?.id === p.id }" @click="select(p)">
@@ -185,13 +185,13 @@ watch(scope, () => (extra.value = null))
 </template>
 
 <style scoped>
-.grid {
+.error-pages-grid {
   display: grid;
   grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
-:global(.mobile-ui .grid) {
+:global(.mobile-ui .error-pages-grid) {
     grid-template-columns: minmax(0, 1fr);
   }
 .pages {

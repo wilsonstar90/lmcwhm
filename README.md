@@ -128,7 +128,7 @@ npx playwright install chromium webkit
 npm run build && npm run test:ui
 ```
 
-手機檔案頁支援單擊開啟、逐項操作選單及多選；上傳同編輯器支援窄螢幕及 safe area。PWA 重新整理保留 Push 訂閱，首次載入後會保存已用到嘅 app assets；離線重開顯示清楚提示，唔會緩存 API 資料。
+安全頁採分組導航，狀態卡集中總覽；帳戶側欄直接列出主題、語言及維護操作，更新彈窗、長文字詳情同消息盒子適應窄螢幕。手機檔案頁支援單擊開啟、逐項操作選單及多選；上傳同編輯器支援窄螢幕及 safe area。PWA 重新整理保留 Push 訂閱，首次載入後會保存已用到嘅 app assets；離線重開顯示清楚提示，唔會緩存 API 資料。
 
 GitHub Actions：
 
