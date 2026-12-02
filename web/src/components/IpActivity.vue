@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, h, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NAlert, NDataTable, NEmpty, NSpin, NTabPane, NTabs, type DataTableColumns } from 'naive-ui'
 import { get, ApiError } from '../api/client'
-import { bytes, datetime } from '../format'
+import { bytes } from '../format'
+import DateTime from './DateTime.vue'
 import IpGeo from './IpGeo.vue'
 import IPStatusTags from './IPStatusTags.vue'
 import { useIPStatuses } from '../composables/useIPStatuses'
@@ -42,14 +43,14 @@ function reason(source: string, rule = '') {
   return (te(key) ? t(key) : source) + (rule ? ' · ' + rule : '')
 }
 const requestCols = computed<DataTableColumns<Access>>(() => [
-  { title: () => t('common.time'), key: 'time', width: 150, render: (x) => datetime(x.time, locale.value) },
+  { title: () => t('common.time'), key: 'time', width: 150, render: (x) => h(DateTime, { unix: x.time }) },
   { title: () => t('smon.request'), key: 'path', minWidth: 240, ellipsis: { tooltip: true }, render: (x) => `${x.method} ${x.host}${x.path}` },
   { title: () => t('common.status'), key: 'status', width: 80, render: (x) => x.status },
   { title: () => t('evt.reason'), key: 'block', minWidth: 180, render: (x) => x.block ? reason(x.block.split(':')[0], x.block.split(':').slice(1).join(':')) : '—' },
   { title: () => t('smon.response_time'), key: 'duration', width: 100, render: (x) => x.duration > 0 ? `${(x.duration * 1000).toFixed(0)} ms` : '—' },
 ])
 const eventCols = computed<DataTableColumns<SecEvent>>(() => [
-  { title: () => t('common.time'), key: 'time', width: 150, render: (x) => datetime(x.time, locale.value) },
+  { title: () => t('common.time'), key: 'time', width: 150, render: (x) => h(DateTime, { unix: x.time }) },
   { title: () => t('smon.behaviour'), key: 'uri', minWidth: 220, ellipsis: { tooltip: true }, render: (x) => `${x.method} ${x.site || x.host}${x.uri}` },
   { title: () => t('evt.reason'), key: 'rule', minWidth: 130, render: (x) => `${x.source}${x.rule ? ` · ${x.rule}` : ''}` },
   { title: () => t('evt.action'), key: 'action', width: 100, render: (x) => hTag(x.action, x.status) },

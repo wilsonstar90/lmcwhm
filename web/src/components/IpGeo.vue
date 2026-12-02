@@ -37,9 +37,19 @@ const net = computed(() => (info.value?.asn ? `AS${info.value.asn} ${info.value.
 <style scoped>
 .ipgeo {
   display: inline-flex;
-  gap: 6px;
+  column-gap: 6px;
+  row-gap: 2px;
   align-items: baseline;
-  white-space: nowrap;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+.ipgeo code {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ipgeo-detail {
   display: grid;
@@ -58,6 +68,8 @@ const net = computed(() => (info.value?.asn ? `AS${info.value.asn} ${info.value.
   font-size: 11px;
 }
 .loc {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: 12px;
   opacity: 0.75;
 }

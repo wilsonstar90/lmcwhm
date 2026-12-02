@@ -320,6 +320,34 @@ test('incomplete directory responses preserve the current tab and allow retry', 
   expect(errors).toEqual([])
 })
 
+test('scheduled task next last and history dates use two lines while retaining status',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('lmcwhm.lang','zh-HK'))
+  let mutations=0
+  page.on('request',req=>{if(req.method()==='POST'&&req.url().includes('/cron'))mutations++})
+  const run={id:10,job_id:1,started_at:1796195999,duration_ms:123,status:'success',exit_code:0,output:'Synthetic output',manual:false}
+  const job={id:1,name:'Synthetic schedule',remark:'',type:'shell',schedule:'0 3 * * *',command:'',enabled:true,timeout:60,next:1796282399,running:false,last:run}
+  await page.route('**/api/v1/cron',route=>route.fulfill({json:{items:[job,{...job,id:2,name:'Disabled schedule',enabled:false,last:null}]}}))
+  await page.route('**/api/v1/cron/1/runs?**',route=>route.fulfill({json:{items:[run]}}))
+  await page.goto('/cron')
+  const row=page.locator('.n-data-table tbody tr').first()
+  const stamps=[row.locator('td[data-col-key="next"] .date-time'),row.locator('td[data-col-key="last"] .date-time')]
+  await expect(row.locator('td[data-col-key="last"] .n-tag')).toHaveText('成功')
+  for(const stamp of stamps){
+    await expect(stamp).toBeVisible()
+    const expected=await stamp.evaluate(el=>{const d=new Date(el.getAttribute('datetime')!);return[new Intl.DateTimeFormat('zh-HK',{dateStyle:'short'}).format(d),new Intl.DateTimeFormat('zh-HK',{timeStyle:'medium'}).format(d)]})
+    await expect(stamp.locator('.timestamp-date')).toHaveText(expected[0])
+    await expect(stamp.locator('.timestamp-time')).toHaveText(expected[1])
+    const date=await stamp.locator('.timestamp-date').boundingBox(),time=await stamp.locator('.timestamp-time').boundingBox()
+    expect(time!.y).toBeGreaterThanOrEqual(date!.y+date!.height)
+  }
+  const disabled=page.locator('.n-data-table tbody tr').nth(1)
+  await expect(disabled.locator('td[data-col-key="next"]')).toHaveText('—')
+  await expect(disabled.locator('td[data-col-key="last"]')).toHaveText('—')
+  await row.getByRole('button',{name:'記錄',exact:true}).click()
+  await expect(page.locator('.n-drawer td[data-col-key="started_at"] .date-time')).toBeVisible()
+  expect(mutations).toBe(0)
+})
+
 test('file dates and times stay on separate lines in every language', async ({page}) => {
   await page.goto('/files')
   await expect(page.locator('.file-timestamp').first()).toBeVisible()
@@ -561,6 +589,73 @@ const activityGroup={ip:'203.0.113.1',host:'review.example.test',path:'/switch',
 
 test.describe('monitor request and policy details',()=>{
   test.use({serviceWorkers:'block'})
+  test('path requests contain full IPv6 and policy tags with separate date and time lines',async({page},info)=>{
+    await page.addInitScript(()=>localStorage.setItem('lmcwhm.lang','zh-HK'))
+    const ipv6='2001:db8:1234:5678:90ab:cdef:1234:5678',ipv4='198.51.100.24'
+    const report=reportFixture()
+    report.top.url=[{key:'/path-review',hits:2,bytes:200,errors:0,avg_ms:1}]
+    const requests=[ipv6,ipv4].map(ip=>({time:1796195999,ip,host:'review.example.test',site:'review.example.test',method:'GET',path:'/path-review',status:200,bytes:100,duration:.001,ua:'Synthetic browser'}))
+    const states={
+      [ipv6]:{status:'block',firewall_enabled:true,matches:[{ip:ipv6,list:'block',source:'crowdsec',source_name:'CrowdSec',effective:true},{ip:'2001:db8::/32',list:'block',source:'feed:path-review',source_name:'Path review feed',effective:true}]},
+      [ipv4]:{status:'allow',firewall_enabled:true,matches:[{ip:ipv4,list:'allow',source:'manual',source_name:'manual',effective:true}]},
+    }
+    const lookedUp=new Set<string>()
+    await page.route('**/api/v1/sitemonitor?**',route=>route.fulfill({json:report}))
+    await page.route('**/api/v1/sitemonitor/path?**',route=>route.fulfill({json:{path:'/path-review',sites:[{key:'review.example.test',hits:2,bytes:200,errors:0,avg_ms:1}],requests,site_types:{'review.example.test':'php'}}}))
+    await page.route('**/api/v1/security/ip-status?**',route=>{
+      const ips=new URL(route.request().url()).searchParams.get('ips')!.split(',')
+      ips.forEach(ip=>lookedUp.add(ip))
+      return route.fulfill({json:{items:Object.fromEntries(ips.map(ip=>[ip,states[ip]??{status:'none',firewall_enabled:true,matches:[]}]))}})
+    })
+    await page.route('**/api/v1/geoip/lookup',route=>route.fulfill({json:Object.fromEntries(route.request().postDataJSON().ips.map((ip:string)=>[ip,{ip,country:'HK',city:{en:'Synthetic district with a long location name'},asn:64500,org:'Synthetic network'}]))}))
+    await page.route('**/api/v1/sitemonitor/ip?**',route=>route.fulfill({json:{activity:{summary:{hits:2,bytes:200,errors:0,avg_ms:1},requests},events:[]}}))
+    await page.route('**/api/v1/sitemonitor/activity?**',route=>route.fulfill({json:{items:[{...activityGroup,ip:ipv6}]}}))
+    await page.goto('/site-monitor')
+    await page.getByText('/path-review',{exact:true}).click()
+    const table=page.locator('.path-detail .n-data-table').nth(1)
+    await expect(table).toBeVisible()
+    await expect.poll(()=>lookedUp.has(ipv6)&&lookedUp.has(ipv4)).toBeTruthy()
+    await expect(table.locator('th[data-col-key="ip_policy"]')).toContainText('IP 清單狀態')
+    await expect(table).toContainText('封鎖 · CrowdSec')
+    await expect(table).toContainText('白名單 · 手動')
+    const cell=table.locator('td[data-col-key="ip"]').first()
+    await expect(cell.locator('code')).toHaveText(ipv6)
+    await expect(cell.locator('.loc')).toContainText('Synthetic district')
+    expect(await cell.evaluate(el=>{
+      const box=el.getBoundingClientRect()
+      return ['code','.loc'].every(selector=>{const range=document.createRange();range.selectNodeContents(el.querySelector(selector)!);return [...range.getClientRects()].every(r=>r.left>=box.left&&r.right<=box.right&&r.top>=box.top&&r.bottom<=box.bottom)})
+    })).toBeTruthy()
+    const stamp=table.locator('td[data-col-key="time"] .date-time').first()
+    await expect(stamp).toBeVisible()
+    const expected=await page.evaluate(()=>{const d=new Date(1796195999*1000);return[new Intl.DateTimeFormat('zh-HK',{dateStyle:'short'}).format(d),new Intl.DateTimeFormat('zh-HK',{timeStyle:'medium'}).format(d)]})
+    await expect(stamp.locator('.timestamp-date')).toHaveText(expected[0])
+    await expect(stamp.locator('.timestamp-time')).toHaveText(expected[1])
+    const date=await stamp.locator('.timestamp-date').boundingBox(),time=await stamp.locator('.timestamp-time').boundingBox()
+    expect(time!.y).toBeGreaterThanOrEqual(date!.y+date!.height)
+    const more=table.locator('.more-tags')
+    await more.scrollIntoViewIfNeeded()
+    if(info.project.name==='desktop')await more.hover();else await more.click()
+    await expect(page.locator('.extra-tags')).toContainText('Path review feed')
+    await cell.locator('code').click()
+    await expect(page.locator('.ip-activity .ipgeo-detail code')).toHaveText(ipv6)
+    await expect(page.locator('.ip-activity .date-time').first()).toBeVisible()
+    expect(await page.locator('.ip-activity').evaluate(el=>{const body=el.closest('.n-drawer-body-content-wrapper')!;return body.scrollWidth-body.clientWidth})).toBeLessThanOrEqual(1)
+    await page.locator('.detail-drawer').filter({has:page.locator('.ip-activity')}).locator('.n-drawer-header__close').click()
+    await expect(page.locator('.detail-drawer:visible')).toHaveCount(0)
+    await page.locator('.n-tabs-tab[data-name="status"]').click()
+    await page.getByRole('button',{name:'詳情 101',exact:true}).click()
+    if(page.viewportSize()!.width<768){
+      const card=page.locator('.activity-cards article').first()
+      await expect(card.locator('.loc')).toContainText('Synthetic district')
+      expect(await card.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+      await expect(card.locator('.date-time')).toBeVisible()
+    }else{
+      const cell=page.locator('.activity-table td[data-col-key="ip"]').first()
+      await expect(cell.locator('.loc')).toContainText('Synthetic district')
+      expect(await cell.evaluate(el=>{const box=el.getBoundingClientRect();const range=document.createRange();range.selectNodeContents(el.querySelector('.ipgeo')!);return [...range.getClientRects()].every(r=>r.left>=box.left&&r.right<=box.right)})).toBeTruthy()
+    }
+
+  })
   test('status crawler and referrer details retain their period and open IP details',async({page})=>{
     await page.route('**/api/v1/sitemonitor?**',route=>route.fulfill({json:reportFixture()}))
     await page.route('**/api/v1/sitemonitor/activity?**',route=>route.fulfill({json:{items:[activityGroup]}}))

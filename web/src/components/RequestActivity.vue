@@ -3,7 +3,7 @@ import { computed, h, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NAlert, NButton, NDataTable, NEmpty, NSpin, NTag, type DataTableColumns } from 'naive-ui'
 import { get, ApiError } from '../api/client'
-import { datetime } from '../format'
+import DateTime from './DateTime.vue'
 import IpGeo from './IpGeo.vue'
 import IPStatusTags from './IPStatusTags.vue'
 import { useIPStatuses } from '../composables/useIPStatuses'
@@ -38,7 +38,7 @@ const cols = computed<DataTableColumns<Group>>(() => [
   { title: () => t('common.status'), key: 'status', width: 80, render: (x) => h(NTag, { size: 'small', type: x.status >= 400 ? 'warning' : 'success' }, () => x.status) },
   { title: () => t('stats.hits'), key: 'hits', width: 90, align: 'right', render: (x) => num(x.hits) },
   { title: () => t('tr.blocked_n'), key: 'blocked', width: 100, align: 'right', render: (x) => h(NTag, { size: 'small', type: x.blocked ? 'error' : 'default' }, () => num(x.blocked)) },
-  { title: () => t('common.time'), key: 'last', width: 165, render: (x) => datetime(x.last, locale.value) },
+  { title: () => t('common.time'), key: 'last', width: 165, render: (x) => h(DateTime, { unix: x.last }) },
 ])
 const rowProps = (x: Group) => ({ style: 'cursor: pointer', onClick: () => emit('ip', x.ip) })
 </script>
@@ -57,7 +57,7 @@ const rowProps = (x: Group) => ({ style: 'cursor: pointer', onClick: () => emit(
             <span>{{ t('stats.hits') }}<b>{{ num(x.hits) }}</b></span>
             <span>{{ t('tr.blocked_n') }}<b :class="{ blocked: x.blocked }">{{ num(x.blocked) }}</b></span>
           </div>
-          <small>{{ datetime(x.last, locale) }}</small>
+          <small><DateTime :unix="x.last" /></small>
         </article>
       </div>
       <n-empty v-if="!loading && !items.length" :description="t('smon.no_matching_requests')" />

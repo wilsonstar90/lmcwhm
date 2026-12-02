@@ -7,6 +7,7 @@ import {
 } from 'naive-ui'
 import PathTags from '../components/PathTags.vue'
 import SchedulePicker from '../components/SchedulePicker.vue'
+import DateTime from '../components/DateTime.vue'
 import RemarkCell from '../components/RemarkCell.vue'
 import { get, post, put, ApiError } from '../api/client'
 import { datetime } from '../format'
@@ -127,7 +128,7 @@ const columns: DataTableColumns<Job> = [
   { title: () => t('cron.type'), key: 'type', width: 200, render: (j) => typeLabel(j) },
   { title: () => t('site.remark'), key: 'remark', minWidth: 140, render: (j) => h(RemarkCell, { value: j.remark, save: (v: string) => put(`/cron/${j.id}/remark`, { remark: v }).then(() => (j.remark = v)) }) },
   { title: () => t('cron.schedule'), key: 'schedule', width: 150, render: (j) => h('code', j.schedule) },
-  { title: () => t('cron.next'), key: 'next', width: 170, render: (j) => (j.enabled && j.next ? datetime(j.next, locale.value) : '—') },
+  { title: () => t('cron.next'), key: 'next', width: 170, render: (j) => (j.enabled && j.next ? h(DateTime, { unix: j.next }) : '—') },
   {
     title: () => t('cron.last'),
     key: 'last',
@@ -136,7 +137,7 @@ const columns: DataTableColumns<Job> = [
       j.running
         ? statusTag('running')
         : j.last
-          ? h(NSpace, { size: 6, align: 'center' }, () => [statusTag(j.last!.status), h('span', { style: 'font-size:12px;opacity:.7' }, datetime(j.last!.started_at, locale.value))])
+          ? h(NSpace, { size: 6, align: 'center' }, () => [statusTag(j.last!.status), h(DateTime, { unix: j.last!.started_at, style: 'font-size:12px;opacity:.7' })])
           : '—',
   },
   { title: () => t('cron.enabled'), key: 'enabled', width: 80, render: (j) => h(NSwitch, { size: 'small', value: j.enabled, 'onUpdate:value': (v: boolean) => toggle(j, v) }) },
@@ -154,7 +155,7 @@ const columns: DataTableColumns<Job> = [
   },
 ]
 const runCols: DataTableColumns<Run> = [
-  { title: () => t('common.time'), key: 'started_at', width: 170, render: (r) => datetime(r.started_at, locale.value) },
+  { title: () => t('common.time'), key: 'started_at', width: 170, render: (r) => h(DateTime, { unix: r.started_at }) },
   { title: () => t('common.status'), key: 'status', width: 100, render: (r) => statusTag(r.status) },
   { title: () => t('cron.duration'), key: 'duration_ms', width: 90, render: (r) => dur(r.duration_ms) },
   { title: () => t('cron.trigger'), key: 'manual', width: 80, render: (r) => (r.manual ? t('cron.manual') : t('cron.auto')) },

@@ -1,6 +1,6 @@
 # lmcwhm 架構與驗證
 
-本文描述 **`v0.29.1` 實際實作**，唔再將早期構想當成現狀。最後一節先係尚未完成嘅方向。
+本文描述 **`v0.29.2` 實際實作**，唔再將早期構想當成現狀。最後一節先係尚未完成嘅方向。
 
 ## 1. 核心決策
 
@@ -128,7 +128,7 @@ deploy/                 install、offline bundle、Linux E2E scripts
 - 檔案表格：修改日期與時間固定分成兩行，上午／下午屬於時間行；共用表格備註提示與檔案逐行操作常駐顯示，可用鍵盤開啟備註編輯及操作。檔案回應未包含有效目錄與項目時，保留目前分頁並允許重試，避免快速重載把空回應寫入目錄狀態。
 - IP 清單狀態：網站監控、安全流量及攔截記錄的 IP 列表共用來源標籤欄。`GET /security/ip-status?ips=...`（亦有 `/sitemonitor/ip-status` alias）每批最多 64 個 IP，額外要求 security 權限；用索引查詢 IP/CIDR 候選並沿用實際防火牆優先次序，過期記錄不參與判定。封鎖標籤直接列出來源名單；多個名單只顯示首個及 +N，其餘可用 hover、鍵盤焦點或手機點按查看；系統防火牆未啟用時標記「封鎖名單」，不聲稱已攔截。IP 清單判定與 WAF／網站按請求攔截分開顯示。
 - 面板終端機日誌：沿用 terminal.open 操作事件，新增認證拒絕、連線結束及啟動失敗事件；斷線後以獨立短時 context 保存結束事件。只記錄用戶、IP、目標及持續時間，唔記錄 shell 輸入輸出。日誌有獨立面板終端機分頁，`/logs/operation?category=terminal` 提供正確分類分頁；SSH 分頁有入口指引。
-- 監控詳情：HTTP 狀態、爬蟲及來源均可開請求／IP 明細，再進入 IP 詳情。狀態查詢的 `days` 係日期數目，安全總覽的 `day` 係往前日數，與 from/to 自訂範圍分開處理。原始請求每站最多讀最後 4 MiB，可能比彙總數據短；空結果會清楚解釋。來源以 hostname 比對，爬蟲沿用統計分類，保留網站權限範圍，請求按 method／status 分組。
+- 監控詳情：路徑原始請求的 IP 亦納入清單狀態批次查詢，顯示同一套來源／+N 標籤；共用 IpGeo 讓完整 IPv6 及地理標籤在欄內換行，避免蓋到相鄰欄位。DateTime 元件供檔案、監控請求／IP 詳情及計劃任務下次／上次執行與歷史記錄共用，固定日期、時間兩行，上午／下午保留在時間行。HTTP 狀態、爬蟲及來源均可開請求／IP 明細，再進入 IP 詳情。狀態查詢的 `days` 係日期數目，安全總覽的 `day` 係往前日數，與 from/to 自訂範圍分開處理。原始請求每站最多讀最後 4 MiB，可能比彙總數據短；空結果會清楚解釋。來源以 hostname 比對，爬蟲沿用統計分類，保留網站權限範圍，請求按 method／status 分組。
 - 日期選擇：安全流量與網站監控共用 DatePeriodPicker，統一今日／昨日／自訂入口；安全保持單日查詢，網站監控保留 2／7／30 日與自訂範圍。PID 欄位預留七位數並保持單行。
 - 網站詳情：SSL 欄名固定單行，統計彈窗有獨立捲軸及固定標題。WordPress 備註集中於警告圖示點開查看；真正載入失敗顯示錯誤及重試按鈕。共用彈窗內容區使用 Naive UI 實際嘅 `.n-card-content` class 限制高度及捲動。
 - PWA：inline 啟動畫面支援 reduced motion；safe-area、標準 viewport、16px 手機輸入字級及約 44px 觸控目標。重新整理只更新 Service Worker，保留 registration 及 Push subscription；首次控制頁面後補存已載入 app assets，API 永不緩存。Login 隨主 bundle 載入，離線重開仍可顯示登入及離線提示。通知／入口重新認證以 sessionStorage 保存安全嘅相對 return path。`sw.js` 使用 `no-cache`，hashed assets 保持 immutable；navigation 遇 5xx 可回到已保存 shell。

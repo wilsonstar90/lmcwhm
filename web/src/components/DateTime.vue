@@ -10,10 +10,10 @@ const time = computed(() => new Intl.DateTimeFormat(locale.value, { timeStyle: '
 </script>
 
 <template>
-  <time class="file-timestamp" :datetime="value.toISOString()" :title="date + ' ' + time"><span class="timestamp-date">{{ date }}</span><span class="timestamp-time">{{ time }}</span></time>
+  <time class="date-time" :datetime="value.toISOString()" :title="date + ' ' + time"><span class="timestamp-date">{{ date }}</span><span class="timestamp-time">{{ time }}</span></time>
 </template>
 
 <style scoped>
-.file-timestamp { display: inline-flex; flex-direction: column; gap: 2px; line-height: 1.4; font-variant-numeric: tabular-nums; vertical-align: top; }
-.file-timestamp > span { display: block; white-space: nowrap; }
+.date-time { display: inline-flex; flex-direction: column; gap: 2px; line-height: 1.4; font-variant-numeric: tabular-nums; vertical-align: top; }
+.date-time > span { display: block; white-space: nowrap; }
 </style>

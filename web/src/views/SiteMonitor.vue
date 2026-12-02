@@ -7,10 +7,11 @@ import {
   NTabPane, NTabs, NTag, type DataTableColumns,
 } from 'naive-ui'
 import { get, ApiError } from '../api/client'
-import { bytes, datetime } from '../format'
+import { bytes } from '../format'
 import { countryName, flag } from '../geo'
 import LineChart from '../components/LineChart.vue'
 import DatePeriodPicker from '../components/DatePeriodPicker.vue'
+import DateTime from '../components/DateTime.vue'
 import IpGeo from '../components/IpGeo.vue'
 import IPStatusTags from '../components/IPStatusTags.vue'
 import { useIPStatuses } from '../composables/useIPStatuses'
@@ -51,7 +52,6 @@ const period = ref<string | number>(initialRange ? 'custom' : days.value)
 const rep = ref<Report | null>(null)
 const live = ref<Live | null>(null)
 const recent = ref<Access[]>([])
-const { statuses: ipStatuses, loading: ipStatusLoading, enabled: showIPStatus } = useIPStatuses(() => [...(rep.value?.top.ip ?? []).map(item => item.key), ...(rep.value?.bots ?? []).map(item => item.ip), ...recent.value.map(item => item.ip)])
 const loading = ref(false)
 const error = ref('')
 const tab = ref('url')
@@ -60,6 +60,7 @@ const selectedPath = ref('')
 const pathDetail = ref<PathDetail | null>(null)
 const pathLoading = ref(false)
 const pathError = ref('')
+const { statuses: ipStatuses, loading: ipStatusLoading, enabled: showIPStatus } = useIPStatuses(() => [...(rep.value?.top.ip ?? []).map(item => item.key), ...(rep.value?.bots ?? []).map(item => item.ip), ...recent.value.map(item => item.ip), ...(selectedPath.value ? pathDetail.value?.requests ?? [] : []).map(item => item.ip)])
 let timer: number | undefined
 const num = (n: number) => n.toLocaleString(locale.value)
 const ms = (n: number) => n > 0 ? `${n.toFixed(1)} ms` : '—'
@@ -227,7 +228,7 @@ const botCols = computed<DataTableColumns<Bot>>(() => [
   { title: () => t('smon.fake_hits'), key: 'fake_hits', width: 110, align: 'right', render: (x) => num(x.fake_hits) },
 ])
 const requestCols = computed<DataTableColumns<Access>>(() => [
-  { title: () => t('common.time'), key: 'time', width: 165, render: (x) => datetime(x.time, locale.value) },
+  { title: () => t('common.time'), key: 'time', width: 165, render: (x) => h(DateTime, { unix: x.time }) },
   { title: () => t('common.ip'), key: 'ip', minWidth: 220, render: (x) => h(IpGeo, { ip: x.ip }) },
   ...(showIPStatus.value ? [{ title: () => t('ip_policy.column'), key: 'ip_policy', minWidth: 220, render: (x: Access) => h(IPStatusTags, { status: ipStatuses.value[x.ip], loading: ipStatusLoading.value }) }] : []),
   { title: () => t('smon.request'), key: 'path', minWidth: 280, ellipsis: { tooltip: true }, render: (x) => `${x.method} ${x.host}${x.path}` },
@@ -250,8 +251,9 @@ const pathSiteCols = computed<DataTableColumns<Top>>(() => [
   { title: () => t('stats.traffic'), key: 'bytes', width: 110, align: 'right', render: (x) => bytes(x.bytes) },
 ])
 const pathRequestCols = computed<DataTableColumns<Access>>(() => [
-  { title: () => t('common.time'), key: 'time', width: 165, render: (x) => datetime(x.time, locale.value) },
-  { title: () => t('common.ip'), key: 'ip', minWidth: 220, render: (x) => h(IpGeo, { ip: x.ip }) },
+  { title: () => t('common.time'), key: 'time', width: 165, render: (x) => h(DateTime, { unix: x.time }) },
+  { title: () => t('common.ip'), key: 'ip', minWidth: 260, render: (x) => h(IpGeo, { ip: x.ip }) },
+  ...(showIPStatus.value ? [{ title: () => t('ip_policy.column'), key: 'ip_policy', minWidth: 220, render: (x: Access) => h(IPStatusTags, { status: ipStatuses.value[x.ip], loading: ipStatusLoading.value }) }] : []),
   { title: () => t('smon.path_site'), key: 'site', minWidth: 280, render: (x) => siteTypeLabel(x.site) },
   { title: () => t('smon.request'), key: 'path', minWidth: 280, ellipsis: { tooltip: true }, render: (x) => `${x.method} ${x.host}${x.path}` },
   { title: () => t('common.status'), key: 'status', width: 100, render: (x) => h(NTag, { size: 'small', type: x.status >= 500 ? 'error' : x.status >= 400 ? 'warning' : 'success' }, () => x.status) },
@@ -328,7 +330,7 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
           <n-empty v-if="!pathDetail.sites.length" :description="t('smon.no_data')" />
           <h3>{{ t('smon.path_requests') }}</h3>
           <n-data-table
-            size="small" :columns="pathRequestCols" :data="pathDetail.requests" :scroll-x="1250"
+            size="small" :columns="pathRequestCols" :data="pathDetail.requests" :scroll-x="1540"
             :row-props="(x: Access) => ({ style: 'cursor:pointer', onClick: () => openPathIP(x.ip) })"
           />
           <n-empty v-if="!pathDetail.requests.length" :description="t('smon.path_no_raw')" />

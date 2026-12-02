@@ -16,7 +16,7 @@ import type { FileEntry } from '../../api/types'
 import { bytes } from '../../format'
 import FilesExtras from '../FilesExtras.vue'
 import FileIcon from './FileIcon.vue'
-import FileTimestamp from './FileTimestamp.vue'
+import DateTime from '../DateTime.vue'
 import RemarkCell from '../RemarkCell.vue'
 import { Icon, icon } from '../icons'
 import {
@@ -579,7 +579,7 @@ const columns = computed<DataTableColumns<FileEntry>>(() => [
   },
   { title: () => `${t('files.mode')} / ${t('files.owner')}`, key: 'mode', width: 120, render: (e) => `${e.mode.padStart(3, '0')}/${e.owner}` },
   { title: () => t('files.size'), key: 'size', width: 100, sorter: (a, b) => a.size - b.size, render: sizeCell },
-  { title: () => t('files.mtime'), key: 'mtime', width: 160, sorter: (a, b) => a.mtime - b.mtime, render: (e) => h(FileTimestamp, { unix: e.mtime }) },
+  { title: () => t('files.mtime'), key: 'mtime', width: 160, sorter: (a, b) => a.mtime - b.mtime, render: (e) => h(DateTime, { unix: e.mtime, class: 'file-timestamp' }) },
   { title: () => t('fm.remark'), key: 'remark', minWidth: 160, render: remarkCell },
   {
     title: () => t('common.actions'),
@@ -837,7 +837,7 @@ onBeforeUnmount(cancelPress)
           <n-checkbox v-if="selecting" :aria-label="t('fm.select_name', { name: e.name })" :checked="selected.includes(e.path)" @update:checked="(v: boolean) => selected = v ? [...selected, e.path] : selected.filter((p) => p !== e.path)" />
           <button type="button" class="file-open" :aria-label="t('fm.open_name', { name: e.name })" @click="selecting ? toggleSelection(e) : open(e)">
             <FileIcon :name="e.name" :dir="e.is_dir" :size="30" />
-            <span class="file-copy"><span class="file-name">{{ e.name }}</span><span class="file-meta"><span>{{ e.is_dir ? t('fm.folder') : bytes(e.size) }}</span><FileTimestamp :unix="e.mtime" /></span></span>
+            <span class="file-copy"><span class="file-name">{{ e.name }}</span><span class="file-meta"><span>{{ e.is_dir ? t('fm.folder') : bytes(e.size) }}</span><DateTime :unix="e.mtime" class="file-timestamp" /></span></span>
           </button>
           <n-dropdown :options="fileActions(e)" scrollable content-style="max-height: calc(100dvh - 32px)" trigger="click" placement="bottom-end" @select="(k: string) => actOne(k, e)"><n-button quaternary class="file-more" :aria-label="t('fm.actions_name', { name: e.name })"><Icon name="more" :size="20" /></n-button></n-dropdown>
         </div>
@@ -912,7 +912,7 @@ onBeforeUnmount(cancelPress)
             <template v-if="!propOne.is_dir">{{ bytes(propOne.size) }} ({{ propOne.size.toLocaleString() }} B)</template>
             <component :is="() => sizeCell(propOne!)" v-else />
           </dd>
-          <dt>{{ t('files.mtime') }}</dt><dd><FileTimestamp :unix="propOne.mtime" /></dd>
+          <dt>{{ t('files.mtime') }}</dt><dd><DateTime :unix="propOne.mtime" class="file-timestamp" /></dd>
           <dt>{{ t('fm.remark') }}</dt><dd>{{ propOne.remark || autoText(propOne) || '—' }}</dd>
         </dl>
         <dl v-else class="props">
