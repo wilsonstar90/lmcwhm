@@ -64,3 +64,33 @@ func TestMCPEndpointMigrationAndBinding(t *testing.T) {
 		t.Fatalf("unknown client accepted: %v", err)
 	}
 }
+
+func TestChatGPTTokenCreateAndUpdate(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "panel.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	box, err := secrets.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sv, err := New(st, box)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	tk, _, err := sv.Create(ctx, Input{Name: "desktop", Scope: mcp.ScopeRead, Client: mcp.ClientChatGPT})
+	if err != nil || tk.Client != mcp.ClientChatGPT {
+		t.Fatalf("create ChatGPT: %v", err)
+	}
+	legacy := mcp.ClientCodex
+	if _, err := sv.Update(ctx, tk.ID, UpdateInput{Client: &legacy}); err != nil {
+		t.Fatal(err)
+	}
+	chatgpt := mcp.ClientChatGPT
+	if updated, err := sv.Update(ctx, tk.ID, UpdateInput{Client: &chatgpt}); err != nil || updated.Client != chatgpt {
+		t.Fatalf("update ChatGPT: %v", err)
+	}
+}

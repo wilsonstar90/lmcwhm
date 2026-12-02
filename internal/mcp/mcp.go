@@ -25,11 +25,12 @@ const (
 	ClientKimi     = "kimi"
 	ClientDeepSeek = "deepseek"
 	ClientClaude   = "claude"
-	ClientCodex    = "codex"
+	ClientCodex    = "codex" // Legacy restriction retained for existing tokens.
+	ClientChatGPT  = "chatgpt"
 )
 
 var scopeRank = map[string]int{ScopeRead: 1, ScopeOperate: 2, ScopeAdmin: 3}
-var clients = map[string]bool{ClientAny: true, ClientKimi: true, ClientDeepSeek: true, ClientClaude: true, ClientCodex: true}
+var clients = map[string]bool{ClientAny: true, ClientKimi: true, ClientDeepSeek: true, ClientClaude: true, ClientCodex: true, ClientChatGPT: true}
 
 // ValidScope reports a known scope.
 func ValidScope(s string) bool { return scopeRank[s] > 0 }
@@ -277,7 +278,13 @@ func (s *Server) handleOne(ctx context.Context, c Caller, raw []byte) []byte {
 }
 
 func clientMatches(want, identity string) bool {
-	return strings.Contains(strings.ToLower(identity), want)
+	identity = strings.ToLower(identity)
+	// ChatGPT desktop shares a local MCP host with Codex CLI/IDE. Keep old
+	// codex-only restrictions unchanged; new ChatGPT tokens accept both names.
+	if want == ClientChatGPT {
+		return strings.Contains(identity, ClientChatGPT) || strings.Contains(identity, ClientCodex)
+	}
+	return strings.Contains(identity, want)
 }
 
 func (s *Server) checkClient(c Caller, req request) *rpcError {

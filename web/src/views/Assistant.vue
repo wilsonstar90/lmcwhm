@@ -11,6 +11,7 @@ import {
 import { get, post, put, ApiError } from '../api/client'
 import { datetime } from '../format'
 import { Icon } from '../components/icons'
+import { agentOptions, clientPrompt, connectionTroubleshooting, connectionURL, promptOptions, type PromptClient } from '../lib/mcp'
 
 interface Step { tool: string; input: string; error?: string }
 interface Turn { role: 'user' | 'assistant'; text: string; steps?: Step[] }
@@ -83,7 +84,7 @@ const tokens = ref<Token[]>([])
 const tf = ref<{ name: string; scope: string; client: string; ips: string[]; ttl_days: number } | null>(null)
 const selectedToken = ref<Token | null>(null)
 const selectedSecret = ref('')
-const promptClient = ref<'kimi' | 'deepseek' | 'claude' | 'codex'>('kimi')
+const promptClient = ref<PromptClient>('chatgpt')
 const editingToken = ref<{ token: Token; value: number | null } | null>(null)
 async function loadMCP() {
   info.value = await get<Info>('/mcp/info')
@@ -95,7 +96,7 @@ async function createToken() {
     const r = await post<{ token: Token; secret: string }>('/tokens', tf.value)
     selectedToken.value = r.token
     selectedSecret.value = r.secret
-    promptClient.value = r.token.client === 'any' ? 'kimi' : r.token.client as typeof promptClient.value
+    promptClient.value = r.token.client === 'any' ? 'chatgpt' : r.token.client as PromptClient
     tf.value = null
     await loadMCP()
   } catch (e) {
@@ -105,10 +106,11 @@ async function createToken() {
 async function openToken(tk: Token) {
   selectedToken.value = tk
   selectedSecret.value = ''
-  promptClient.value = tk.client === 'any' ? 'kimi' : tk.client as typeof promptClient.value
+  promptClient.value = tk.client === 'any' ? 'chatgpt' : tk.client as PromptClient
   if (tk.recoverable) {
     try {
-      selectedSecret.value = (await get<{ secret: string }>(`/tokens/${tk.id}/secret`)).secret
+      const result = await get<{ secret: string }>(`/tokens/${tk.id}/secret`)
+      if (selectedToken.value?.id === tk.id) selectedSecret.value = result.secret
     } catch (e) {
       fail(e)
     }
@@ -136,37 +138,35 @@ async function saveTokenSettings() {
     })
     editingToken.value = null
     await loadMCP()
-    if (selectedToken.value) promptClient.value = selectedToken.value.client === 'any' ? 'kimi' : selectedToken.value.client as typeof promptClient.value
   } catch (e) {
     fail(e)
   }
 }
-const panelURL = computed(() => `${info.value?.tls ? 'https' : 'http'}://${location.hostname}:${info.value?.port ?? location.port}/mcp/${selectedToken.value?.mcp_id || '{uuid}'}`)
+// MCP clients use the public HTTPS host on port 443, without the panel port.
+const panelURL = computed(() => connectionURL(location.origin, selectedToken.value?.mcp_id || '{uuid}'))
 const sshCmd = computed(() => `ssh root@${location.hostname} lmcwhm mcp --stdio`)
+const promptClientOptions = computed(() => promptOptions(selectedToken.value?.client ?? 'any'))
+watch(() => selectedToken.value?.client, () => {
+  if (!promptClientOptions.value.some(x => x.value === promptClient.value)) {
+    promptClient.value = (promptClientOptions.value[0]?.value ?? 'chatgpt') as PromptClient
+  }
+})
 function tokenPrompt() {
   const tk = selectedToken.value
-  if (!tk) return ''
-  const client = {
-    kimi: `Kimi Code: add this to mcp.json, then start a new session and check /mcp:\n${JSON.stringify({ mcpServers: { lmcwhm: { url: panelURL.value, bearerTokenEnvVar: 'LMCWHM_TOKEN' } } }, null, 2)}`,
-    deepseek: `DeepSeek: configure an MCP client that supports Streamable HTTP with the exact MCP URL and API token above, then list tools and call server_overview to verify.`,
-    claude: `Claude Code: run this command, then check with claude mcp list:\nclaude mcp add --transport http lmcwhm ${panelURL.value} --header "Authorization: Bearer $LMCWHM_TOKEN"`,
-    codex: `Codex: add this to ~/.codex/config.toml, then check with codex mcp list:\n[mcp_servers.lmcwhm]\nurl = "${panelURL.value}"\nbearer_token_env_var = "LMCWHM_TOKEN"`,
-  }[promptClient.value]
+  if (!tk || !promptClientOptions.value.some(x => x.value === promptClient.value)) return ''
+  const client = clientPrompt(promptClient.value, panelURL.value)
   const scope = {
     read: 'This token has read scope only: query information but never create, modify, delete, restart, run shell commands or make any other state change.',
     operate: 'This token has operate scope: normal website, Docker, database, security and backup operations are allowed, but panel administration and root shell are not. Confirm high-impact actions first.',
     admin: 'This token has admin scope: it can change panel administration and run root shell commands. Before every modification, deletion, update, restart or high-impact action, explain the impact and obtain confirmation.',
   }[tk.scope]
-  return `Configure and connect lmcwhm MCP for the token named ${tk.name}.\n\nMCP URL: ${panelURL.value}\nAPI token: ${selectedSecret.value || '(this legacy token is not recoverable; create a replacement token)'}\n\nSet LMCWHM_TOKEN to the API token in the environment used to start the AI client, and never commit it to Git.\n\n${client}\n\n${scope}\n\nHTTPS access goes through Cloudflare. Keep the Cloudflare proxy and TLS verification enabled. For 403, check WAF, Bot Fight Mode, Cloudflare Access and source IP restrictions. For 520/522/524, check the origin, Cloudflare's connection to the panel port and proxy timeouts. Use background tasks for long operations and get_task for progress; do not disable security rules. Finally, list tools and call server_overview to verify.`
+  return `Configure and connect lmcwhm MCP using ${promptClient.value === 'codex' ? 'Codex CLI' : agentOptions.find(x => x.value === promptClient.value)?.label} for the token named ${tk.name}.\n\nMCP URL: ${panelURL.value}\nAPI token: ${selectedSecret.value || '(this legacy token is not recoverable; create a replacement token)'}\n\nFor local clients that support it, set LMCWHM_TOKEN in the environment used to start the actual AI client/host process. Never commit the token to Git or print it in logs. A token name is only a label; the allowed Agent is ${tk.client}.\n\n${client}\n\n${scope}\n\n${connectionTroubleshooting}`
 }
-const agentOptions = [
-  { label: 'Kimi', value: 'kimi' },
-  { label: 'DeepSeek', value: 'deepseek' },
-  { label: 'Claude', value: 'claude' },
-  { label: 'Codex', value: 'codex' },
-]
-const promptClientOptions = computed(() => selectedToken.value?.client === 'any' ? agentOptions : agentOptions.filter((x) => x.value === selectedToken.value?.client))
 const clientOptions = computed(() => [{ label: t('ai.clients.any'), value: 'any' }, ...agentOptions])
+const editClientOptions = computed(() => [
+  ...clientOptions.value,
+  ...(tokens.value.some(x => x.id === editingToken.value?.token.id && x.client === 'codex') ? [{ label: 'Codex (legacy)', value: 'codex' }] : []),
+])
 const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => msg.success(t('common.copied')))
 const scopeType = (s: string) => (s === 'admin' ? 'error' : s === 'operate' ? 'warning' : 'success')
 const expired = (tk: Token) => tk.expires_at > 0 && tk.expires_at <= Date.now() / 1000
@@ -181,7 +181,7 @@ const tokenCols = computed<DataTableColumns<Token>>(() => [
   {
     title: () => t('common.actions'), key: 'a', width: 360, render: (x) => h(NSpace, { size: 4 }, () => [
       h(NButton, { size: 'tiny', type: 'primary', onClick: () => openToken(x) }, () => t('ai.token_prompt')),
-      h(NButton, { size: 'tiny', onClick: () => editingToken.value = { token: x, value: x.expires_at ? x.expires_at * 1000 : null } }, () => t('common.edit')),
+      h(NButton, { size: 'tiny', onClick: () => editingToken.value = { token: { ...x }, value: x.expires_at ? x.expires_at * 1000 : null } }, () => t('common.edit')),
       h(NButton, { size: 'tiny', type: x.disabled ? 'success' : 'warning', onClick: () => setDisabled(x, !x.disabled) }, () => t(`ai.${x.disabled ? 'resume' : 'pause'}`)),
       h(NPopconfirm, { onPositiveClick: () => delToken(x) }, { trigger: () => h(NButton, { size: 'tiny', type: 'error', quaternary: true }, () => t('ai.revoke')), default: () => t('ai.revoke_confirm') }),
     ]),
@@ -243,7 +243,7 @@ onMounted(() => {
         <HintLabel :text="t('ai.connect_ssh')">SSH</HintLabel>
         <n-code :code="sshCmd" language="bash" word-wrap />
         <n-space style="margin-top: 12px">
-          <n-button type="primary" @click="tf = { name: 'Kimi / DeepSeek / Claude / Codex', scope: 'read', client: 'any', ips: [], ttl_days: 90 }">{{ t('ai.new_token') }}</n-button>
+          <n-button type="primary" @click="tf = { name: 'Kimi / DeepSeek / Claude / ChatGPT', scope: 'read', client: 'any', ips: [], ttl_days: 90 }">{{ t('ai.new_token') }}</n-button>
           <n-button tag="a" href="/api/v1/mcp/skill">{{ t('ai.download_skill') }}</n-button>
         </n-space>
       </n-card>
@@ -290,10 +290,10 @@ onMounted(() => {
         <n-button size="small" style="margin-top: 8px" :disabled="!selectedSecret" @click="copy(selectedSecret)">{{ t('ai.copy_token') }}</n-button>
       </template>
       <h4>{{ t('ai.connection_prompt') }}</h4>
-      <n-select v-model:value="promptClient" :options="promptClientOptions" style="width: 180px" />
+      <n-select v-model:value="promptClient" data-testid="mcp-prompt-client" :options="promptClientOptions" :disabled="selectedToken.client !== 'any'" :aria-label="t('ai.connection_prompt')" style="width: 180px" />
       <pre style="margin: 12px 0 0; padding: 12px; max-height: 420px; overflow: auto; white-space: pre-wrap; word-break: break-word; background: rgba(128, 128, 128, .12); border-radius: 6px">{{ tokenPrompt() }}</pre>
       <HintLabel :text="t('ai.cloudflare_hint')">Cloudflare</HintLabel>
-      <n-button type="primary" style="margin-top: 12px" @click="copy(tokenPrompt())">{{ t('ai.copy_prompt') }}</n-button>
+      <n-button type="primary" style="margin-top: 12px" :disabled="!selectedSecret || !tokenPrompt()" @click="copy(tokenPrompt())">{{ t('ai.copy_prompt') }}</n-button>
     </n-card>
   </n-modal>
   <n-modal :show="!!editingToken" @update:show="(v: boolean) => !v && (editingToken = null)">
@@ -301,7 +301,7 @@ onMounted(() => {
       <n-form label-placement="top" @submit.prevent="saveTokenSettings">
         <n-form-item>
           <template #label><HintLabel :text="t('ai.client_hint')">{{ t('ai.client') }}</HintLabel></template>
-          <n-select v-model:value="editingToken.token.client" :options="clientOptions" />
+          <n-select v-model:value="editingToken.token.client" :options="editClientOptions" />
         </n-form-item>
         <n-form-item :label="t('ai.expiry_date')" :feedback="t('ai.expiry_never')">
           <n-date-picker v-model:value="editingToken.value" type="datetime" clearable style="width: 100%" />

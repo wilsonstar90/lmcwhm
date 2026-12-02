@@ -1786,7 +1786,7 @@
     "prompt_waf": "Review the recent WAF events: which are real attacks and which look like false positives? Propose rule exclusions per site.",
     "connect_title": "Connect an AI client (MCP)",
     "connect_ssh": "Over SSH (no token, uses your SSH login; recommended):",
-    "connect_clients": "Kimi Code, Claude Code and Codex are supported. Open a token to retrieve it and get a connection prompt tailored to its scope.",
+    "connect_clients": "Kimi Code, Claude Code and ChatGPT desktop are supported. DeepSeek requires a compatible MCP host. Restricted tokens show only their allowed agent; Any agent tokens let you choose the connection prompt.",
     "copy_prompt": "Copy connection prompt",
     "token_prompt": "Token / Prompt",
     "full_token": "Full token",
@@ -1803,19 +1803,12 @@
       "paused": "Paused",
       "expired": "Expired"
     },
-    "prompt_intro": "Configure and connect lmcwhm MCP for the token named {name}. Set LMCWHM_TOKEN in the environment used to start the AI client (use the full token above), and never commit it to Git.",
-    "client_prompts": {
-      "kimi": "Kimi Code: add this to mcp.json, then start a new session and check /mcp:\n{\n  \"mcpServers\": {\n    \"lmcwhm\": {\n      \"url\": \"{url}\",\n      \"bearerTokenEnvVar\": \"LMCWHM_TOKEN\"\n    }\n  }\n}",
-      "claude": "Claude Code: run this command, then check with claude mcp list:\nclaude mcp add --transport http lmcwhm {url} --header \"Authorization: Bearer $LMCWHM_TOKEN\"",
-      "codex": "Codex: add this to ~/.codex/config.toml, then check with codex mcp list:\n[mcp_servers.lmcwhm]\nurl = \"{url}\"\nbearer_token_env_var = \"LMCWHM_TOKEN\""
-    },
     "scope_prompts": {
       "read": "This token has read scope only: query information but never create, modify, delete, restart, run shell commands or make any other state change.",
       "operate": "This token has operate scope: normal website, Docker, database, security and backup operations are allowed, but panel administration and root shell are not. Confirm high-impact actions first.",
       "admin": "This token has admin scope: it can change panel administration and run root shell commands. Before every modification, deletion, update, restart or high-impact action, explain the impact and obtain confirmation."
     },
-    "cloudflare_prompt": "HTTPS access goes through Cloudflare. Keep the Cloudflare proxy and TLS verification enabled. For 403, check WAF, Bot Fight Mode, Cloudflare Access and source IP restrictions. For 520/522/524, check the origin, Cloudflare's connection to the panel port and proxy timeouts. Use background tasks for long operations and get_task for progress; do not disable security rules. Finally, list tools and call server_overview to verify.",
-    "cloudflare_hint": "HTTPS uses Cloudflare: if connection fails, check WAF/Bot/Access, source IP restrictions, origin and proxy timeouts. Do not disable TLS or security rules.",
+    "cloudflare_hint": "If Cloudflare is in use, keep proxy and TLS verification enabled. Check token/UUID pairing and 404, Agent identity, WAF/Access for 403, or origin/timeouts for 520/522/524. Use public HTTPS 443 with no explicit port and forward /mcp/ to the panel; Access does not support port numbers in URLs.",
     "new_token": "New API token",
     "download_skill": "Download Claude Code skill",
     "tokens": "API tokens",
@@ -1825,13 +1818,14 @@
     "description": "Description",
     "scope": "Scope",
     "client": "AI agent",
-    "client_hint": "Allow only the selected AI agent to use this token's MCP endpoint.",
+    "client_hint": "Agent filtering uses self-reported MCP clientInfo / User-Agent; it is a compatibility check, not verified client identity. Bearer token, scope, expiry and IP rules still control access.",
     "clients": {
       "any": "Any agent",
       "kimi": "Kimi",
       "deepseek": "DeepSeek",
       "claude": "Claude",
-      "codex": "Codex"
+      "codex": "Codex (legacy)",
+      "chatgpt": "ChatGPT"
     },
     "scopes": {
       "read": "Read",

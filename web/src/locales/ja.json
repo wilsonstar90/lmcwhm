@@ -1786,7 +1786,7 @@
     "prompt_waf": "最近の WAF イベントを確認：本当の攻撃と誤検知を見分け、サイトごとの除外ルールを提案してください。",
     "connect_title": "AI クライアントを接続（MCP）",
     "connect_ssh": "SSH 経由（トークン不要・SSH ログインを使用。推奨）：",
-    "connect_clients": "Kimi Code、Claude Code、Codex に対応。各 Token を開くと、完全な Token と権限に応じた接続 Prompt を取得できます。",
+    "connect_clients": "Kimi Code、Claude Code、ChatGPT デスクトップに対応。DeepSeek は互換 MCP クライアントが必要です。制限付き Token は指定 Agent のみ表示し、すべての Agent の Token は接続 Prompt を選択できます。",
     "copy_prompt": "接続 Prompt をコピー",
     "token_prompt": "Token / Prompt",
     "full_token": "完全な Token",
@@ -1803,19 +1803,12 @@
       "paused": "停止中",
       "expired": "期限切れ"
     },
-    "prompt_intro": "lmcwhm MCP を Token「{name}」で設定して接続してください。AI クライアントを起動する環境に LMCWHM_TOKEN（上記の完全な Token）を設定し、Git にコミットしないでください。",
-    "client_prompts": {
-      "kimi": "Kimi Code：mcp.json に次を追加し、新しい session で /mcp を確認：\n{\n  \"mcpServers\": {\n    \"lmcwhm\": {\n      \"url\": \"{url}\",\n      \"bearerTokenEnvVar\": \"LMCWHM_TOKEN\"\n    }\n  }\n}",
-      "claude": "Claude Code：次のコマンドを実行し、claude mcp list で確認：\nclaude mcp add --transport http lmcwhm {url} --header \"Authorization: Bearer $LMCWHM_TOKEN\"",
-      "codex": "Codex：~/.codex/config.toml に次を追加し、codex mcp list で確認：\n[mcp_servers.lmcwhm]\nurl = \"{url}\"\nbearer_token_env_var = \"LMCWHM_TOKEN\""
-    },
     "scope_prompts": {
       "read": "この Token は read 権限のみです。参照以外の作成、変更、削除、再起動、shell、その他の状態変更は行わないでください。",
       "operate": "この Token は operate 権限です。通常のサイト、Docker、データベース、セキュリティ、バックアップ操作は可能ですが、パネル管理と root shell は不可です。影響の大きい操作前に確認してください。",
       "admin": "この Token は admin 権限です。パネル管理と root shell が可能です。変更、削除、更新、再起動、影響の大きい操作の前に、必ず影響を説明して確認を得てください。"
     },
-    "cloudflare_prompt": "HTTPS アクセスは Cloudflare 経由です。Cloudflare proxy と TLS 検証を有効に保ってください。403 の場合は WAF、Bot Fight Mode、Cloudflare Access、送信元 IP 制限を確認し、520／522／524 の場合は origin、パネルポートへの接続、proxy timeout を確認してください。長時間処理はバックグラウンド task と get_task を使用し、セキュリティ規則を無効にしないでください。最後にツールを一覧表示し、server_overview で検証してください。",
-    "cloudflare_hint": "HTTPS は Cloudflare 経由：接続できない場合は WAF／Bot／Access、送信元 IP 制限、origin、proxy timeout を確認。TLS やセキュリティ規則は無効にしないでください。",
+    "cloudflare_hint": "Cloudflare 使用時は proxy と TLS 検証を維持。404 は Token／UUID、Agent の一致を確認。403 は WAF／Access、520／522／524 は origin と timeout を確認。MCP URL はポート番号なしの HTTPS 443 を使い、/mcp/ をパネルへ転送します。Access は URL のポート番号に非対応。",
     "new_token": "API トークン作成",
     "download_skill": "Claude Code スキルをダウンロード",
     "tokens": "API トークン",
@@ -1825,13 +1818,14 @@
     "description": "説明",
     "scope": "権限",
     "client": "AI エージェント",
-    "client_hint": "選択した AI エージェントのみがこの Token の MCP URL を使用できます。",
+    "client_hint": "Agent フィルターは MCP clientInfo／User-Agent の自己申告による互換性確認であり、検証済みの身元ではありません。アクセスは Bearer Token、権限、有効期限、IP 規則で制御します。",
     "clients": {
       "any": "すべての Agent",
       "kimi": "Kimi",
       "deepseek": "DeepSeek",
       "claude": "Claude",
-      "codex": "Codex"
+      "codex": "Codex (legacy)",
+      "chatgpt": "ChatGPT"
     },
     "scopes": {
       "read": "読み取り",

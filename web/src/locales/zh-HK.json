@@ -1786,7 +1786,7 @@
     "prompt_waf": "檢查最近 WAF 事件：邊啲係真攻擊、邊啲似誤殺？建議每個網站要排除邊啲規則。",
     "connect_title": "連接 AI 客戶端（MCP）",
     "connect_ssh": "經 SSH（唔使 token，用你嘅 SSH 登入；建議）：",
-    "connect_clients": "支援 Kimi Code、Claude Code 及 Codex。建立 Token 後，喺該 Token 入面取得完整 Token 同對應權限嘅連線 Prompt。",
+    "connect_clients": "支援 Kimi Code、Claude Code 同 ChatGPT 桌面版；DeepSeek 需要兼容嘅 MCP 客戶端。指定 Agent 嘅 Token 只顯示該 Agent；任何 Agent 嘅 Token 可以選擇連線 Prompt。",
     "copy_prompt": "複製連線 Prompt",
     "token_prompt": "Token / Prompt",
     "full_token": "完整 Token",
@@ -1803,19 +1803,12 @@
       "paused": "已暫停",
       "expired": "已到期"
     },
-    "prompt_intro": "請幫我配置並連接 lmcwhm MCP，Token 名稱：{name}。先喺啟動 AI 客戶端嘅環境設定 LMCWHM_TOKEN（使用上方完整 Token），唔好將 Token 提交去 Git。",
-    "client_prompts": {
-      "kimi": "Kimi Code：喺 mcp.json 加入以下設定，然後開新 session 並用 /mcp 檢查：\n{\n  \"mcpServers\": {\n    \"lmcwhm\": {\n      \"url\": \"{url}\",\n      \"bearerTokenEnvVar\": \"LMCWHM_TOKEN\"\n    }\n  }\n}",
-      "claude": "Claude Code：執行以下命令，再用 claude mcp list 檢查：\nclaude mcp add --transport http lmcwhm {url} --header \"Authorization: Bearer $LMCWHM_TOKEN\"",
-      "codex": "Codex：喺 ~/.codex/config.toml 加入以下設定，再用 codex mcp list 檢查：\n[mcp_servers.lmcwhm]\nurl = \"{url}\"\nbearer_token_env_var = \"LMCWHM_TOKEN\""
-    },
     "scope_prompts": {
       "read": "呢個 Token 只有 read 權限：只可以查詢，唔好執行任何新增、修改、刪除、重啟、shell 或其他狀態變更操作。",
       "operate": "呢個 Token 有 operate 權限：可以執行一般網站、Docker、資料庫、安全及備份操作，但唔可以修改面板管理設定或使用 root shell。高風險操作前要先確認。",
       "admin": "呢個 Token 有 admin 權限：可以修改面板管理設定及使用 root shell。每次修改、刪除、更新、重啟或高風險操作前，都要先說明影響並取得確認。"
     },
-    "cloudflare_prompt": "HTTPS 連線會經 Cloudflare。請保留 Cloudflare proxy 同 TLS 驗證；如遇到 403，檢查 WAF、Bot Fight Mode、Cloudflare Access 同來源 IP 限制；如遇到 520／522／524，檢查 origin、Cloudflare 到面板端口嘅連線同 proxy timeout。長時間操作要使用背景 task，再用 get_task 查進度，唔好關閉安全規則。完成後列出工具並調用 server_overview 驗證。",
-    "cloudflare_hint": "HTTPS 經 Cloudflare：如果連線失敗，請檢查 WAF／Bot／Access、來源 IP 限制、origin 及 proxy timeout；唔需要關閉 TLS 或安全規則。",
+    "cloudflare_hint": "如使用 Cloudflare，保持 proxy 同 TLS 驗證啟用。404 檢查 Token／UUID 配對，另檢查 Agent 身份；403 檢查 WAF／Access；520／522／524 檢查 origin 同 timeout。MCP 網址統一用 HTTPS 443、唔附端口，並將 /mcp/ 轉發至面板；Access 唔支援網址帶端口。",
     "new_token": "新增 API Token",
     "download_skill": "下載 Claude Code Skill",
     "tokens": "API Token",
@@ -1825,13 +1818,14 @@
     "description": "說明",
     "scope": "權限",
     "client": "AI Agent",
-    "client_hint": "只允許指定 AI Agent 使用呢個 Token 嘅 MCP 網址。",
+    "client_hint": "Agent 篩選依賴 MCP clientInfo／User-Agent 自報身份，只屬兼容檢查，唔係已驗證身份；存取仍由 Bearer Token、權限、到期日同 IP 規則控制。",
     "clients": {
       "any": "任何 Agent",
       "kimi": "Kimi",
       "deepseek": "DeepSeek",
       "claude": "Claude",
-      "codex": "Codex"
+      "codex": "Codex (legacy)",
+      "chatgpt": "ChatGPT"
     },
     "scopes": {
       "read": "唯讀",

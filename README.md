@@ -23,7 +23,7 @@
 
 呢個係**單機管理面板**：子用戶只係操作員，唔係 cPanel tenant；目前冇 Reseller、套餐或多機 Agent。
 
-MCP 支援 Streamable HTTP 及 SSH stdio，常用專用工具加 `list_api_endpoints` / `call_api` 可控制全部 JSON REST 功能；每個 Token 有獨立 UUID URL，可只允許 Kimi／DeepSeek／Claude／Codex，介面可複製包含實際 URL 及 Token 嘅連線 Prompt。詳見 [MCP 設定教學](docs/MCP.md)。
+MCP 支援 Streamable HTTP 及 SSH stdio，常用專用工具加 `list_api_endpoints` / `call_api` 可控制全部 JSON REST 功能；每個 Token 有獨立 UUID URL，可只允許 Kimi／DeepSeek／Claude／ChatGPT（兼容舊 Codex Token），介面可複製包含實際 URL 及 Token 嘅連線 Prompt。詳見 [MCP 設定教學](docs/MCP.md)。
 
 ## 系統需求
 
