@@ -34,7 +34,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci && npm run build
         working-directory: web
-      - run: npx playwright install --with-deps chromium && npm run test:ui
+      - run: npx playwright install --with-deps chromium webkit && npm run test:ui
         working-directory: web
 
   installer:

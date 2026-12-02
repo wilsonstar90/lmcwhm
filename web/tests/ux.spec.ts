@@ -24,6 +24,9 @@ for (const route of routes) test('page fits and renders: '+route, async ({page})
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width + 1)
 })
 
+test.describe('sign-in transport', () => {
+  // Playwright cannot intercept requests handled by a Service Worker.
+  test.use({ serviceWorkers: 'block' })
 test('login submits once and labels support keyboard/autofill', async ({page}) => {
   let signedIn = false, count = 0
   await page.route('**/api/v1/auth/me', route => route.fulfill({status:signedIn?200:401,json:signedIn?{user,csrf:'fixture'}:{code:'auth.no_session'}}))
@@ -34,6 +37,8 @@ test('login submits once and labels support keyboard/autofill', async ({page}) =
   await page.getByRole('button',{name:'Sign in',exact:true}).click()
   await expect(page.locator('#main-content')).toBeVisible()
   expect(count).toBe(1)
+})
+
 })
 
 test('viewport changes preserve an in-progress settings form', async ({page}) => {
@@ -96,8 +101,8 @@ test('PWA refresh preserves registration and push subscription', async ({page}) 
   })
   await page.goto('/files')
   await page.getByRole('button',{name:'Refresh app',exact:true}).click()
-  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('review.updated'))).toBe('yes')
-  expect(await page.evaluate(()=>localStorage.getItem('review.unregistered'))).toBeNull()
+  // A successful refresh destroys the old JS context; retry in the new page.
+  await expect.poll(()=>page.evaluate(()=>[localStorage.getItem('review.updated'),localStorage.getItem('review.unregistered')]).catch(()=>[])).toEqual(['yes',null])
 })
 
 test('file upload stays on screen and sends the selected file', async ({page},info) => {

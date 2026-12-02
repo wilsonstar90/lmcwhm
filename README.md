@@ -120,11 +120,11 @@ cd web && npm run build
 for f in deploy/*.sh; do bash -n "$f"; done
 ```
 
-前端跨裝置回歸（含 iPhone 14 Pro Max 及 iPad mini 直／橫向；使用 synthetic API，唔連正式 Server）：
+前端跨裝置回歸（Chromium + WebKit；含 iPhone 14 Pro Max 及 iPad mini 直／橫向；使用 synthetic API，唔連正式 Server）：
 
 ```bash
 cd web
-npx playwright install chromium
+npx playwright install chromium webkit
 npm run build && npm run test:ui
 ```
 

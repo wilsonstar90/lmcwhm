@@ -27,7 +27,7 @@ jobs:
         run: make web linux VERSION=${{ github.ref_name }}
       - name: Browser UX regression checks
         working-directory: web
-        run: npx playwright install --with-deps chromium && npm run test:ui
+        run: npx playwright install --with-deps chromium webkit && npm run test:ui
       - name: Checksums
         run: cd bin && sha256sum lmcwhm-linux-* > SHA256SUMS
       - name: Install cosign

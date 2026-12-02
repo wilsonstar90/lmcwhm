@@ -486,7 +486,9 @@ pass "files: chunked upload, zip-slip blocked, 7z / rar, recycle bin; terminal n
 
 # ---------- M4: monitor, cron, log center, IP geolocation ----------
 api GET '/monitor/series?range=15m' | python3 -c "import sys,json; p=json.load(sys.stdin)['items']; assert len(p)>=2 and 0<=p[-1]['cpu']<=100 and p[-1]['mem']>0, p[-3:]" || fail "monitor samples"
-api GET '/monitor/processes?n=5' | python3 -c "import sys,json; assert any(p['name']=='lmcwhm' for p in json.load(sys.stdin)['items'])" || fail "process list"
+# The endpoint merges the top 5 CPU and top 5 RSS processes. A busy CI host
+# need not rank the panel itself in either list.
+api GET '/monitor/processes?n=5' | python3 -c "import sys,json; p=json.load(sys.stdin)['items']; assert 0<len(p)<=10 and len({x['pid'] for x in p})==len(p) and any(x['name'] for x in p) and all(x['pid']>0 and x['cpu']>=0 and x['rss']>=0 for x in p) and [x['cpu'] for x in p]==sorted([x['cpu'] for x in p],reverse=True)" || fail "process list"
 api GET /monitor/services | python3 -c "import sys,json; d=json.load(sys.stdin); assert d['docker'] and any(s['name']=='lmcwhm-haproxy' for s in d['items'])" || fail "services"
 JID="$(api POST /cron '{"name":"ci","type":"shell","schedule":"@yearly","command":"echo cron-ok; exit 4"}' | jget "['id']")"
 api POST "/cron/$JID/run" >/dev/null
