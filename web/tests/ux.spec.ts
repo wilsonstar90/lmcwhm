@@ -409,8 +409,8 @@ test('website SSL heading fits on one line in every language', async ({page}) =>
 
 })
 
-async function openWebsiteFixture(page: import('@playwright/test').Page) {
-  await page.route('**/api/v1/sites',route=>route.fulfill({json:{items:[reviewSite]}}))
+async function openWebsiteFixture(page: import('@playwright/test').Page,site=reviewSite) {
+  await page.route('**/api/v1/sites',route=>route.fulfill({json:{items:[site]}}))
   await page.goto('/website')
   await expect(page.locator('#boot')).toHaveCount(0)
 }
@@ -428,6 +428,58 @@ async function openWordpressFixture(page: import('@playwright/test').Page) {
 
 test.describe('website popup transport',()=>{
   test.use({serviceWorkers:'block'})
+  test('settings section dropdown and its options stay inside the modal and viewport',async({page})=>{
+    const size=page.viewportSize()!
+    await page.setViewportSize({width:Math.min(size.width,744),height:size.height})
+    await openWebsiteFixture(page,{...reviewSite,domain:'a-long-website-name-for-mobile-settings.review.example.test'})
+    await page.locator('.website-table .ops a').filter({hasText:/^Settings$/}).click()
+    const modal=page.locator('.win'),select=modal.locator('.menu-select')
+    await expect(select).toBeVisible()
+    // Measure both rectangles in the same frame after the modal scales in.
+    await expect.poll(()=>select.evaluate(el=>{const control=el.getBoundingClientRect(),box=el.closest('.win')!.getBoundingClientRect();return control.left>=box.left+8&&control.right<=box.right-8})).toBeTruthy()
+    await select.click()
+    const menu=page.locator('.n-base-select-menu')
+    await expect(menu).toBeVisible()
+    await expect(menu.locator('.n-scrollbar-rail__scrollbar')).toBeVisible()
+    await expect.poll(async()=>{const b=await menu.boundingBox();return !!b&&b.x>=0&&b.x+b.width<=page.viewportSize()!.width+1&&b.y>=0&&b.y+b.height<=page.viewportSize()!.height+1}).toBeTruthy()
+    await menu.locator('.n-virtual-list').evaluate(el=>{el.scrollTop=el.scrollHeight})
+    await menu.locator('.n-base-select-option__content').filter({hasText:/^Other$/}).click()
+    await expect(select).toContainText('Other')
+    await expect(modal.locator('.pane')).toContainText('WordPress')
+    await select.locator('.n-base-selection').focus()
+    await page.keyboard.press('Enter')
+    await expect(menu).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    expect(await modal.locator('.body').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+    await modal.locator('.n-card-header__close').click()
+    await expect(modal).toHaveCount(0)
+  })
+  test('settings chooser preserves the selected section and unsaved edits across rotation',async({page})=>{
+    let mutations=0
+    page.on('request',req=>{if(req.method()!=='GET'&&req.url().includes('/api/v1/sites'))mutations++})
+    await page.setViewportSize({width:430,height:932})
+    await openWebsiteFixture(page)
+    await page.locator('.website-table .ops a').filter({hasText:/^Settings$/}).click()
+    const modal=page.locator('.win')
+    await modal.locator('.menu-select').click()
+    await page.locator('.n-base-select-option__content').filter({hasText:/^Index files$/}).click()
+    const draft=modal.locator('.pane textarea')
+    await draft.fill('draft-index.php\nindex.html')
+    await modal.locator('.menu-select').click()
+    await expect(page.locator('.n-base-select-menu')).toBeVisible()
+    for(const [width,height] of [[932,430],[744,1133],[1133,744],[320,568],[767,680],[768,680]]){
+      await page.setViewportSize({width,height})
+      if(width<768)await expect(modal.locator('.menu-select')).toContainText('Index files')
+      else await expect(modal.locator('.menu button.on')).toHaveText('Index files')
+      await expect(draft).toHaveValue('draft-index.php\nindex.html')
+      await expect(modal.locator('.n-card-header__close')).toBeInViewport()
+      await expect.poll(async()=>{const b=await modal.boundingBox();return !!b&&b.x>=0&&b.x+b.width<=width+1&&b.y>=0&&b.y+b.height<=height+1}).toBeTruthy()
+      expect(await modal.locator('.body').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+    }
+    await expect(page.locator('.n-base-select-menu:visible')).toHaveCount(0)
+    expect(mutations).toBe(0)
+  })
   test('WordPress fallback notes use one icon and expand on demand',async({page})=>{
     let mutations=0
     page.on('request',req=>{if(req.method()==='POST'&&req.url().includes('/wordpress'))mutations++})
