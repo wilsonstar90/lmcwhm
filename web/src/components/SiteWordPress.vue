@@ -2,11 +2,12 @@
 import { computed, h, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  NAlert, NButton, NDataTable, NDescriptions, NDescriptionsItem, NForm, NFormItem, NInput, NPopconfirm, NSelect, NSpace, NSpin, NSwitch,
+  NAlert, NButton, NDataTable, NDescriptions, NDescriptionsItem, NForm, NFormItem, NInput, NPopover, NPopconfirm, NSelect, NSpace, NSpin, NSwitch,
   NTag, useMessage, type DataTableColumns,
 } from 'naive-ui'
 import { get, post, ApiError } from '../api/client'
 import type { InstalledApp, Site } from '../api/types'
+import { Icon } from './icons'
 
 interface Plugin { name: string; title: string; status: string; version: string; update: string; update_version: string }
 interface Info { version: string; site_url: string; core_updates: string[]; plugins: Plugin[]; themes: Plugin[]; file_edit: boolean; debug: boolean; admins: string[]; warnings: string[] }
@@ -20,28 +21,29 @@ const isWP = ref<boolean | null>(null)
 const info = ref<Info | null>(null)
 const loading = ref(false)
 const engines = ref<InstalledApp[]>([])
+const loadError = ref('')
 
 async function load() {
   isWP.value = null
   info.value = null
-  const list = (await get<{ items: { site_id: number }[] }>('/wordpress')).items
-  isWP.value = list.some((x) => x.site_id === props.site.id)
-  if (isWP.value) {
-    loading.value = true
-    try {
-      info.value = await get<Info>(`/wordpress/${props.site.id}`)
-    } catch (e) {
-      fail(e)
-    } finally {
-      loading.value = false
+  loadError.value = ''
+  loading.value = true
+  try {
+    const list = (await get<{ items: { site_id: number }[] }>('/wordpress')).items
+    isWP.value = list.some((x) => x.site_id === props.site.id)
+    if (isWP.value) info.value = await get<Info>(`/wordpress/${props.site.id}`)
+    else {
+      engines.value = (await get<{ items: InstalledApp[] }>('/apps')).items.filter((a) => a.app === 'mysql' || a.app === 'mariadb')
+      if (engines.value.length && !form.value.db_app_id) form.value.db_app_id = engines.value[0].id
     }
-  } else {
-    engines.value = (await get<{ items: InstalledApp[] }>('/apps')).items.filter((a) => a.app === 'mysql' || a.app === 'mariadb')
-    if (engines.value.length && !form.value.db_app_id) form.value.db_app_id = engines.value[0].id
+  } catch (e) {
+    loadError.value = e instanceof ApiError ? e.text : String(e)
+  } finally {
+    loading.value = false
   }
 }
-onMounted(() => load().catch(fail))
-watch(() => props.site.id, () => load().catch(fail))
+onMounted(load)
+watch(() => props.site.id, load)
 
 const wpLocale = () => ({ 'zh-HK': 'zh_HK', 'zh-TW': 'zh_TW', 'zh-CN': 'zh_CN', ja: 'ja', en: 'en_US' })[locale.value] ?? 'en_US'
 const genPass = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'[b % 56]).join('')
@@ -92,8 +94,9 @@ const updates = computed(() => (info.value ? info.value.plugins.filter((p) => p.
 </script>
 
 <template>
-  <n-spin :show="isWP === null || loading">
-    <template v-if="isWP === false">
+  <n-spin :show="loading" class="wordpress-panel">
+    <n-alert v-if="loadError" type="error" class="wordpress-load-error"><p>{{ loadError }}</p><n-button size="small" @click="load">{{ t('common.refresh') }}</n-button></n-alert>
+    <template v-else-if="isWP === false">
       <HintLabel :text="t('wp.install_intro')">WordPress</HintLabel>
       <n-alert v-if="!engines.length" type="warning" :show-icon="false">{{ t('wp.need_mysql') }}</n-alert>
       <n-form v-else label-placement="left" label-width="140">
@@ -107,7 +110,10 @@ const updates = computed(() => (info.value ? info.value.plugins.filter((p) => p.
       </n-form>
     </template>
     <template v-else-if="info">
-      <n-alert v-for="warning in info.warnings" :key="warning" type="warning" :show-icon="false" style="margin-bottom: 12px">{{ t(`wp.${warning}`) }}</n-alert>
+      <n-popover v-if="info.warnings?.length" trigger="click" placement="bottom-start" style="max-width: min(480px, calc(100vw - 32px))">
+        <template #trigger><n-button quaternary circle class="wordpress-warning" :aria-label="t('wp.warning_details', { n: info.warnings.length })"><Icon name="warning" :size="20" /></n-button></template>
+        <ul class="wordpress-warning-notes"><li v-for="warning in info.warnings" :key="warning">{{ t(`wp.${warning}`) }}</li></ul>
+      </n-popover>
       <n-descriptions :column="2" label-placement="left" bordered size="small">
         <n-descriptions-item :label="t('wp.version')">
           {{ info.version }} <n-tag v-if="info.core_updates.length" size="small" type="warning">→ {{ info.core_updates[0] }}</n-tag>
@@ -140,3 +146,10 @@ const updates = computed(() => (info.value ? info.value.plugins.filter((p) => p.
     </template>
   </n-spin>
 </template>
+
+<style scoped>
+.wordpress-warning { width: 44px; height: 44px; margin-bottom: 8px; color: var(--lm-warning); }
+.wordpress-warning-notes { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.wordpress-warning-notes li + li { margin-top: 8px; }
+.wordpress-load-error p { margin: 0 0 8px; overflow-wrap: anywhere; }
+</style>

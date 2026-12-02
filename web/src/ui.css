@@ -187,7 +187,7 @@ button:focus-visible,
   flex: none;
 }
 
-.n-modal .n-card__content {
+.n-modal .n-card-content {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -340,7 +340,7 @@ pre,
 .skip-link { position: fixed; z-index: 9999; top: 8px; left: 8px; transform: translateY(-160%); padding: 12px 18px; border-radius: 8px; background: var(--lm-surface); color: var(--lm-primary); box-shadow: var(--lm-shadow); }
 .skip-link:focus { transform: none; }
 :is(.mobile-ui, .tablet-ui) :is(.n-input, .n-select, .n-input-number, .n-date-picker, .n-time-picker) { max-width: 100%; min-width: 0; }
-:is(.mobile-ui, .tablet-ui) .n-card > :is(.n-card-header, .n-card__content, .n-card__footer) { min-width: 0; }
+:is(.mobile-ui, .tablet-ui) .n-card > :is(.n-card-header, .n-card-content, .n-card__footer) { min-width: 0; }
 :is(.mobile-ui, .tablet-ui) .n-space > div { max-width: 100%; min-width: 0; }
 :is(.mobile-ui, .tablet-ui) :is(input, textarea, select) { font-size: 16px; }
 :is(.mobile-ui, .tablet-ui) .n-checkbox { min-height: 44px; align-items: center; }
@@ -348,7 +348,7 @@ pre,
 .mobile-ui .n-card-header { gap: 8px; flex-wrap: wrap; }
 .mobile-ui :is(.n-modal:not(.win), .n-dialog) { max-width: calc(100vw - 24px); }
 .mobile-ui .n-dialog__action { flex-wrap: wrap; gap: 8px; }
-.n-card__content { overflow-wrap: anywhere; }
+.n-card-content { overflow-wrap: anywhere; }
 
 /* Drawers keep their title and actions reachable in standalone iOS. */
 .n-drawer .n-drawer-header { padding-top: max(20px, env(safe-area-inset-top)); }
@@ -361,3 +361,5 @@ pre,
 :is(.mobile-ui, .tablet-ui) .n-modal .n-card-header { padding-right: 64px; }
 :is(.mobile-ui, .tablet-ui) .n-modal .n-card-header__close { width: 44px; height: 44px; top: 12px; right: 12px; }
 :is(.mobile-ui, .tablet-ui) .n-dialog__close { width: 44px; height: 44px; }
+
+.n-data-table .pid-cell { white-space: nowrap; font-variant-numeric: tabular-nums; }

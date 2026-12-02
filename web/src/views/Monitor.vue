@@ -60,7 +60,7 @@ const rate = (v: number) => `${bytes(v)}/s`
 const last = computed(() => points.value[points.value.length - 1])
 
 const procCols: DataTableColumns<Proc> = [
-  { title: 'PID', key: 'pid', width: 80 },
+  { title: 'PID', key: 'pid', width: 100, className: 'pid-cell' },
   { title: () => t('monitor.process'), key: 'name', width: 160 },
   { title: () => t('common.user'), key: 'user', width: 100 },
   { title: 'CPU', key: 'cpu', width: 90, render: (p) => pct(p.cpu), sorter: (a, b) => a.cpu - b.cpu },

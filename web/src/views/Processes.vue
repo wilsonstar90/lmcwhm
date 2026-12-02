@@ -70,7 +70,7 @@ const cols = computed<DataTableColumns<Proc>>(() => [
   { title: () => t('common.status'), key: 'state', width: 130, render: (p) => h(NTag, { size: 'small', type: stateType(p) }, () => `${p.state || '—'} ${p.sub_state ? '· ' + p.sub_state : ''}`) },
   { title: () => t('proc.name'), key: 'name', render: (p) => h('div', [h('b', p.name), p.remark ? h('div', { style: 'font-size:12px;opacity:.65' }, p.remark) : null]) },
   { title: () => t('proc.command'), key: 'command', ellipsis: { tooltip: true }, render: (p) => h('code', p.command.split('\n')[0]) },
-  { title: 'PID', key: 'pid', width: 80, render: (p) => p.pid || '—' },
+  { title: 'PID', key: 'pid', width: 100, className: 'pid-cell', render: (p) => p.pid || '—' },
   { title: () => t('home.memory'), key: 'mem_bytes', width: 100, render: (p) => (p.mem_bytes ? bytes(p.mem_bytes) : '—') },
   { title: () => t('proc.restarts'), key: 'restarts', width: 90 },
   { title: () => t('proc.since'), key: 'since', width: 170, render: (p) => (p.since ? datetime(p.since, locale.value) : '—') },

@@ -1,6 +1,6 @@
 # lmcwhm 架構與驗證
 
-本文描述 **`v0.29.0` 實際實作**，唔再將早期構想當成現狀。最後一節先係尚未完成嘅方向。
+本文描述 **`v0.29.1` 實際實作**，唔再將早期構想當成現狀。最後一節先係尚未完成嘅方向。
 
 ## 1. 核心決策
 
@@ -122,8 +122,15 @@ deploy/                 install、offline bundle、Linux E2E scripts
 - Browser：HttpOnly + SameSite=Strict session、非 GET CSRF、bcrypt、TOTP、按 IP 登入鎖定。
 - PWA Push：iOS/iPadOS 16.4+ 加入主畫面後可用 Web Push。App Push 係 alert channel，裝置訂閱獨立於 login session，logout 唔會撤銷。每個 PWA installation 有穩定 client ID；browser 更換 push endpoint 時沿用原本 device ID，通知渠道唔使重新選擇。Service Worker 以 event ID／通知時間保留 10 分鐘去重記錄，避免同一訊息重複顯示。VAPID private key、endpoint 同裝置 keys 加密保存，可逐部裝置撤銷及測試。VAPID subject 使用 ACME email 或 HTTPS 面板網域，避免 `.local` contact 被 push service 拒絕。通知包含已記錄 event ID，點擊後以 `/alerts?event=<ID>` 開啟詳情；需要登入時會保留 redirect，登入後返回原記錄。
 - 告警記錄同時顯示喺告警中心及消息盒子，每筆可開詳情。面板 process 啟動／重啟及 listener rebuild 以 `panel_restart` 寫入歷史，唔會強制發送通知。
-- Responsive shell：`Layout.vue` 使用同一個持續掛載嘅 router-view；按 CSS viewport 選擇 Desktop（≥1024px sidebar）、Tablet（768–1023px；iPad mini 等短邊 ≥600px 嘅 touch tablet 在橫向亦保留快捷導航）及 Mobile（<768px drawer）。旋轉、split-screen 或 PWA 視窗 resize 唔會清空未儲存表單。Tablet 快捷導航同主選單共用權限及隱藏設定。保留 Naive UI，色彩、間距、焦點及狀態按 Nuxt UI 設計原則統一；新版本唔依賴 Nuxt framework 或 Nuxt UI runtime。
+- Responsive shell：`Layout.vue` 使用同一個持續掛載嘅 router-view；按 CSS viewport 選擇 Desktop（≥1024px sidebar）、Tablet（768–1023px；iPad mini 等短邊 ≥600px 嘅 touch tablet 在橫向亦保留快捷導航）及 Mobile（<768px drawer）。旋轉、split-screen 或 PWA 視窗 resize 唔會清空未儲存表單。Tablet 快捷導航同主選單共用權限及隱藏設定。Desktop 側欄以獨立 NScrollbar 常駐顯示溢出捲軸，帳戶列固定底部，手機完整選單亦使用受高度限制嘅捲動區，頂欄選單與 Logo 預留焦點外框間距。保留 Naive UI，色彩、間距、焦點及狀態按 Nuxt UI 設計原則統一；新版本唔依賴 Nuxt framework 或 Nuxt UI runtime。
 - 安全頁按總覽、網絡、入侵防護及檢查分組；狀態卡只顯示於總覽，預設核心四項及需要注意嘅狀態，可展開全部。詳情側欄支援長文字換行、手機上下標籤及獨立捲動；事件列表提供可鍵盤操作嘅詳情按鈕。消息盒子窄屏採橫向分頁，元件手機 CSS 有獨立範圍，避免影響編輯器。更新確認框有密碼標籤及空值／重複提交保護，進度日誌可捲動，旋轉或切換 breakpoint 唔會關閉。
+- 檔案編輯器：新偏好預設跟隨面板；明亮／黑暗／自動設定控制視窗、工具列、目錄樹、篩選輸入、分頁、CodeMirror 及狀態列。編輯器內 Naive UI 使用獨立主題 provider，避免面板深色配編輯器明亮時出現淺色檔名；保留已有 v2 主題選擇。
+- 檔案表格：修改日期與時間固定分成兩行，上午／下午屬於時間行；共用表格備註提示與檔案逐行操作常駐顯示，可用鍵盤開啟備註編輯及操作。檔案回應未包含有效目錄與項目時，保留目前分頁並允許重試，避免快速重載把空回應寫入目錄狀態。
+- IP 清單狀態：網站監控、安全流量及攔截記錄的 IP 列表共用來源標籤欄。`GET /security/ip-status?ips=...`（亦有 `/sitemonitor/ip-status` alias）每批最多 64 個 IP，額外要求 security 權限；用索引查詢 IP/CIDR 候選並沿用實際防火牆優先次序，過期記錄不參與判定。封鎖標籤直接列出來源名單；多個名單只顯示首個及 +N，其餘可用 hover、鍵盤焦點或手機點按查看；系統防火牆未啟用時標記「封鎖名單」，不聲稱已攔截。IP 清單判定與 WAF／網站按請求攔截分開顯示。
+- 面板終端機日誌：沿用 terminal.open 操作事件，新增認證拒絕、連線結束及啟動失敗事件；斷線後以獨立短時 context 保存結束事件。只記錄用戶、IP、目標及持續時間，唔記錄 shell 輸入輸出。日誌有獨立面板終端機分頁，`/logs/operation?category=terminal` 提供正確分類分頁；SSH 分頁有入口指引。
+- 監控詳情：HTTP 狀態、爬蟲及來源均可開請求／IP 明細，再進入 IP 詳情。狀態查詢的 `days` 係日期數目，安全總覽的 `day` 係往前日數，與 from/to 自訂範圍分開處理。原始請求每站最多讀最後 4 MiB，可能比彙總數據短；空結果會清楚解釋。來源以 hostname 比對，爬蟲沿用統計分類，保留網站權限範圍，請求按 method／status 分組。
+- 日期選擇：安全流量與網站監控共用 DatePeriodPicker，統一今日／昨日／自訂入口；安全保持單日查詢，網站監控保留 2／7／30 日與自訂範圍。PID 欄位預留七位數並保持單行。
+- 網站詳情：SSL 欄名固定單行，統計彈窗有獨立捲軸及固定標題。WordPress 備註集中於警告圖示點開查看；真正載入失敗顯示錯誤及重試按鈕。共用彈窗內容區使用 Naive UI 實際嘅 `.n-card-content` class 限制高度及捲動。
 - PWA：inline 啟動畫面支援 reduced motion；safe-area、標準 viewport、16px 手機輸入字級及約 44px 觸控目標。重新整理只更新 Service Worker，保留 registration 及 Push subscription；首次控制頁面後補存已載入 app assets，API 永不緩存。Login 隨主 bundle 載入，離線重開仍可顯示登入及離線提示。通知／入口重新認證以 sessionStorage 保存安全嘅相對 return path。`sw.js` 使用 `no-cache`，hashed assets 保持 immutable；navigation 遇 5xx 可回到已保存 shell。
 - 面板設定集中系統、SSH、告警規則及通知渠道。`SettingsSystem`／`SettingsSSH` 共用原有 Toolbox API；告警中心與面板設定共用 `Alerts.vue`，設定分頁只隱藏歷史。工具箱保留進程、連線、磁碟及清理，舊 system／SSH 連結會轉到面板設定。
 - 時區警告按目前 UTC offset 比較，唔會將相同 offset 誤報為不一致；`Etc/GMT` 會額外提示 POSIX 符號係反向，例如 `Etc/GMT+8` 實際係 UTC−8。手機主題、語言及面板維護由頂欄帳戶側欄提供；更新／修復／重啟直接列出，確認框在側欄關閉後開啟，進度跨 breakpoint 保持掛載，消息 badge 會顯示運行中工作及未讀更新失敗；打開告警分頁後，同一次失敗會標記已讀。TaskModal 可縮小到消息盒子，背景工作唔會取消，並可由運行中列表重新開啟即時日誌；手機頂欄亦會顯示目前面板版本。

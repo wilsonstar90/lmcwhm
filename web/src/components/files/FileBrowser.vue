@@ -13,9 +13,10 @@ import {
 } from 'naive-ui'
 import { get, post, put, ApiError } from '../../api/client'
 import type { FileEntry } from '../../api/types'
-import { bytes, datetime } from '../../format'
+import { bytes } from '../../format'
 import FilesExtras from '../FilesExtras.vue'
 import FileIcon from './FileIcon.vue'
+import FileTimestamp from './FileTimestamp.vue'
 import RemarkCell from '../RemarkCell.vue'
 import { Icon, icon } from '../icons'
 import {
@@ -24,7 +25,7 @@ import {
 
 const props = defineProps<{ path: string }>()
 const emit = defineEmits<{ path: [p: string]; trash: [] }>()
-const { t, te, locale } = useI18n()
+const { t, te } = useI18n()
 const router = useRouter()
 const msg = useMessage()
 const fail = (e: unknown) => msg.error(e instanceof ApiError ? e.text : String(e))
@@ -63,6 +64,8 @@ async function load(dir = cwd.value, push = true) {
   loading.value = true
   try {
     const r = await get<{ path: string; items: FileEntry[] }>(`/files/list?path=${encodeURIComponent(dir)}`)
+    // A cancelled response body can be empty during page reloads.
+    if (typeof r.path !== 'string' || !r.path.startsWith('/') || !Array.isArray(r.items)) throw new ApiError(0, 'common.network')
     if (push && r.path !== cwd.value) history.value.push(cwd.value)
     cwd.value = r.path
     items.value = r.items
@@ -576,7 +579,7 @@ const columns = computed<DataTableColumns<FileEntry>>(() => [
   },
   { title: () => `${t('files.mode')} / ${t('files.owner')}`, key: 'mode', width: 120, render: (e) => `${e.mode.padStart(3, '0')}/${e.owner}` },
   { title: () => t('files.size'), key: 'size', width: 100, sorter: (a, b) => a.size - b.size, render: sizeCell },
-  { title: () => t('files.mtime'), key: 'mtime', width: 160, sorter: (a, b) => a.mtime - b.mtime, render: (e) => datetime(e.mtime, locale.value) },
+  { title: () => t('files.mtime'), key: 'mtime', width: 160, sorter: (a, b) => a.mtime - b.mtime, render: (e) => h(FileTimestamp, { unix: e.mtime }) },
   { title: () => t('fm.remark'), key: 'remark', minWidth: 160, render: remarkCell },
   {
     title: () => t('common.actions'),
@@ -585,9 +588,9 @@ const columns = computed<DataTableColumns<FileEntry>>(() => [
     align: 'right',
     render: (e) =>
       h('div', { class: 'ops' }, [
-        ...rowOps(e).map(([k, label]) => h('a', { onClick: (ev: MouseEvent) => (ev.stopPropagation(), k === 'copy' || k === 'cut' || k === 'delete' || k === 'compress' || k === 'props' ? actOne(k, e) : act(k, e)) }, label)),
+        ...rowOps(e).map(([k, label]) => h('button', { type: 'button', onClick: (ev: MouseEvent) => (ev.stopPropagation(), k === 'copy' || k === 'cut' || k === 'delete' || k === 'compress' || k === 'props' ? actOne(k, e) : act(k, e)) }, label)),
         h(NDropdown, { options: moreOps(e), trigger: 'click', onSelect: (k: string) => (k === 'compress' ? actOne(k, e) : act(k, e)) }, () =>
-          h('a', { class: 'more', onClick: (ev: MouseEvent) => ev.stopPropagation() }, [t('fm.more'), h(Icon, { name: 'chevron', class: 'caret' })])),
+          h('button', { type: 'button', class: 'more', onClick: (ev: MouseEvent) => ev.stopPropagation() }, [t('fm.more'), h(Icon, { name: 'chevron', class: 'caret' })])),
       ]),
   },
 ])
@@ -834,7 +837,7 @@ onBeforeUnmount(cancelPress)
           <n-checkbox v-if="selecting" :aria-label="t('fm.select_name', { name: e.name })" :checked="selected.includes(e.path)" @update:checked="(v: boolean) => selected = v ? [...selected, e.path] : selected.filter((p) => p !== e.path)" />
           <button type="button" class="file-open" :aria-label="t('fm.open_name', { name: e.name })" @click="selecting ? toggleSelection(e) : open(e)">
             <FileIcon :name="e.name" :dir="e.is_dir" :size="30" />
-            <span class="file-copy"><span class="file-name">{{ e.name }}</span><span class="file-meta">{{ e.is_dir ? t('fm.folder') : bytes(e.size) }} · {{ datetime(e.mtime, locale) }}</span></span>
+            <span class="file-copy"><span class="file-name">{{ e.name }}</span><span class="file-meta"><span>{{ e.is_dir ? t('fm.folder') : bytes(e.size) }}</span><FileTimestamp :unix="e.mtime" /></span></span>
           </button>
           <n-dropdown :options="fileActions(e)" scrollable content-style="max-height: calc(100dvh - 32px)" trigger="click" placement="bottom-end" @select="(k: string) => actOne(k, e)"><n-button quaternary class="file-more" :aria-label="t('fm.actions_name', { name: e.name })"><Icon name="more" :size="20" /></n-button></n-dropdown>
         </div>
@@ -909,7 +912,7 @@ onBeforeUnmount(cancelPress)
             <template v-if="!propOne.is_dir">{{ bytes(propOne.size) }} ({{ propOne.size.toLocaleString() }} B)</template>
             <component :is="() => sizeCell(propOne!)" v-else />
           </dd>
-          <dt>{{ t('files.mtime') }}</dt><dd>{{ datetime(propOne.mtime, locale) }}</dd>
+          <dt>{{ t('files.mtime') }}</dt><dd><FileTimestamp :unix="propOne.mtime" /></dd>
           <dt>{{ t('fm.remark') }}</dt><dd>{{ propOne.remark || autoText(propOne) || '—' }}</dd>
         </dl>
         <dl v-else class="props">
@@ -1062,7 +1065,7 @@ ul.conflicts {
 .file-open > :first-child { flex: none; }
 .file-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .file-name { font-size: 15px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
-.file-meta { color: var(--lm-text-muted); font-size: 12px; line-height: 1.4; }
+.file-meta { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px; color: var(--lm-text-muted); font-size: 12px; line-height: 1.4; }
 .file-more { flex: none; width: 44px; min-height: 44px; padding: 0; }
 .file-empty { margin: auto; padding: 32px 16px; text-align: center; color: var(--lm-text-muted); }
 .file-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; border: 0; background: transparent; gap: 8px; }
@@ -1088,19 +1091,9 @@ ul.conflicts {
   justify-content: flex-end;
   gap: 8px;
   white-space: nowrap;
-  visibility: hidden;
 }
-.list :deep(tr:hover .ops),
-.list :deep(tr:focus-within .ops),
-.list :deep(.row-on .ops) {
-  visibility: visible;
-}
-@media (hover: none) {
-  .list :deep(.ops) {
-    visibility: visible;
-  }
-}
-.list :deep(.ops a),
+.list :deep(.ops button) { border: 0; padding: 2px 0; background: transparent; font: inherit; }
+.list :deep(.ops button),
 .calc,
 .tamper,
 .list :deep(.calc),

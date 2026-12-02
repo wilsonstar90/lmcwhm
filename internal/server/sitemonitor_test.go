@@ -37,3 +37,28 @@ func TestSiteMonitorRange(t *testing.T) {
 		}
 	}
 }
+
+func TestRequestActivityDayCountAndOffset(t *testing.T) {
+	loc := time.FixedZone("HKT", 8*60*60)
+	s := &Server{Deps: Deps{Stats: sitestats.New(nil, "", loc)}}
+	now := time.Now().In(loc)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	cases := []struct {
+		query    string
+		from, to time.Time
+	}{
+		{"?days=1", today, now},
+		{"?days=7", today.AddDate(0, 0, -6), now},
+		{"?days=30", today.AddDate(0, 0, -29), now},
+		{"?day=0", today, today.AddDate(0, 0, 1)},
+		{"?day=1", today.AddDate(0, 0, -1), today},
+		{"?from=" + today.AddDate(0, 0, -2).Format("2006-01-02") + "&to=" + today.Format("2006-01-02"), today.AddDate(0, 0, -2), today.AddDate(0, 0, 1)},
+	}
+	for _, tc := range cases {
+		r := httptest.NewRequest("GET", "/sitemonitor/activity"+tc.query, nil)
+		from, to, err := s.requestActivityRange(r, now)
+		if err != nil || !from.Equal(tc.from) || !to.Equal(tc.to) {
+			t.Fatalf("%s: got %v..%v err=%v; want %v..%v", tc.query, from, to, err, tc.from, tc.to)
+		}
+	}
+}

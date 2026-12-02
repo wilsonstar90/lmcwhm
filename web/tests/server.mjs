@@ -11,6 +11,7 @@ http.createServer(async (req, res) => {
     let body = fixtures[api] ?? empty, status = 200
     if (api === '/auth/me' || api === '/auth/login') body = { user, csrf: 'synthetic-csrf' }
     if (api === '/files/list') body = { path: url.searchParams.get('path') || '/www/wwwroot', items: fileItems(url.searchParams.get('path') || '/www/wwwroot') }
+    if (api === '/security/ip-status') body = {items:Object.fromEntries((url.searchParams.get('ips')||'').split(',').filter(Boolean).map(ip=>[ip,{status:'none',reason:'',firewall_enabled:false,matches:[]}]))}
     if (api === '/files/stat') { status = 404; body = { code: 'files.not_found' } }
     if (api === '/files/read') body = { content: '<?php\necho "Review fixture";\n' }
     if (api === '/files/upload') { let size = Number(url.searchParams.get('offset')); for await (const chunk of req) size += chunk.length; body = { size } }

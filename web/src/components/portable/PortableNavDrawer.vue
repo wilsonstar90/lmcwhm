@@ -10,8 +10,8 @@ const session = useSession()
 </script>
 
 <template>
-  <n-drawer id="panel-navigation" :show="show" placement="left" :width="width" @update:show="(v: boolean) => !v && emit('close')">
-    <n-drawer-content :title="session.alias" body-content-style="padding: 0;" class="portable-menu" closable @close="emit('close')">
+  <n-drawer :aria-label="session.alias" id="panel-navigation" :show="show" placement="left" :width="width" @update:show="(v: boolean) => !v && emit('close')">
+    <n-drawer-content :title="session.alias" :native-scrollbar="false" :scrollbar-props="{ trigger: 'none' }" body-content-style="padding: 0;" class="portable-menu" closable @close="emit('close')">
       <div class="drawer-brand">
         <div><BrandLogo /><span v-if="session.version" class="version">{{ session.version }}</span></div>
       </div>

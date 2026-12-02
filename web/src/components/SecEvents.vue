@@ -9,6 +9,8 @@ import { NButton, NDataTable, NDatePicker, NDropdown, NInput, NRadioButton, NRad
 import { get, patch, post, ApiError } from '../api/client'
 import { datetime } from '../format'
 import IpGeo from './IpGeo.vue'
+import IPStatusTags from './IPStatusTags.vue'
+import { useIPStatuses } from '../composables/useIPStatuses'
 import DetailDrawer, { type DetailRow } from './DetailDrawer.vue'
 import IpActivity from './IpActivity.vue'
 
@@ -28,6 +30,7 @@ const msg = useMessage()
 const fail = (e: unknown) => msg.error(e instanceof ApiError ? e.text : String(e))
 
 const items = ref<SecEvent[]>([])
+const { statuses: ipStatuses, loading: ipStatusLoading, enabled: showIPStatus } = useIPStatuses(() => items.value.map(item => item.ip))
 const total = ref(0)
 const counts = ref<{ sources: Record<string, number>; actions: Record<string, number>; top_ips: { ip: string; hits: number }[]; oldest: number }>({ sources: {}, actions: {}, top_ips: [], oldest: 0 })
 const loading = ref(false)
@@ -157,6 +160,7 @@ const columns = computed<DataTableColumns<SecEvent>>(() => [
   { title: () => t('common.detail'), key: 'detail', width: 80, fixed: 'left', render: (e) => h(NButton, { size: 'small', quaternary: true, 'aria-label': `${t('common.detail')} ${e.method} ${e.host}`, onClick: (event: MouseEvent) => { event.stopPropagation(); detail.value = e } }, () => t('common.detail')) },
   { title: () => t('common.time'), key: 'time', width: 165, render: (e) => (e.time ? datetime(e.time, locale.value) : '') },
   { title: () => t('common.ip'), key: 'ip', width: 250, render: (e) => h(IpGeo, { ip: e.ip }) },
+  ...(showIPStatus.value ? [{ title: () => t('ip_policy.column'), key: 'ip_policy', minWidth: 220, render: (e: SecEvent) => h(IPStatusTags, { status: ipStatuses.value[e.ip], loading: ipStatusLoading.value }) }] : []),
   { title: () => t('evt.request'), key: 'uri', minWidth: 260, ellipsis: { tooltip: true }, render: (e) => `${e.host} ${e.method} ${e.uri}` },
   { title: () => t('evt.action'), key: 'action', width: 100, render: (e) => h(NTag, { size: 'small', type: actType(e.action) }, () => `${t(`evt.actions.${e.action}`)}${e.status ? ' ' + e.status : ''}`) },
   {
@@ -226,7 +230,7 @@ const detailRows = computed<DetailRow[]>(() => {
     </template>
   </div>
   <n-data-table
-    remote size="small" :columns="columns" :data="items" :loading="loading" :scroll-x="1200"
+    remote size="small" :columns="columns" :data="items" :loading="loading" :scroll-x="1420"
     :pagination="{ page, pageSize, itemCount: total, showSizePicker: true, pageSizes: [50, 100, 200], prefix: () => t('evt.total', { n: total.toLocaleString() }) }"
     :row-props="(e: SecEvent) => ({ style: 'cursor: pointer', onClick: () => (detail = e) })"
     @update:page="(p: number) => { page = p; load() }"

@@ -37,7 +37,9 @@
     "refresh_failed": "更新できません。接続を確認して再試行してください。",
     "account": "アカウントと設定",
     "maintenance": "パネルのメンテナンス",
-    "shortcuts": "クイックナビゲーション"
+    "shortcuts": "クイックナビゲーション",
+    "date_period": "期間",
+    "custom_date": "カスタム"
   },
   "login": {
     "title": "ログイン",
@@ -197,6 +199,14 @@
         "policy": "既定で拒否"
       },
       "note": "破棄したパケットは毎秒最大 10 件記録します（TCP / UDP / ICMP）。CDN 経由のサイトへのリクエストは HAProxy が実 IP で拒否するため、ここには表示されません。"
+    },
+    "tab_terminal": "パネルのターミナル",
+    "terminal_hint": "パネル内のターミナル接続は SSH ログインと別に記録されます。",
+    "terminal_actions": {
+      "open": "ターミナル開始",
+      "close": "ターミナル接続終了",
+      "failed": "ターミナル起動失敗",
+      "denied": "ターミナル認証拒否"
     }
   },
   "errors": {
@@ -1966,7 +1976,8 @@
     "path_no_raw": "統計には記録がありますが、現在の raw access log に一致するリクエストがありません（ローテーション済みまたは読み取り範囲外）",
     "security_events": "セキュリティイベント",
     "behaviour": "動作",
-    "no_records": "この IP の関連記録はありません"
+    "no_records": "この IP の関連記録はありません",
+    "no_matching_requests": "選択した期間と条件に一致する最近のリクエストはありません。集計は生ログより長く保持される場合があり、詳細は各サイトの末尾 4 MiB を読み取ります。"
   },
   "stats": {
     "title": "アクセス解析",
@@ -2034,7 +2045,8 @@
     "theme": "テーマ",
     "update": "更新",
     "activate": "有効化",
-    "deactivate": "無効化"
+    "deactivate": "無効化",
+    "warning_details": "WordPress の注意事項（{n}）"
   },
   "php": {
     "version": "バージョン",
@@ -3856,5 +3868,27 @@
     "restart": "{engine} を 1 回再起動します（ポートの公開を切り替え）。その間サイトは一時的にデータベースに接続できません。",
     "rule_owned": "ファイアウォールルール #{id} はこのデータベース用に追加したもので、「このサーバー」に戻すと削除されます。",
     "rule_existing": "既存のファイアウォールルール #{id} がこれらのアドレスを許可しているため、ルールは追加していません。"
+  },
+  "ip_policy": {
+    "column": "IP リスト状態",
+    "blocked": "ブロック",
+    "block_list": "ブロックリスト",
+    "allowed": "許可リスト",
+    "none": "リストなし",
+    "loading": "確認中…",
+    "unavailable": "状態を取得できません",
+    "note": "タグは現在の IP リスト判定です。WAF やサイトのルールは個々のリクエストを別途遮断できます。",
+    "sources": {
+      "manual": "手動",
+      "system": "サーバー自身のアドレス",
+      "crowdsec": "CrowdSec",
+      "mcp": "AI / MCP",
+      "autoban": "Auto-ban"
+    },
+    "source": "ソース",
+    "expires": "有効期限",
+    "permanent": "無期限",
+    "overridden": "上位ルールを優先",
+    "more_tags": "IP タグをさらに {n} 件表示"
   }
 }

@@ -117,7 +117,11 @@ type ipSets struct {
 }
 
 func (sv *Service) classify(ips []IP) ipSets {
-	s := ipSets{self: sv.self()}
+	return classifyIPs(ips, sv.self())
+}
+
+func classifyIPs(ips []IP, self []netip.Prefix) ipSets {
+	s := ipSets{self: self}
 	var allowP []netip.Prefix
 	for _, x := range ips {
 		if x.List == "allow" {

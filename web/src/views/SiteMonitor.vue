@@ -3,14 +3,17 @@ import { computed, h, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  NAlert, NButton, NCard, NDataTable, NDatePicker, NEmpty, NGi, NGrid, NRadioButton, NRadioGroup, NSelect, NSpace, NSpin,
+  NAlert, NButton, NCard, NDataTable, NDatePicker, NEmpty, NGi, NGrid, NSelect, NSpace, NSpin,
   NTabPane, NTabs, NTag, type DataTableColumns,
 } from 'naive-ui'
 import { get, ApiError } from '../api/client'
 import { bytes, datetime } from '../format'
 import { countryName, flag } from '../geo'
 import LineChart from '../components/LineChart.vue'
+import DatePeriodPicker from '../components/DatePeriodPicker.vue'
 import IpGeo from '../components/IpGeo.vue'
+import IPStatusTags from '../components/IPStatusTags.vue'
+import { useIPStatuses } from '../composables/useIPStatuses'
 import DetailDrawer, { type DetailRow } from '../components/DetailDrawer.vue'
 import IpActivity from '../components/IpActivity.vue'
 import RequestActivity from '../components/RequestActivity.vue'
@@ -44,9 +47,11 @@ const initialFrom = routeDate('from'), initialTo = routeDate('to')
 const initialRange: [number, number] | null = initialFrom && initialTo ? [timestamp(initialFrom), timestamp(initialTo)] : null
 const days = ref(initialRange ? 0 : typeof route.query.days === 'string' && [1, 2, 7, 30].includes(Number(route.query.days)) ? Number(route.query.days) : 1)
 const dateRange = ref<[number, number] | null>(initialRange)
+const period = ref<string | number>(initialRange ? 'custom' : days.value)
 const rep = ref<Report | null>(null)
 const live = ref<Live | null>(null)
 const recent = ref<Access[]>([])
+const { statuses: ipStatuses, loading: ipStatusLoading, enabled: showIPStatus } = useIPStatuses(() => [...(rep.value?.top.ip ?? []).map(item => item.key), ...(rep.value?.bots ?? []).map(item => item.ip), ...recent.value.map(item => item.ip)])
 const loading = ref(false)
 const error = ref('')
 const tab = ref('url')
@@ -116,6 +121,18 @@ async function load() {
     loading.value = false
   }
 }
+function selectPeriod(value: string | number) {
+  period.value = value
+  if (value === 'custom') return
+  if (value === 'yesterday') {
+    const date = new Date()
+    date.setDate(date.getDate() - 1)
+    date.setHours(0, 0, 0, 0)
+    dateRange.value = [date.getTime(), date.getTime()]
+    days.value = 0
+    void load()
+  } else if ([1, 2, 7, 30].includes(Number(value))) selectDays(Number(value))
+}
 function selectDays(value: number) {
   days.value = value
   dateRange.value = null
@@ -124,6 +141,7 @@ function selectDays(value: number) {
 function selectRange(value: [number, number] | null) {
   dateRange.value = value
   days.value = value ? 0 : 1
+  period.value = value ? 'custom' : 1
   void load()
 }
 async function openPath(path: string) {
@@ -145,9 +163,11 @@ function openPathIP(ip: string) {
   selectedPath.value = ''
   selectedIP.value = ip
 }
-const activity = ref<{ kind: 'country' | 'status'; key: string } | null>(null)
+const activity = ref<{ kind: 'country' | 'status' | 'spider' | 'ref'; key: string } | null>(null)
 const activityTitle = computed(() => {
   if (!activity.value) return ''
+  if (activity.value.kind === 'spider') return t('stats.spider') + ' · ' + activity.value.key
+  if (activity.value.kind === 'ref') return t('stats.referrer') + ' · ' + activity.value.key
   return activity.value.kind === 'status' ? `${t('common.status')} ${activity.value.key}` : activity.value.key === '??' ? t('stats.unknown') : `${flag(activity.value.key)} ${countryName(activity.value.key, locale.value)}`
 })
 function openActivityIP(ip: string) {
@@ -183,6 +203,7 @@ const urlCols = computed<DataTableColumns<Top>>(() => [
 ])
 const ipCols = computed<DataTableColumns<Top>>(() => [
   { title: () => t('common.ip'), key: 'key', minWidth: 230, render: (x) => h(IpGeo, { ip: x.key }) },
+  ...(showIPStatus.value ? [{ title: () => t('ip_policy.column'), key: 'ip_policy', minWidth: 220, render: (x: Top) => h(IPStatusTags, { status: ipStatuses.value[x.key], loading: ipStatusLoading.value }) }] : []),
   { title: () => t('stats.hits'), key: 'hits', width: 100, align: 'right', render: (x) => num(x.hits) },
   { title: () => t('stats.errors'), key: 'errors', width: 100, align: 'right', render: (x) => num(x.errors) },
   { title: () => t('smon.avg_response'), key: 'avg_ms', width: 120, align: 'right', render: (x) => ms(x.avg_ms) },
@@ -193,13 +214,14 @@ const countryCols = computed<DataTableColumns<Top>>(() => [
   { title: () => t('stats.hits'), key: 'hits', width: 110, align: 'right', render: (x) => num(x.hits) },
 ])
 const simpleCols = computed<DataTableColumns<Top>>(() => [
-  { title: () => tab.value === 'status' ? t('common.status') : tab.value === 'ref' ? t('stats.referrer') : t('stats.spider'), key: 'key', minWidth: 180 },
+  { title: () => tab.value === 'status' ? t('common.status') : tab.value === 'ref' ? t('stats.referrer') : t('stats.spider'), key: 'key', minWidth: 180, render: (x) => ['status', 'spider', 'ref'].includes(tab.value) ? h(NButton, { text: true, type: 'primary', 'aria-label': t('common.detail') + ' ' + x.key, onClick: () => (activity.value = { kind: tab.value as 'status' | 'spider' | 'ref', key: x.key }) }, () => x.key) : x.key },
   { title: () => t('stats.hits'), key: 'hits', width: 110, align: 'right', render: (x) => num(x.hits) },
   { title: () => t('stats.traffic'), key: 'bytes', width: 110, align: 'right', render: (x) => bytes(x.bytes) },
 ])
 const botCols = computed<DataTableColumns<Bot>>(() => [
   { title: () => t('stats.spider'), key: 'name', width: 160 },
   { title: () => t('common.ip'), key: 'ip', minWidth: 230, render: (x) => h(IpGeo, { ip: x.ip }) },
+  ...(showIPStatus.value ? [{ title: () => t('ip_policy.column'), key: 'ip_policy', minWidth: 220, render: (x: Bot) => h(IPStatusTags, { status: ipStatuses.value[x.ip], loading: ipStatusLoading.value }) }] : []),
   { title: () => t('smon.verification'), key: 'trust', width: 150, render: (x) => h(NTag, { size: 'small', type: x.fake_hits ? 'error' : x.verified_hits ? 'success' : 'default' }, () => x.fake_hits ? t('smon.fake') : x.verified_hits ? t('smon.verified') : t('smon.unverified')) },
   { title: () => t('stats.hits'), key: 'hits', width: 100, align: 'right', render: (x) => num(x.hits) },
   { title: () => t('smon.fake_hits'), key: 'fake_hits', width: 110, align: 'right', render: (x) => num(x.fake_hits) },
@@ -207,6 +229,7 @@ const botCols = computed<DataTableColumns<Bot>>(() => [
 const requestCols = computed<DataTableColumns<Access>>(() => [
   { title: () => t('common.time'), key: 'time', width: 165, render: (x) => datetime(x.time, locale.value) },
   { title: () => t('common.ip'), key: 'ip', minWidth: 220, render: (x) => h(IpGeo, { ip: x.ip }) },
+  ...(showIPStatus.value ? [{ title: () => t('ip_policy.column'), key: 'ip_policy', minWidth: 220, render: (x: Access) => h(IPStatusTags, { status: ipStatuses.value[x.ip], loading: ipStatusLoading.value }) }] : []),
   { title: () => t('smon.request'), key: 'path', minWidth: 280, ellipsis: { tooltip: true }, render: (x) => `${x.method} ${x.host}${x.path}` },
   { title: () => t('common.status'), key: 'status', width: 100, render: (x) => h(NTag, { size: 'small', type: x.status >= 500 ? 'error' : x.status >= 400 ? 'warning' : 'success' }, () => x.status) },
   { title: () => t('smon.response_time'), key: 'duration', width: 110, align: 'right', render: (x) => x.duration ? `${(x.duration * 1000).toFixed(0)} ms` : '—' },
@@ -253,14 +276,13 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
     <n-space vertical :size="12">
       <n-space align="center" :size="8" style="flex-wrap: wrap">
         <n-select v-model:value="domain" :options="siteOptions" filterable size="small" style="min-width: 240px" @update:value="load" />
-        <n-radio-group v-model:value="days" size="small" @update:value="selectDays">
-          <n-radio-button v-for="n in [1, 2, 7, 30]" :key="n" :value="n">{{ n === 1 ? t('stats.today') : t('stats.days', { n }) }}</n-radio-button>
-        </n-radio-group>
-        <n-date-picker
-          v-model:value="dateRange" type="daterange" size="small" clearable class="dates"
-          :is-date-disabled="dateDisabled" :start-placeholder="t('smon.date_start')" :end-placeholder="t('smon.date_end')"
-          @update:value="selectRange"
-        />
+        <DatePeriodPicker :model-value="period" :presets="[{ value: 1, label: t('stats.today') }, { value: 'yesterday', label: t('tr.yesterday') }, ...[2, 7, 30].map((n) => ({ value: n, label: t('stats.days', { n }) }))]" @update:model-value="selectPeriod">
+          <n-date-picker
+            :value="dateRange" type="daterange" size="small" clearable class="dates"
+            :is-date-disabled="dateDisabled" :start-placeholder="t('smon.date_start')" :end-placeholder="t('smon.date_end')"
+            @update:value="selectRange"
+          />
+        </DatePeriodPicker>
         <n-button size="small" :loading="loading" @click="load">{{ t('common.refresh') }}</n-button>
       </n-space>
       <n-alert v-if="error" type="error" :show-icon="false">{{ error }}</n-alert>
@@ -280,12 +302,12 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
           <n-card size="small" style="margin-top: 12px">
             <n-tabs v-model:value="tab" type="line" size="small">
               <n-tab-pane name="url" :tab="t('stats.top_urls')"><n-data-table size="small" :columns="urlCols" :data="rep.top.url ?? []" :scroll-x="800" :row-props="(x: Top) => ({ style: 'cursor:pointer', onClick: () => openPath(x.key) })" /></n-tab-pane>
-              <n-tab-pane name="ip" :tab="t('stats.top_ips')"><n-data-table size="small" :columns="ipCols" :data="rep.top.ip ?? []" :scroll-x="800" :row-props="(x: Top) => ({ style: 'cursor:pointer', onClick: () => rowClick(x.key) })" /></n-tab-pane>
+              <n-tab-pane name="ip" :tab="t('stats.top_ips')"><n-data-table size="small" :columns="ipCols" :data="rep.top.ip ?? []" :scroll-x="1020" :row-props="(x: Top) => ({ style: 'cursor:pointer', onClick: () => rowClick(x.key) })" /></n-tab-pane>
               <n-tab-pane name="country" :tab="t('stats.countries')"><n-data-table size="small" :columns="countryCols" :data="rep.countries" :row-props="(x: Top) => ({ style: 'cursor:pointer', onClick: () => (activity = { kind: 'country', key: x.key }) })" /></n-tab-pane>
               <n-tab-pane name="status" :tab="t('stats.status')"><n-data-table size="small" :columns="simpleCols" :data="rep.top.status ?? []" :row-props="(x: Top) => ({ style: 'cursor:pointer', onClick: () => (activity = { kind: 'status', key: x.key }) })" /></n-tab-pane>
-              <n-tab-pane name="ref" :tab="t('stats.referrers')"><n-data-table size="small" :columns="simpleCols" :data="rep.top.ref ?? []" /></n-tab-pane>
-              <n-tab-pane name="spider" :tab="t('stats.spiders')"><n-data-table size="small" :columns="simpleCols" :data="rep.top.spider ?? []" /></n-tab-pane>
-              <n-tab-pane name="bots" :tab="t('smon.bot_ips')"><n-data-table size="small" :columns="botCols" :data="rep.bots" :scroll-x="900" :row-props="(x: Bot) => ({ style: 'cursor:pointer', onClick: () => botRowClick(x) })" /></n-tab-pane>
+              <n-tab-pane name="ref" :tab="t('stats.referrers')"><n-data-table size="small" :columns="simpleCols" :data="rep.top.ref ?? []" :row-props="(x: Top) => ({ style: 'cursor:pointer', onClick: () => (activity = { kind: 'ref', key: x.key }) })" /></n-tab-pane>
+              <n-tab-pane name="spider" :tab="t('stats.spiders')"><n-data-table size="small" :columns="simpleCols" :data="rep.top.spider ?? []" :row-props="(x: Top) => ({ style: 'cursor:pointer', onClick: () => (activity = { kind: 'spider', key: x.key }) })" /></n-tab-pane>
+              <n-tab-pane name="bots" :tab="t('smon.bot_ips')"><n-data-table size="small" :columns="botCols" :data="rep.bots" :scroll-x="1120" :row-props="(x: Bot) => ({ style: 'cursor:pointer', onClick: () => botRowClick(x) })" /></n-tab-pane>
               <n-tab-pane name="requests" :tab="t('smon.recent_requests')"><n-data-table size="small" :columns="requestCols" :data="recent" :scroll-x="1100" :row-props="(x: Access) => ({ style: 'cursor:pointer', onClick: () => rowClick(x.ip) })" /></n-tab-pane>
             </n-tabs>
             <n-empty v-if="!rep.total.requests && !recent.length" :description="t('smon.no_data')" />
@@ -316,7 +338,7 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
   </DetailDrawer>
   <DetailDrawer :show="!!activity" :title="activityTitle" :rows="[]" :width="960" @close="activity = null">
     <RequestActivity
-      v-if="activity" :kind="activity.kind" :value="activity.key" endpoint="/sitemonitor/activity" :domain="domain" :day="days"
+      v-if="activity" :kind="activity.kind" :value="activity.key" endpoint="/sitemonitor/activity" :domain="domain" :days="days"
       :from="dateRange ? dateStamp(dateRange[0]) : ''" :to="dateRange ? dateStamp(dateRange[1]) : ''" @ip="openActivityIP"
     />
   </DetailDrawer>

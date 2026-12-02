@@ -7,7 +7,7 @@ import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useAsk } from '../../composables/ask'
-import { NButton, NCard, NDataTable, NDropdown, NEmpty, NInput, NModal, NPopconfirm, NSpace, NTree, useMessage, type TreeOption } from 'naive-ui'
+import { NButton, NCard, NConfigProvider, NDataTable, NDropdown, NEmpty, NInput, NModal, NPopconfirm, NSpace, NTree, useMessage, darkTheme, type TreeOption } from 'naive-ui'
 import { get, post, put, ApiError } from '../../api/client'
 import type { FileEntry } from '../../api/types'
 import { bytes, datetime } from '../../format'
@@ -50,11 +50,11 @@ onBeforeUnmount(() => {
 const prefs = reactive((() => {
   try {
     const saved = JSON.parse(localStorage.getItem('lmcwhm.editor') ?? '{}')
-    // Before v2 the window started dark and saved that with any other change.
-    if (saved.v !== 2) delete saved.theme
-    return { font: 13, theme: 'light' as 'auto' | 'light' | 'dark', tree: !narrow.value, ...saved, v: 2 }
+    // Preserve explicit v2 choices; fresh editors follow the panel.
+    const theme = [2, 3].includes(saved.v) && ['auto', 'light', 'dark'].includes(saved.theme) ? saved.theme : 'auto'
+    return { font: 13, tree: !narrow.value, ...saved, theme: theme as 'auto' | 'light' | 'dark', v: 3 }
   } catch {
-    return { font: 13, theme: 'light' as 'auto' | 'light' | 'dark', tree: !narrow.value, v: 2 }
+    return { font: 13, theme: 'auto' as 'auto' | 'light' | 'dark', tree: !narrow.value, v: 3 }
   }
 })())
 watch(prefs, (p) => {
@@ -150,7 +150,7 @@ async function closeAll() {
 // ---- toolbar ----
 const ed = ref<{ search: () => void; gotoLine: () => void; focus: () => void } | null>(null)
 const fonts = [12, 13, 14, 15, 16, 18, 20].map((n) => ({ label: `${n}px`, key: n }))
-// Light by default and whatever the panel's theme; 'auto' follows the panel.
+// One resolved theme controls the complete window, including Naive UI children.
 const panelDark = useDark()
 const lightWin = computed(() => prefs.theme === 'light' || (prefs.theme === 'auto' && !panelDark.value))
 const themes = computed(() => [
@@ -286,6 +286,7 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
 </script>
 
 <template>
+  <n-config-provider abstract :theme="lightWin ? null : darkTheme" :theme-overrides="null">
   <teleport to="body">
     <n-modal :show="visible && state !== 'min'" :mask-closable="false" @update:show="(v: boolean) => !v && closeAll()">
     <div class="win" role="dialog" aria-modal="true" :aria-label="t('fe.title')" :class="[state, { narrow, light: lightWin }]" :style="winStyle" @keydown.stop>
@@ -350,7 +351,7 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
       </div>
     </div>
     </n-modal>
-    <div v-if="visible && state === 'min'" class="minbar" @click="state = 'normal'">
+    <div v-if="visible && state === 'min'" class="minbar" :class="{ light: lightWin }" @click="state = 'normal'">
       <Icon name="edit" /> {{ t('fe.title') }} · {{ docs.length }}<b v-if="docs.some(dirty)" class="dot" />
     </div>
 
@@ -365,51 +366,26 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
         <n-data-table size="small" :columns="histCols" :data="hist.items" :row-key="(v: Version) => v.id" :max-height="240" />
         <template v-if="hist.view">
           <p class="muted">{{ datetime(Number(hist.view.id.slice(0, -9)), locale) }}</p>
-          <CodeEditor :model-value="hist.view.content" :language="baseName(hist.path)" height="300px" readonly />
+          <CodeEditor :model-value="hist.view.content" :language="baseName(hist.path)" height="300px" :theme="prefs.theme" readonly />
         </template>
       </n-card>
     </n-modal>
   </teleport>
+  </n-config-provider>
 </template>
 
 <style scoped>
-/* Light editor window (默認); the dark colours below are the base. */
-.win.light {
-  background: #fff;
-  color: #1f2328;
+.win, .minbar {
+  --fe-bg: #282c34; --fe-text: #e2e8f0; --fe-muted: #a8b2c1;
+  --fe-panel: #21252b; --fe-bar: #1e293b; --fe-border: #3b4250;
+  --fe-hover: rgba(255, 255, 255, .08); --fe-status: #14532d; --fe-status-text: #dcfce7;
+  color-scheme: dark;
 }
-.win.light .tools {
-  background: #f0f1f3;
-  border-bottom: 1px solid #e3e4e7;
-}
-.win.light .tools button,
-.win.light .treetools button {
-  color: #333;
-}
-.win.light .tools button:hover:not(:disabled),
-.win.light .treetools button:hover {
-  background: rgba(0, 0, 0, 0.06);
-}
-.win.light .tree {
-  background: #f7f8fa;
-  border-right: 1px solid #e3e4e7;
-}
-.win.light .tree :deep(.n-tree) {
-  --n-node-text-color: #333;
-  --n-node-color-hover: rgba(0, 0, 0, 0.05);
-}
-.win.light .treetools {
-  background: #eceef1;
-}
-.win.light .tabs {
-  background: #eceef1;
-}
-.win.light .tab {
-  color: #666;
-}
-.win.light .tab.on {
-  background: #fff;
-  color: #111;
+.win.light, .minbar.light {
+  --fe-bg: #ffffff; --fe-text: #0f172a; --fe-muted: #475569;
+  --fe-panel: #f8fafc; --fe-bar: #f1f5f9; --fe-border: #cbd5e1;
+  --fe-hover: rgba(15, 23, 42, .06); --fe-status: #dcfce7; --fe-status-text: #14532d;
+  color-scheme: light;
 }
 
 .win {
@@ -419,8 +395,8 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
   height: min(760px, calc(100dvh - 64px));
   display: flex;
   flex-direction: column;
-  background: #1e1f22;
-  color: #d4d4d4;
+  background: var(--fe-bg);
+  color: var(--fe-text);
   border-radius: 8px;
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.45);
   overflow: hidden;
@@ -438,8 +414,8 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
   align-items: center;
   gap: 4px;
   padding: 6px 8px 6px 14px;
-  background: #f4f5f7;
-  color: #333;
+  background: var(--fe-bar);
+  color: var(--fe-text);
   cursor: move;
   user-select: none;
   touch-action: none;
@@ -462,7 +438,7 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
   border-radius: 4px;
 }
 .titlebar button:hover {
-  background: rgba(0, 0, 0, 0.08);
+  background: var(--fe-hover);
 }
 .title {
   font-weight: 500;
@@ -473,7 +449,7 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
 .tools {
   display: flex;
   flex-wrap: wrap;
-  background: #3a3b3e;
+  background: var(--fe-panel);
 }
 .tools button,
 .treetools button {
@@ -482,7 +458,7 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
   gap: 4px;
   border: 0;
   background: transparent;
-  color: #eee;
+  color: var(--fe-text);
   padding: 7px 12px;
   cursor: pointer;
   font: inherit;
@@ -490,7 +466,7 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
 }
 .tools button:hover:not(:disabled),
 .treetools button:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--fe-hover);
 }
 .tools button:disabled {
   opacity: 0.4;
@@ -507,7 +483,7 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
   flex: none;
   display: flex;
   flex-direction: column;
-  background: #26272a;
+  background: var(--fe-panel);
   padding: 0 4px;
   min-height: 0;
 }
@@ -517,12 +493,7 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
   z-index: 2;
   width: min(260px, 80vw);
 }
-.tree :deep(.n-tree) {
-  --n-node-text-color: #ddd;
-  --n-node-color-hover: rgba(255, 255, 255, 0.08);
-  --n-node-color-active: rgba(32, 165, 58, 0.25);
-  --n-node-color-pressed: rgba(32, 165, 58, 0.25);
-}
+
 .dir {
   padding: 8px 6px 4px;
   font-weight: 500;
@@ -532,7 +503,7 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
 }
 .treetools {
   display: flex;
-  background: #303134;
+  background: var(--fe-bar);
 }
 .treetools button {
   padding: 5px 8px;
@@ -548,8 +519,8 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
   width: 14px;
   height: 48px;
   border-radius: 0 6px 6px 0;
-  background: #f4f5f7;
-  color: #333;
+  background: var(--fe-bar);
+  color: var(--fe-text);
   cursor: pointer;
   padding: 0;
 }
@@ -568,7 +539,7 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
 .tabs {
   display: flex;
   overflow-x: auto;
-  background: #111;
+  background: var(--fe-bar);
   scrollbar-width: thin;
 }
 .tab {
@@ -578,12 +549,12 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
   padding: 7px 10px 7px 14px;
   white-space: nowrap;
   cursor: pointer;
-  color: #aaa;
+  color: var(--fe-muted);
   border-bottom: 2px solid transparent;
 }
 .tab.on {
-  background: #1e1f22;
-  color: #fff;
+  background: var(--fe-bg);
+  color: var(--fe-text);
   border-bottom-color: #20a53a;
 }
 .x {
@@ -626,8 +597,8 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
   display: flex;
   gap: 18px;
   padding: 5px 14px;
-  background: #166534;
-  color: #fff;
+  background: var(--fe-status);
+  color: var(--fe-status-text);
   font-size: 12px;
   white-space: nowrap;
   overflow-x: auto;
@@ -639,7 +610,7 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
   text-overflow: ellipsis;
 }
 .status a {
-  color: #fff;
+  color: inherit;
   cursor: pointer;
   text-decoration: underline dotted;
 }
@@ -652,8 +623,8 @@ onBeforeRouteLeave(async () => !docs.value.some(dirty) || await ask.confirm(t('f
   right: 16px;
   bottom: 16px;
   padding: 8px 14px;
-  background: #3a3b3e;
-  color: #fff;
+  background: var(--fe-panel);
+  color: var(--fe-text);
   border-radius: 8px;
   cursor: pointer;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);

@@ -3,7 +3,7 @@ import AiButton from '../components/AiButton.vue'
 import { computed, h, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  NButton, NCard, NCode, NDataTable, NGi, NGrid, NInput, NInputNumber, NPopconfirm, NRadioButton, NRadioGroup, NSelect, NSpace,
+  NAlert, NButton, NCard, NCode, NDataTable, NGi, NGrid, NInput, NInputNumber, NPopconfirm, NRadioButton, NRadioGroup, NSelect, NSpace,
   NStatistic, NTabPane, NTabs, NTag, useMessage, type DataTableColumns,
 } from 'naive-ui'
 import { get, post, ApiError } from '../api/client'
@@ -33,7 +33,7 @@ function usePaged<T>(path: string) {
   async function load(page = pagination.value.page) {
     loading.value = true
     try {
-      const r = await get<{ items: T[]; total: number }>(`${path}?limit=${PAGE}&offset=${(page - 1) * PAGE}`)
+      const r = await get<{ items: T[]; total: number }>(`${path}${path.includes('?') ? '&' : '?'}limit=${PAGE}&offset=${(page - 1) * PAGE}`)
       rows.value = r.items
       pagination.value = { ...pagination.value, page, itemCount: r.total }
     } finally {
@@ -44,6 +44,7 @@ function usePaged<T>(path: string) {
 }
 const logins = usePaged<LoginRow>('/logs/login')
 const ops = usePaged<OpRow>('/logs/operation')
+const terminals = usePaged<OpRow>('/logs/operation?category=terminal')
 const cronRuns = usePaged<CronRow>('/cron/runs')
 
 const loginCols: DataTableColumns<LoginRow> = [
@@ -59,7 +60,7 @@ const opCols: DataTableColumns<OpRow> = [
   { title: () => t('common.user'), key: 'username', width: 110 },
   { title: () => t('common.ip'), key: 'ip', width: 300, render: (r) => ipCell(r.ip) },
   { title: () => t('logs.category'), key: 'category', width: 90 },
-  { title: () => t('logs.action'), key: 'action', width: 160 },
+  { title: () => t('logs.action'), key: 'action', width: 180, render: (row) => row.action.startsWith('terminal.') ? t('logs.terminal_actions.' + row.action.slice(9)) : row.action },
   { title: () => t('common.detail'), key: 'detail', ellipsis: { tooltip: true } },
 ]
 const cronCols: DataTableColumns<CronRow> = [
@@ -250,7 +251,7 @@ const loaded = new Set<string>()
 function onTab(name: string) {
   if (loaded.has(name)) return
   loaded.add(name)
-  ;({ operation: () => ops.load(), login: () => logins.load(), ssh: loadSSH, firewall: loadFW, site: loadSite, container: loadContainer, system: loadJournal, cron: () => cronRuns.load() } as Record<string, () => unknown>)[name]?.()
+  ;({ operation: () => ops.load(), terminal: () => terminals.load(), login: () => logins.load(), ssh: loadSSH, firewall: loadFW, site: loadSite, container: loadContainer, system: loadJournal, cron: () => cronRuns.load() } as Record<string, () => unknown>)[name]?.()
 }
 watch(tab, onTab)
 watch([site, kind], loadSite)
@@ -266,7 +267,7 @@ onMounted(async () => {
   }
 })
 function refresh() {
-  ;({ operation: () => ops.load(), login: () => logins.load(), ssh: loadSSH, firewall: loadFW, site: loadSite, container: loadContainer, system: loadJournal, cron: () => cronRuns.load() } as Record<string, () => unknown>)[tab.value]?.()
+  ;({ operation: () => ops.load(), terminal: () => terminals.load(), login: () => logins.load(), ssh: loadSSH, firewall: loadFW, site: loadSite, container: loadContainer, system: loadJournal, cron: () => cronRuns.load() } as Record<string, () => unknown>)[tab.value]?.()
 }
 </script>
 
@@ -289,7 +290,12 @@ function refresh() {
       <n-data-table remote size="small" :columns="loginCols" :data="logins.rows.value" :loading="logins.loading.value" :pagination="logins.pagination.value" :scroll-x="1000" @update:page="logins.load" />
     </n-tab-pane>
 
+    <n-tab-pane name="terminal" :tab="t('logs.tab_terminal')">
+      <n-data-table remote size="small" :columns="opCols" :data="terminals.rows.value" :loading="terminals.loading.value" :pagination="terminals.pagination.value" :scroll-x="1000" @update:page="terminals.load" />
+    </n-tab-pane>
+
     <n-tab-pane name="ssh" :tab="t('logs.tab_ssh')">
+      <n-alert type="info" :show-icon="false" style="margin-bottom: 12px">{{ t('logs.terminal_hint') }} <n-button text type="primary" @click="tab = 'terminal'">{{ t('logs.tab_terminal') }}</n-button></n-alert>
       <n-space style="margin-bottom: 12px">
         <n-input v-model:value="sshQ" clearable :placeholder="t('logs.filter_user_ip')" style="width: 260px" @keyup.enter="loadSSH" />
         <n-button @click="loadSSH">{{ t('logs.search') }}</n-button>

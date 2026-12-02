@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { NButton, NMenu } from 'naive-ui'
+import { NButton, NMenu, NScrollbar } from 'naive-ui'
 import { RouterLink } from 'vue-router'
 import BrandLogo from '../components/BrandLogo.vue'
 import TaskBox from '../components/TaskBox.vue'
@@ -74,7 +74,7 @@ onBeforeUnmount(() => {
     <div v-if="!online" class="connection-banner" role="status">{{ t('common.offline_hint') }}</div>
     <div class="panel-body">
       <nav v-if="kind === 'desktop' && !collapsed" id="panel-navigation" class="panel-sidebar" :aria-label="t('common.navigation')">
-        <n-menu :value="String(route.name)" :options="menu" />
+        <div class="sidebar-menu"><n-scrollbar trigger="none" content-style="padding-right: 10px"><n-menu :value="String(route.name)" :options="menu" /></n-scrollbar></div>
         <div class="sidebar-account"><Icon name="user" :size="17" /><span>{{ session.user?.username }}</span></div>
       </nav>
       <nav v-else-if="kind === 'tablet'" class="quick-nav" :aria-label="t('common.shortcuts')">
@@ -103,9 +103,11 @@ onBeforeUnmount(() => {
 .icon-button { flex: none; min-width: 44px; min-height: 44px; padding: 0 10px; }
 .server-ips { font-family: var(--lm-font-mono); }
 .panel-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
-.panel-sidebar { display: flex; flex-direction: column; flex: 0 0 232px; min-height: 0; overflow: auto; padding: 12px 10px; border-right: 1px solid var(--lm-border); background: var(--lm-surface); }
+.panel-sidebar { display: flex; flex-direction: column; flex: 0 0 232px; min-height: 0; overflow: hidden; padding: 12px 10px; border-right: 1px solid var(--lm-border); background: var(--lm-surface); }
+.sidebar-menu { flex: 1; min-height: 0; overflow: hidden; }
+.sidebar-menu :deep(.n-scrollbar-container) { overscroll-behavior: contain; }
 .panel-sidebar :deep(.n-menu-item-content) { border-radius: 8px; }
-.sidebar-account { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 20px 14px 8px; color: var(--lm-text-muted); font-size: 13px; overflow-wrap: anywhere; }
+.sidebar-account { display: flex; align-items: center; gap: 8px; flex: none; padding: 16px 14px 8px; color: var(--lm-text-muted); font-size: 13px; overflow-wrap: anywhere; }
 .panel-content { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 24px; padding-bottom: max(24px, env(safe-area-inset-bottom, 0px)); container-type: inline-size; outline: none; }
 .page-heading, .page-container { width: 100%; max-width: 1800px; margin-inline: auto; min-width: 0; }
 .page-heading { flex: none; margin-bottom: 20px; }
@@ -119,7 +121,8 @@ onBeforeUnmount(() => {
 .quick-link[aria-current='page'] { background: var(--lm-primary-muted); color: var(--lm-primary); font-weight: 600; }
 .connection-banner { flex: none; padding: 8px 16px; background: var(--lm-warning-muted); color: var(--lm-warning); text-align: center; font-size: 13px; }
 .mobile .panel-header { gap: 4px; padding-inline: max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-right, 0px)); }
-.mobile .header-leading, .mobile .header-actions { gap: 2px; }
+.mobile .header-leading { gap: 10px; }
+.mobile .header-actions { gap: 2px; }
 .mobile .brand-link :deep(.logo-text) { max-width: 112px; font-size: 19px; }
 .mobile .version { display: none; }
 .mobile .panel-content { padding: 16px 12px max(12px, env(safe-area-inset-bottom, 0px)); }

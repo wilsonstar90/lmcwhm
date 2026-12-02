@@ -228,3 +228,50 @@ func BenchmarkIngest(b *testing.B) {
 		}
 	}
 }
+
+func TestCrawlerAndReferrerActivity(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "panel.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	sv := New(st, dir, time.UTC)
+	sv.Sites = func(context.Context) []string { return []string{"a.com", "private.com"} }
+	one := timedLine(now, "203.0.113.1", "/one", 200, "facebookexternalhit/1.1", 0.1)
+	two := timedLine(now, "203.0.113.1", "/one", 403, "facebookexternalhit/1.1", 0.2)
+	three := timedLine(now, "203.0.113.2", "/two", 101, "Googlebot/1.0", 0.3)
+	one = strings.Replace(one, `"-" "facebook`, `"https://Source.Example/path" "facebook`, 1)
+	two = strings.Replace(two, `"-" "facebook`, `"https://source.example/other" "facebook`, 1)
+	body := one + two + three
+	if err := os.WriteFile(filepath.Join(dir, "a.com.log"), []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "private.com.log"), []byte(one), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	from, to := now.Add(-time.Hour), now.Add(time.Hour)
+	bot := sv.RequestActivityFiltered(ctx, "", RequestFilter{Spider: "Facebook"}, from, to, 100, []string{"a.com"})
+	if len(bot) != 2 {
+		t.Fatalf("bot groups preserve separate status codes and site permissions: %#v", bot)
+	}
+	for _, g := range bot {
+		if g.IP != "203.0.113.1" || g.Method != "GET" || g.Hits != 1 || (g.Status != 200 && g.Status != 403) {
+			t.Fatalf("bot group: %#v", g)
+		}
+	}
+	ref := sv.RequestActivityFiltered(ctx, "", RequestFilter{Referrer: "source.example"}, from, to, 100, []string{"a.com"})
+	if len(ref) != 2 {
+		t.Fatalf("referrer hostname matching: %#v", ref)
+	}
+	switching := sv.RequestActivity(ctx, "a.com", "", 101, from, to, 100)
+	if len(switching) != 1 || switching[0].Path != "/two" {
+		t.Fatalf("status 101: %#v", switching)
+	}
+	denied := sv.RequestActivityFiltered(ctx, "", RequestFilter{Spider: "Facebook"}, from, to, 100, []string{})
+	if len(denied) != 0 {
+		t.Fatalf("empty site scope must deny results: %#v", denied)
+	}
+}

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"mime"
@@ -8,6 +9,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/coder/websocket"
 	"github.com/go-chi/chi/v5"
@@ -367,6 +369,7 @@ func (s *Server) handleTerminalTicket(w http.ResponseWriter, r *http.Request) {
 	}
 	sess := sessionFrom(r)
 	if !s.Auth.CheckPassword(r.Context(), sess.User.ID, in.Password) {
+		s.auditCat(r, "terminal", "terminal.denied", "password_rejected")
 		writeErr(w, http.StatusBadRequest, errBadPass)
 		return
 	}
@@ -395,9 +398,25 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 		target = "container " + t.Container
 	}
 	s.auditCat(r, "terminal", "terminal.open", target)
-	if err := terminal.Serve(r.Context(), c, t); err != nil {
+	started := time.Now()
+	err = terminal.Serve(r.Context(), c, t)
+	s.recordTerminalEnd(r, target, started, err)
+	if err != nil {
 		s.Log.Error("terminal", "err", err)
 	}
+}
+
+// Record disconnects even after the WebSocket request context is cancelled.
+func (s *Server) recordTerminalEnd(r *http.Request, target string, started time.Time, serveErr error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
+	defer cancel()
+	action := "terminal.close"
+	if serveErr != nil {
+		action = "terminal.failed"
+	}
+	// Audit metadata only. Shell input, output and raw errors may contain secrets.
+	detail := target + " duration_s=" + strconv.FormatInt(int64(time.Since(started).Seconds()), 10)
+	s.auditCat(r.WithContext(ctx), "terminal", action, detail)
 }
 
 // handleFileConflicts lists which of the destination paths already exist.

@@ -51,3 +51,6 @@ Object.assign(fixtures, {
  '/security/events':{items:[event],total:1,sources:{waf:1},actions:{blocked:1},top_ips:[],oldest:now},
  '/security/ip':{activity:{summary:{hits:0,bytes:0,errors:0,avg_ms:0},requests:[]},events:[]},
 })
+
+export const reviewSite = {id:7,domain:'review.example.test',aliases:[],type:'php',php_version:'8.4',root:'/www/wwwroot/review',stopped:false,force_https:false,hsts:false,ssl_mode:'none',ssl_challenge:'http',ssl_wildcard:false,cert_issuer:'',cert_not_after:0,cert_error:'',dns_managed:false,dns_proxied:false,remark:'',created_at:now,runtime_version:'',command:'',app_port:0,proxy_target:'',passthrough:false,target:'site',target_site:0,container:'',redirect:'',redirect_code:301,redirect_path:false,advanced:{}}
+export const wordpressInfo = {version:'6.9',site_url:'https://review.example.test',core_updates:[],plugins:[{name:'review-plugin',title:'Review plugin',status:'unknown',version:'1.0',update:'unknown',update_version:''}],themes:[{name:'review-theme',title:'Review theme',status:'unknown',version:'1.0',update:'unknown',update_version:''}],file_edit:false,debug:false,admins:['reviewer'],warnings:['plugins_filesystem','themes_filesystem']}

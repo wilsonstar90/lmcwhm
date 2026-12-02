@@ -2,8 +2,10 @@ package sitestats
 
 import (
 	"context"
+	"net/url"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -411,8 +413,9 @@ func (sv *Service) IPActivity(ctx context.Context, ip string, allowed ...[]strin
 	return a
 }
 
-// RequestGroup aggregates matching raw requests by source IP, host and path.
+// RequestGroup aggregates matching requests by IP, host, method, path and status.
 type RequestGroup struct {
+	Method  string `json:"method"`
 	IP      string `json:"ip"`
 	Host    string `json:"host"`
 	Path    string `json:"path"`
@@ -422,8 +425,21 @@ type RequestGroup struct {
 	Last    int64  `json:"last"`
 }
 
-// RequestActivity drills a country or HTTP status down to its recent request groups.
+// RequestFilter selects the same dimensions used by the monitor's top tables.
+type RequestFilter struct {
+	Country  string
+	Status   int
+	Spider   string
+	Referrer string
+}
+
 func (sv *Service) RequestActivity(ctx context.Context, domain, country string, status int, from, to time.Time, limit int, allowed ...[]string) []RequestGroup {
+	return sv.RequestActivityFiltered(ctx, domain, RequestFilter{Country: country, Status: status}, from, to, limit, allowed...)
+}
+
+// RequestActivityFiltered reads bounded raw logs without widening allowed sites.
+func (sv *Service) RequestActivityFiltered(ctx context.Context, domain string, filter RequestFilter, from, to time.Time, limit int, allowed ...[]string) []RequestGroup {
+	country, status := filter.Country, filter.Status
 	if limit <= 0 || limit > 200 {
 		limit = 100
 	}
@@ -455,10 +471,19 @@ func (sv *Service) RequestActivity(ctx context.Context, domain, country string, 
 					return true
 				}
 			}
-			key := r.IP + "\x00" + r.Host + "\x00" + r.Path
+			if filter.Spider != "" && spider(r.UA) != filter.Spider {
+				return true
+			}
+			if filter.Referrer != "" {
+				ref, err := url.Parse(r.Referer)
+				if err != nil || ref.Host == "" || !strings.EqualFold(ref.Hostname(), filter.Referrer) || strings.EqualFold(ref.Hostname(), d) {
+					return true
+				}
+			}
+			key := r.IP + "\x00" + r.Host + "\x00" + r.Method + "\x00" + r.Path + "\x00" + strconv.Itoa(r.Status)
 			g := groups[key]
 			if g == nil {
-				g = &RequestGroup{IP: r.IP, Host: r.Host, Path: r.Path, Status: r.Status, Last: r.Time}
+				g = &RequestGroup{IP: r.IP, Host: r.Host, Method: r.Method, Path: r.Path, Status: r.Status, Last: r.Time}
 				groups[key] = g
 			}
 			g.Hits++
@@ -475,7 +500,25 @@ func (sv *Service) RequestActivity(ctx context.Context, domain, country string, 
 	}
 	sort.Slice(out, func(i, j int) bool {
 		a, b := out[i], out[j]
-		return a.Hits > b.Hits || a.Hits == b.Hits && a.Last > b.Last || a.Hits == b.Hits && a.Last == b.Last && (a.IP < b.IP || a.IP == b.IP && a.Path < b.Path)
+		if a.Hits != b.Hits {
+			return a.Hits > b.Hits
+		}
+		if a.Last != b.Last {
+			return a.Last > b.Last
+		}
+		if a.IP != b.IP {
+			return a.IP < b.IP
+		}
+		if a.Host != b.Host {
+			return a.Host < b.Host
+		}
+		if a.Path != b.Path {
+			return a.Path < b.Path
+		}
+		if a.Method != b.Method {
+			return a.Method < b.Method
+		}
+		return a.Status < b.Status
 	})
 	return out[:min(len(out), limit)]
 }

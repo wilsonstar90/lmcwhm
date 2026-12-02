@@ -39,12 +39,23 @@ type LoginEntry struct {
 }
 
 func (l *Logger) List(ctx context.Context, limit, offset int) ([]Entry, int, error) {
+	return l.ListCategory(ctx, limit, offset, "")
+}
+
+// ListCategory keeps pagination scoped to one operation category when requested.
+func (l *Logger) ListCategory(ctx context.Context, limit, offset int, category string) ([]Entry, int, error) {
+	where := ""
+	var args []any
+	if category != "" {
+		where = " WHERE category = ?"
+		args = append(args, category)
+	}
 	var total int
-	if err := l.st.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_logs`).Scan(&total); err != nil {
+	if err := l.st.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_logs`+where, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 	rows, err := l.st.DB.QueryContext(ctx,
-		`SELECT id, username, ip, category, action, detail, created_at FROM audit_logs ORDER BY id DESC LIMIT ? OFFSET ?`, limit, offset)
+		`SELECT id, username, ip, category, action, detail, created_at FROM audit_logs`+where+` ORDER BY id DESC LIMIT ? OFFSET ?`, append(args, limit, offset)...)
 	if err != nil {
 		return nil, 0, err
 	}

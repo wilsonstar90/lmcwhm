@@ -50,7 +50,7 @@ async function kill(p: Proc, force: boolean) {
   await act(post(`/toolbox/processes/${p.pid}/kill`, { force }), loadProcs)
 }
 const procCols = computed<DataTableColumns<Proc>>(() => [
-  { title: 'PID', key: 'pid', width: 80, sorter: (a, b) => a.pid - b.pid },
+  { title: 'PID', key: 'pid', width: 100, className: 'pid-cell', sorter: (a, b) => a.pid - b.pid },
   { title: () => t('tb.name'), key: 'name', width: 160, ellipsis: { tooltip: true } },
   { title: () => t('tb.user'), key: 'user', width: 100 },
   { title: 'CPU %', key: 'cpu', width: 90, sorter: (a, b) => a.cpu - b.cpu, render: (p) => p.cpu.toFixed(1) },
@@ -83,7 +83,7 @@ const connCols: DataTableColumns<Conn> = [
   { title: () => t('tb.local'), key: 'local', width: 220 },
   { title: () => t('tb.remote'), key: 'remote', width: 220 },
   { title: () => t('common.status'), key: 'status', width: 120 },
-  { title: 'PID', key: 'pid', width: 80 },
+  { title: 'PID', key: 'pid', width: 100, className: 'pid-cell' },
   { title: () => t('tb.name'), key: 'name' },
 ]
 

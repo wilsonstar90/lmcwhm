@@ -37,7 +37,9 @@
     "refresh_failed": "无法刷新，请检查网络后重试。",
     "account": "账户与偏好设置",
     "maintenance": "面板维护",
-    "shortcuts": "快捷导航"
+    "shortcuts": "快捷导航",
+    "date_period": "日期期间",
+    "custom_date": "自定义"
   },
   "login": {
     "title": "登录面板",
@@ -197,6 +199,14 @@
         "policy": "默认拒绝"
       },
       "note": "每秒最多记录 10 个被拦截的数据包（TCP / UDP / ICMP）；经 CDN 的网站请求在 HAProxy 按真实 IP 拦截，不会出现在这里。"
+    },
+    "tab_terminal": "面板终端",
+    "terminal_hint": "面板内打开的终端与 SSH 登录分开记录。",
+    "terminal_actions": {
+      "open": "打开终端",
+      "close": "终端连接结束",
+      "failed": "启动终端失败",
+      "denied": "终端认证被拒"
     }
   },
   "errors": {
@@ -1966,7 +1976,8 @@
     "path_no_raw": "统计仍有记录，但当前 raw access log 找不到匹配请求（可能已轮转或超出读取范围）",
     "security_events": "安全事件",
     "behaviour": "行为",
-    "no_records": "此 IP 暂无相关记录"
+    "no_records": "此 IP 暂无相关记录",
+    "no_matching_requests": "所选时段及条件暂无近期请求记录。汇总数据可能比原始日志保留得更久；详情读取每站最后 4 MiB 日志。"
   },
   "stats": {
     "title": "访问报表",
@@ -2034,7 +2045,8 @@
     "theme": "主题",
     "update": "更新",
     "activate": "启用",
-    "deactivate": "停用"
+    "deactivate": "停用",
+    "warning_details": "WordPress 备注（{n}）"
   },
   "php": {
     "version": "版本",
@@ -3856,5 +3868,27 @@
     "restart": "{engine} 会重启一次（切换对外开放的端口），期间所有网站会短暂无法连接数据库。",
     "rule_owned": "防火墙规则 #{id} 是为此数据库自动添加的，改回“本地服务器”时会自动删除。",
     "rule_existing": "已有防火墙规则 #{id} 放行这些 IP，系统没有另外添加规则。"
+  },
+  "ip_policy": {
+    "column": "IP 名单状态",
+    "blocked": "封锁",
+    "block_list": "封锁名单",
+    "allowed": "白名单",
+    "none": "未列入名单",
+    "loading": "查询中…",
+    "unavailable": "状态不可用",
+    "note": "标签显示当前 IP 名单判定；WAF 及网站规则仍可拦截单个请求。",
+    "sources": {
+      "manual": "手动",
+      "system": "服务器自身地址",
+      "crowdsec": "CrowdSec",
+      "mcp": "AI / MCP",
+      "autoban": "Auto-ban"
+    },
+    "source": "来源",
+    "expires": "到期时间",
+    "permanent": "永久",
+    "overridden": "未生效",
+    "more_tags": "另外 {n} 个 IP 标签"
   }
 }

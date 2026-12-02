@@ -547,7 +547,7 @@ func (s *Server) handleLoginLogs(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleOperationLogs(w http.ResponseWriter, r *http.Request) {
 	limit, offset := paging(r)
-	items, total, err := s.Audit.List(r.Context(), limit, offset)
+	items, total, err := s.Audit.ListCategory(r.Context(), limit, offset, r.URL.Query().Get("category"))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return

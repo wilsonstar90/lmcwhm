@@ -6,7 +6,7 @@ import { computed, h, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import {
-  NAlert, NButton, NCard, NCheckbox, NDataTable, NInput, NModal, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NTabPane, NTabs, NTag,
+  NAlert, NButton, NCard, NCheckbox, NDataTable, NInput, NModal, NScrollbar, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NTabPane, NTabs, NTag,
   useMessage, type DataTableColumns,
 } from 'naive-ui'
 import { get, patch, post, ApiError } from '../api/client'
@@ -213,7 +213,7 @@ const columns = computed<DataTableColumns<Site>>(() => [
     render: (s) => h(RemarkCell, { value: s.remark, save: (v: string) => patch(`/sites/${s.id}`, { remark: v }).then(() => (s.remark = v)) }),
   },
   { title: 'PHP', key: 'php', width: 90, render: langCell },
-  { title: () => t('ws.ssl'), key: 'ssl', width: 100, sorter: (a, b) => (a.cert_not_after || 0) - (b.cert_not_after || 0), render: sslCell },
+  { title: () => h('span', { style: 'white-space: nowrap' }, t('ws.ssl')), key: 'ssl', width: 160, sorter: (a, b) => (a.cert_not_after || 0) - (b.cert_not_after || 0), render: sslCell },
   {
     title: () => t('common.actions'),
     key: 'ops',
@@ -302,8 +302,8 @@ const catOptions = computed(() => [
   />
   <SiteBackups :domain="backupsOf" @close="backupsOf = null; load()" @task="openTask" />
   <n-modal :show="!!statsOf" @update:show="(v: boolean) => !v && (statsOf = null)">
-    <n-card v-if="statsOf" :title="`${t('ws.stats')} · ${statsOf}`" style="width: min(1100px, calc(100vw - 24px))" closable @close="statsOf = null">
-      <SiteStats :domain="statsOf" />
+    <n-card v-if="statsOf" class="site-stats-modal" content-style="padding: 0; overflow: hidden; display: flex" :title="`${t('ws.stats')} · ${statsOf}`" style="width: min(1100px, calc(100vw - 24px)); height: min(820px, calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))" closable @close="statsOf = null">
+      <n-scrollbar trigger="none" content-style="padding: 0 20px 20px"><SiteStats :domain="statsOf" /></n-scrollbar>
     </n-card>
   </n-modal>
   <n-modal :show="showOverview" @update:show="(v: boolean) => (showOverview = v)">
@@ -371,6 +371,8 @@ const catOptions = computed(() => [
 </template>
 
 <style scoped>
+.site-stats-modal :deep(.n-scrollbar-container) { overscroll-behavior: contain; }
+
 .bar {
   display: flex;
   align-items: center;

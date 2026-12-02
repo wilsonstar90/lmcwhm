@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test'
-import { user } from './fixtures.mjs'
+import { user, reviewSite, wordpressInfo, fixtures } from './fixtures.mjs'
 
 test.beforeEach(async ({ page }, info) => {
   await page.addInitScript((pwa) => {
-    localStorage.setItem('lmcwhm.lang', 'en')
+    if (!localStorage.getItem('lmcwhm.lang')) localStorage.setItem('lmcwhm.lang', 'en')
     // Safari standalone and a portrait screen with a resizable CSS viewport.
     if (pwa) Object.defineProperty(navigator, 'standalone', {value:true})
   }, ['pwa-small','iphone-14-pro-max','ipad-mini'].includes(info.project.name))
@@ -268,4 +268,374 @@ test.describe('update popup transport', () => {
     await progress.locator('.n-card-header__close').click()
     await expect(progress).toHaveCount(0)
   })
+})
+
+
+test('short-window navigation scrolls to the final item without moving page content', async ({page},info) => {
+  const desktop=info.project.name==='desktop'
+  await page.setViewportSize({width:desktop?1440:page.viewportSize()!.width,height:420})
+  await page.goto('/')
+  await expect(page.locator('#boot')).toHaveCount(0)
+  if(!desktop) await page.getByRole('button',{name:'Navigation',exact:true}).click()
+  const nav=page.locator('#panel-navigation')
+  const settings=nav.locator('a[href="/settings"]')
+  await expect(settings).not.toBeInViewport()
+  const mainTop=await page.locator('#main-content').evaluate(el=>el.scrollTop)
+  if(desktop) {
+    await expect(nav.locator('.n-scrollbar-rail__scrollbar')).toBeVisible()
+    const box=await nav.boundingBox()
+    await page.mouse.move(box!.x+100,box!.y+100)
+    await page.mouse.wheel(0,2500)
+    await expect(settings).toBeInViewport()
+    await expect(page.locator('.sidebar-account')).toBeInViewport()
+    // The thumb remains visible after the pointer leaves the sidebar.
+    await page.mouse.move(1400,30)
+    await expect(nav.locator('.n-scrollbar-rail__scrollbar')).toBeVisible()
+  } else {
+    const scroll=nav.locator('.n-drawer-body .n-scrollbar-container')
+    await scroll.evaluate(el=>{el.scrollTop=el.scrollHeight})
+    await expect(settings).toBeInViewport()
+  }
+  expect(await page.locator('#main-content').evaluate(el=>el.scrollTop)).toBe(mainTop)
+  await settings.click()
+  await expect(page).toHaveURL(/\/settings$/)
+})
+
+test.describe('localized table layouts',()=>{
+  test.use({serviceWorkers:'block'})
+test('incomplete directory responses preserve the current tab and allow retry', async ({page}) => {
+  const errors:string[]=[]
+  page.on('pageerror',error=>errors.push(error.message))
+  await page.goto('/files')
+  await expect(page.locator('.file-timestamp').first()).toBeVisible()
+  await page.route('**/api/v1/files/list?**',route=>route.fulfill({json:{}}),{times:1})
+  await page.getByRole('button',{name:'Refresh',exact:true}).click()
+  await expect(page.locator('.n-message').first()).toBeVisible()
+  await expect(page.getByRole('tab',{selected:true})).toContainText('wwwroot')
+  expect(await page.evaluate(()=>localStorage.getItem('lmcwhm.files.tabs') ?? '')).not.toContain('undefined')
+  const response=page.waitForResponse(res=>res.url().includes('/files/list?'))
+  await page.getByRole('button',{name:'Refresh',exact:true}).click()
+  expect(new URL((await response).url()).searchParams.get('path')).toBe('/www/wwwroot')
+  await expect(page.locator('.file-timestamp').first()).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('file dates and times stay on separate lines in every language', async ({page}) => {
+  await page.goto('/files')
+  await expect(page.locator('.file-timestamp').first()).toBeVisible()
+  for(const locale of ['zh-HK','zh-TW','zh-CN','en','ja']) {
+    await page.evaluate(lang=>localStorage.setItem('lmcwhm.lang',lang),locale)
+    await page.reload({waitUntil:'domcontentloaded'})
+    const stamp=page.locator('.file-timestamp').first()
+    await expect(stamp).toBeVisible()
+    const iso=await stamp.getAttribute('datetime')
+    const expected=await page.evaluate(([value,lang])=>{
+      const date=new Date(value!)
+      return [new Intl.DateTimeFormat(lang!,{dateStyle:'short'}).format(date),new Intl.DateTimeFormat(lang!,{timeStyle:'medium'}).format(date)]
+    },[iso,locale])
+    await expect(stamp.locator('.timestamp-date')).toHaveText(expected[0])
+    await expect(stamp.locator('.timestamp-time')).toHaveText(expected[1])
+    const date=await stamp.locator('.timestamp-date').boundingBox()
+    const time=await stamp.locator('.timestamp-time').boundingBox()
+    expect(time!.y).toBeGreaterThanOrEqual(date!.y+date!.height)
+    expect(time!.x).toBe(date!.x)
+  }
+})
+
+test('file remarks and row actions remain visible without hovering', async ({page},info) => {
+  test.skip(!['desktop','tablet','ipad-mini'].includes(info.project.name))
+  await page.setViewportSize({width:info.project.name==='desktop'?1600:1133,height:800})
+  await page.goto('/files')
+  await expect(page.locator('#boot')).toHaveCount(0)
+  await page.mouse.move(0,0)
+  const rows=page.locator('.list tbody tr')
+  for(const index of [0,1,2]) {
+    await expect(rows.nth(index).locator('.remark-cell.empty')).toHaveCSS('opacity','1')
+    await expect(rows.nth(index).locator('.ops')).toHaveCSS('visibility','visible')
+    await expect(rows.nth(index).locator('.ops button').first()).toBeVisible()
+  }
+  await rows.nth(1).locator('.remark-cell').press('Enter')
+  await expect(rows.nth(1).getByRole('textbox',{name:'Remark',exact:true})).toBeVisible()
+  await rows.nth(1).getByRole('textbox',{name:'Remark',exact:true}).press('Escape')
+  await expect(rows.nth(1).locator('.remark-cell.empty')).toHaveCSS('opacity','1')
+})
+
+test('website SSL heading fits on one line in every language', async ({page}) => {
+  await page.goto('/website')
+  await expect(page.locator('.website-table th[data-col-key="ssl"]')).toBeAttached()
+  for(const locale of ['zh-HK','zh-TW','zh-CN','en','ja']) {
+    await page.evaluate(lang=>localStorage.setItem('lmcwhm.lang',lang),locale)
+    await page.reload({waitUntil:'domcontentloaded'})
+    const header=page.locator('.website-table th[data-col-key="ssl"]')
+    await expect(header).toBeAttached()
+    const fits=await header.evaluate(el=>{
+      const title=el.querySelector('.n-data-table-th__title')!
+      const range=document.createRange();range.selectNodeContents(title.querySelector('span')!)
+      return {lines:range.getClientRects().length,width:el.clientWidth,scroll:el.scrollWidth}
+    })
+    expect(fits.lines).toBe(1)
+    expect(fits.scroll).toBeLessThanOrEqual(fits.width+1)
+  }
+})
+
+
+})
+
+async function openWebsiteFixture(page: import('@playwright/test').Page) {
+  await page.route('**/api/v1/sites',route=>route.fulfill({json:{items:[reviewSite]}}))
+  await page.goto('/website')
+  await expect(page.locator('#boot')).toHaveCount(0)
+}
+async function openWordpressFixture(page: import('@playwright/test').Page) {
+  await openWebsiteFixture(page)
+  await page.locator('.website-table .ops a').filter({hasText:/^Settings$/}).click()
+  const select=page.locator('.win .menu-select')
+  if(await select.count()) {
+    await select.click()
+    // Options are virtualized: scroll the chooser so its final item exists.
+    await page.locator('.n-base-select-menu .n-virtual-list').evaluate(el=>{el.scrollTop=el.scrollHeight})
+    await page.locator('.n-base-select-option__content').filter({hasText:/^Other$/}).click()
+  } else await page.locator('.win .menu button').filter({hasText:/^Other$/}).click()
+}
+
+test.describe('website popup transport',()=>{
+  test.use({serviceWorkers:'block'})
+  test('WordPress fallback notes use one icon and expand on demand',async({page})=>{
+    let mutations=0
+    page.on('request',req=>{if(req.method()==='POST'&&req.url().includes('/wordpress'))mutations++})
+    await page.route('**/api/v1/wordpress',route=>route.fulfill({json:{items:[{site_id:7}]}}))
+    await page.route('**/api/v1/wordpress/7',route=>route.fulfill({json:wordpressInfo}))
+    await openWordpressFixture(page)
+    const panel=page.locator('.wordpress-panel')
+    await expect(panel.locator('.n-alert')).toHaveCount(0)
+    await expect(panel.getByRole('button',{name:'WordPress notes (2)',exact:true})).toBeVisible()
+    await expect(page.locator('.wordpress-warning-notes')).toHaveCount(0)
+    await panel.getByRole('button',{name:'WordPress notes (2)',exact:true}).click()
+    await expect(page.locator('.wordpress-warning-notes li')).toHaveCount(2)
+    await expect(page.locator('.wordpress-warning-notes')).toContainText('Plugin names and versions were read from files')
+    await expect(page.locator('.wordpress-warning-notes')).toContainText('Theme names and versions were read from files')
+    expect(mutations).toBe(0)
+  })
+  test('WordPress load failure is visible and can be retried',async({page})=>{
+    let attempts=0
+    await page.route('**/api/v1/wordpress',route=>route.fulfill({json:{items:[{site_id:7}]}}))
+    await page.route('**/api/v1/wordpress/7',route=>{
+      attempts++
+      return attempts===1?route.fulfill({status:503,json:{code:'synthetic.wordpress_unavailable'}}):route.fulfill({json:{...wordpressInfo,warnings:[]}})
+    })
+    await openWordpressFixture(page)
+    const panel=page.locator('.wordpress-panel')
+    await expect(panel.locator('.wordpress-load-error')).toBeVisible()
+    await panel.getByRole('button',{name:'Refresh',exact:true}).click()
+    await expect(panel.locator('.wordpress-load-error')).toHaveCount(0)
+    await expect(panel).toContainText('6.9')
+    await expect(panel.locator('.wordpress-warning')).toHaveCount(0)
+    expect(attempts).toBe(2)
+  })
+  test('website statistics popup scrolls long tables while its header remains reachable',async({page},info)=>{
+    const urls=Array.from({length:40},(_,i)=>({key:i===39?'/preview-final-entry':'/page-'+i,hits:1,bytes:100}))
+    await page.route('**/api/v1/sitestats?**',route=>route.fulfill({json:{total:{t:0,pv:40,uv:1,bytes:4000,s2xx:40,s3xx:0,s4xx:0,s5xx:0,spider:0},series:[],daily:false,top:{url:urls,ip:[],ref:[],spider:[],status:[]},countries:[]}}))
+    await page.setViewportSize({width:page.viewportSize()!.width,height:540})
+    await openWebsiteFixture(page)
+    await page.locator('.website-table .ops a').filter({hasText:/^Stats$/}).click()
+    const modal=page.locator('.site-stats-modal')
+    await expect(modal).toBeVisible()
+    const scroll=modal.locator('.n-card-content > .n-scrollbar > .n-scrollbar-container')
+    await expect(modal.getByText('/preview-final-entry',{exact:true})).not.toBeInViewport()
+    if(info.project.name==='desktop') {
+      await expect(modal.locator('.n-card-content > .n-scrollbar > .n-scrollbar-rail--vertical > .n-scrollbar-rail__scrollbar')).toBeVisible()
+      const box=await scroll.boundingBox();await page.mouse.move(box!.x+100,box!.y+100);await page.mouse.wheel(0,5000)
+    } else await scroll.evaluate(el=>{el.scrollTop=el.scrollHeight})
+    await expect(modal.getByText('/preview-final-entry',{exact:true})).toBeInViewport()
+    await expect(modal.locator('.n-card-header__close')).toBeInViewport()
+    await modal.locator('.n-card-header__close').click()
+    await expect(modal).toHaveCount(0)
+  })
+})
+
+async function openReviewEditor(page: import('@playwright/test').Page) {
+  await page.goto('/files')
+  await expect(page.locator('.fname, .file-open').first()).toBeVisible()
+  const compact=page.getByRole('button',{name:'Open index.php',exact:true})
+  if(await compact.count()) await compact.click()
+  else await page.getByRole('button',{name:'index.php',exact:true}).click()
+  await expect(page.locator('.win .cm-content')).toBeVisible()
+}
+async function editorTheme(page: import('@playwright/test').Page, mode:string) {
+  await page.locator('.win .tools').getByRole('button',{name:'Theme',exact:true}).click()
+  await page.locator('.n-dropdown-option-body').filter({hasText:new RegExp('^'+mode+'$')}).click()
+}
+async function editorPalette(page: import('@playwright/test').Page, light:boolean) {
+  await expect.poll(()=>page.locator('.win').evaluate((win,light)=>{
+    const brightness=(color:string)=>{const c=color.match(/[\d.]+/g)!.map(Number);return (c[0]+c[1]+c[2])/765}
+    const background=(el:Element):string=>{let node:Element|null=el;while(node){const color=getComputedStyle(node).backgroundColor;const c=color.match(/[\d.]+/g)?.map(Number)??[];if(c.length===3||c.length===4&&c[3]>0)return color;node=node.parentElement}return 'rgb(255,255,255)'}
+    return ['.titlebar','.tools','.tree','.tabs','.status','.cm-editor'].every(selector=>{const el=win.querySelector(selector);return !el||(brightness(background(el))>.45)===light})
+  },light)).toBeTruthy()
+  const tree=page.locator('.win .n-tree-node-content__text').first()
+  if(await tree.count()) {
+    await expect.poll(async()=>{const brightness=await tree.evaluate(el=>{const c=getComputedStyle(el).color.match(/[\d.]+/g)!.map(Number);return(c[0]+c[1]+c[2])/765});return light?brightness<.5:brightness>.5}).toBeTruthy()
+  }
+}
+
+test.describe('theme and monitor interactions',()=>{
+  test.use({serviceWorkers:'block'})
+  test('complete editor theme follows the panel and supports light and dark without losing edits',async({page})=>{
+    await page.emulateMedia({colorScheme:'dark'})
+    await page.addInitScript(()=>localStorage.setItem('lmcwhm.theme','auto'))
+    await openReviewEditor(page)
+    await expect(page.locator('.win')).not.toHaveClass(/light/)
+    await page.locator('.win .cm-content').fill('Keep this theme draft')
+    if(!await page.locator('.win .tree').count()) await page.locator('.win .toggle').click()
+    await editorPalette(page,false)
+    await editorTheme(page,'Light')
+    await expect(page.locator('html')).toHaveAttribute('data-theme','dark')
+    await editorPalette(page,true)
+    await editorTheme(page,'Dark')
+    await editorPalette(page,false)
+    await editorTheme(page,'Auto')
+    await page.emulateMedia({colorScheme:'light'})
+    await editorPalette(page,true)
+    await expect(page.locator('.win .cm-content')).toContainText('Keep this theme draft')
+  })
+  test('existing explicit editor preferences survive the theme migration',async({page})=>{
+    await page.addInitScript(()=>{localStorage.setItem('lmcwhm.theme','dark');if(!localStorage.getItem('lmcwhm.editor'))localStorage.setItem('lmcwhm.editor',JSON.stringify({v:2,theme:'light',font:17,tree:true}))})
+    await openReviewEditor(page)
+    await expect(page.locator('.win')).toHaveClass(/light/)
+    await expect(page.locator('.win .cm-editor')).toHaveCSS('font-size','17px')
+    await editorTheme(page,'Dark')
+    await page.locator('.win .titlebar').getByRole('button',{name:'Close',exact:true}).click()
+    await page.reload()
+    await openReviewEditor(page)
+    await expect(page.locator('.win')).not.toHaveClass(/light/)
+    const prefs=await page.evaluate(()=>JSON.parse(localStorage.getItem('lmcwhm.editor')!))
+    expect(prefs).toMatchObject({v:3,theme:'dark',font:17,tree:true})
+  })
+  test('both date pickers share Today Yesterday Custom and retain monitor multi-day ranges',async({page})=>{
+    await page.goto('/security')
+    let request=page.waitForRequest(r=>r.url().includes('/security/traffic?day=1'))
+    await page.locator('.date-period-picker').getByRole('button',{name:'Yesterday',exact:true}).click()
+    await request
+    await page.locator('.date-period-picker').getByRole('button',{name:'Custom',exact:true}).click()
+    await expect(page.locator('.period-custom .n-date-picker')).toBeVisible()
+    await page.goto('/site-monitor')
+    const period=page.locator('.date-period-picker')
+    await expect(period.getByRole('button',{name:'Today',exact:true})).toHaveAttribute('aria-pressed','true')
+    request=page.waitForRequest(r=>r.url().includes('/sitemonitor?')&&new URL(r.url()).searchParams.has('from'))
+    await period.getByRole('button',{name:'Yesterday',exact:true}).click()
+    const yesterday=new URL((await request).url()).searchParams
+    expect(yesterday.get('from')).toBe(yesterday.get('to'))
+    request=page.waitForRequest(r=>r.url().includes('/sitemonitor?')&&new URL(r.url()).searchParams.get('days')==='7')
+    await period.getByRole('button',{name:'7 days',exact:true}).click();await request
+    await period.getByRole('button',{name:'Custom',exact:true}).click()
+    await expect(period.locator('.period-custom .n-date-picker')).toBeVisible()
+    expect(await page.locator('#main-content').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+  })
+  test('seven digit PIDs do not wrap',async({page})=>{
+    await page.route('**/api/v1/monitor/processes?**',route=>route.fulfill({json:{items:[{pid:3744481,name:'review-process',user:'root',cpu:10,rss:1024,cmdline:'synthetic process'}]}}))
+    await page.goto('/monitor')
+    const cell=page.locator('td.pid-cell').first()
+    await expect(cell).toHaveText('3744481')
+    expect(await cell.evaluate(el=>{const r=document.createRange();r.selectNodeContents(el);return r.getClientRects().length})).toBe(1)
+  })
+  test('panel terminal logs have a separate entry from SSH and keep the category query',async({page})=>{
+    await page.route('**/api/v1/logs/operation?**',route=>{
+      const selected=new URL(route.request().url()).searchParams.get('category')==='terminal'
+      return route.fulfill({json:{items:selected?[{id:1,username:'reviewer',ip:'203.0.113.1',category:'terminal',action:'terminal.open',detail:'host',created_at:1796184000}]:[],total:selected?1:0}})
+    })
+    await page.goto('/logs')
+    await page.locator('.n-tabs-tab[data-name="ssh"]').click()
+    const request=page.waitForRequest(r=>r.url().includes('/logs/operation?category=terminal&limit=20&offset=0'))
+    await page.getByRole('button',{name:'Panel terminals',exact:true}).click();await request
+    await expect(page.locator('.n-tabs-tab[data-name="terminal"]')).toHaveClass(/n-tabs-tab--active/)
+    await expect(page.getByText('Terminal opened',{exact:true})).toBeVisible()
+  })
+})
+
+function reportFixture() {
+  const report=structuredClone(fixtures['/sitemonitor'])
+  report.total.requests=3
+  report.top={url:[],ip:[{key:'203.0.113.1',hits:1,bytes:100,errors:0,avg_ms:1}],status:[{key:'101',hits:1,bytes:100}],ref:[{key:'search.example',hits:1,bytes:100}],spider:[{key:'Google',hits:1,bytes:100}]}
+  return report
+}
+const activityGroup={ip:'203.0.113.1',host:'review.example.test',path:'/switch',method:'GET',status:101,hits:1,blocked:0,last:1796184000}
+
+test.describe('monitor request and policy details',()=>{
+  test.use({serviceWorkers:'block'})
+  test('status crawler and referrer details retain their period and open IP details',async({page})=>{
+    await page.route('**/api/v1/sitemonitor?**',route=>route.fulfill({json:reportFixture()}))
+    await page.route('**/api/v1/sitemonitor/activity?**',route=>route.fulfill({json:{items:[activityGroup]}}))
+    await page.route('**/api/v1/sitemonitor/ip?**',route=>route.fulfill({json:{activity:{summary:{hits:1,bytes:100,errors:0,avg_ms:1},requests:[]},events:[]}}))
+    await page.goto('/site-monitor')
+    await page.locator('.n-tabs-tab[data-name="status"]').click()
+    let request=page.waitForRequest(r=>r.url().includes('/sitemonitor/activity?'))
+    await page.getByRole('button',{name:'Detail 101',exact:true}).click()
+    let query=new URL((await request).url()).searchParams
+    expect(query.get('status')).toBe('101');expect(query.get('days')).toBe('1');expect(query.has('day')).toBe(false)
+    await expect(page.locator('.detail-drawer').getByText('review.example.test/switch',{exact:false}).filter({visible:true})).toBeVisible()
+    const article=page.locator('.detail-drawer .activity-cards article')
+    if(page.viewportSize()!.width<768) await article.first().press('Enter')
+    else await page.locator('.detail-drawer').getByRole('button',{name:'Detail 203.0.113.1',exact:true}).click()
+    await expect(page.locator('.detail-drawer .ipgeo-detail code')).toHaveText('203.0.113.1')
+    await page.locator('.detail-drawer:visible .n-drawer-header__close').last().click()
+    await expect(page.locator('.detail-drawer:visible')).toHaveCount(0)
+    await page.locator('.date-period-picker').getByRole('button',{name:'7 days',exact:true}).click()
+    for(const [tab,label,key] of [['Crawlers','Google','spider'],['Referrers','search.example','ref']]) {
+      await page.locator('.n-tabs-tab[data-name="'+(tab==='Crawlers'?'spider':'ref')+'"]').click()
+      request=page.waitForRequest(r=>r.url().includes('/sitemonitor/activity?'))
+      await page.getByRole('button',{name:'Detail '+label,exact:true}).click()
+      query=new URL((await request).url()).searchParams
+      expect(query.get(key)).toBe(label);expect(query.get('days')).toBe('7')
+      await expect(page.locator('.detail-drawer')).toContainText('203.0.113.1')
+      await page.locator('.detail-drawer .n-drawer-header__close').click()
+      await expect(page.locator('.detail-drawer:visible')).toHaveCount(0)
+    }
+  })
+  test('empty filtered activity has one accurate explanation rather than an IP message',async({page})=>{
+    await page.route('**/api/v1/sitemonitor?**',route=>route.fulfill({json:reportFixture()}))
+    await page.route('**/api/v1/sitemonitor/activity?**',route=>route.fulfill({json:{items:[]}}))
+    await page.goto('/site-monitor')
+    await page.locator('.n-tabs-tab[data-name="status"]').click()
+    await page.getByRole('button',{name:'Detail 101',exact:true}).click()
+    const drawer=page.locator('.detail-drawer')
+    await expect(drawer.locator('.n-empty')).toHaveCount(1)
+    await expect(drawer).toContainText('filter and period')
+    await expect(drawer.locator('.n-data-table')).toHaveCount(0)
+  })
+  test('IP lists show source tags and collapse additional memberships behind a hover or tap counter',async({page},info)=>{
+    const states={
+      '203.0.113.1':{status:'block',reason:'automatic',firewall_enabled:true,matches:[{ip:'203.0.113.1',list:'block',source:'crowdsec',source_name:'CrowdSec',remark:'Synthetic policy',expires_at:0,effective:true},{ip:'203.0.113.0/24',list:'block',source:'feed:review',source_name:'Review blocklist',remark:'',expires_at:0,effective:true}]},
+      '203.0.113.2':{status:'allow',reason:'manual',firewall_enabled:true,matches:[{ip:'203.0.113.2',list:'allow',source:'manual',source_name:'manual',remark:'',expires_at:0,effective:true}]},
+      '203.0.113.3':{status:'none',reason:'',firewall_enabled:true,matches:[]},
+    }
+    await page.route('**/api/v1/security/ip-status?**',route=>route.fulfill({json:{items:Object.fromEntries(new URL(route.request().url()).searchParams.get('ips')!.split(',').map(ip=>[ip,states[ip as keyof typeof states]]))}}))
+    const events=fixtures['/security/events']
+    await page.route('**/api/v1/security/events?**',route=>route.fulfill({json:{...events,items:Object.keys(states).map(ip=>({...events.items[0],ip})),total:3}}))
+    await page.goto('/security?tab=events')
+    await expect(page.locator('.events')).toContainText('Blocked · CrowdSec')
+    await expect(page.locator('.events')).toContainText('Allow list · Manual')
+    await expect(page.locator('.events')).toContainText('Not listed')
+    const counter=page.locator('.events').getByRole('button',{name:'1 more IP tags',exact:true})
+    await counter.scrollIntoViewIfNeeded()
+    if(info.project.name==='desktop') await counter.hover();else await counter.click()
+    await expect(page.locator('.extra-tags')).toContainText('Blocked · Review blocklist')
+    await page.keyboard.press('Escape')
+    const report=reportFixture()
+    report.top.ip=Object.keys(states).map(ip=>({key:ip,hits:1,bytes:100,errors:0,avg_ms:1}))
+    await page.route('**/api/v1/sitemonitor?**',route=>route.fulfill({json:report}))
+    await page.goto('/site-monitor')
+    await page.locator('.n-tabs-tab[data-name="ip"]').click()
+    await expect(page.locator('#main-content')).toContainText('Blocked · CrowdSec')
+    await expect(page.locator('#main-content')).toContainText('Allow list · Manual')
+  })
+})
+
+test('navigation button focus stays clear of the logo in compact headers',async({page})=>{
+  await page.goto('/')
+  await page.keyboard.press('Tab')
+  const navigation=page.getByRole('button',{name:'Navigation',exact:true})
+  await navigation.focus()
+  const button=await navigation.boundingBox(),logo=await page.locator('.brand-link').boundingBox()
+  const ring=await navigation.evaluate(el=>{const css=getComputedStyle(el);return Math.max(0,parseFloat(css.outlineWidth)+parseFloat(css.outlineOffset))})
+  expect(button!.x+button!.width+ring).toBeLessThanOrEqual(logo!.x)
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
 })

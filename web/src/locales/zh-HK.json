@@ -37,7 +37,9 @@
     "refresh_failed": "無法重新整理，請檢查網絡後再試。",
     "account": "帳戶與偏好設定",
     "maintenance": "面板維護",
-    "shortcuts": "快捷導航"
+    "shortcuts": "快捷導航",
+    "date_period": "日期期間",
+    "custom_date": "自訂"
   },
   "login": {
     "title": "登入面板",
@@ -197,6 +199,14 @@
         "policy": "預設拒絕"
       },
       "note": "每秒最多記錄 10 個被攔封包（TCP / UDP / ICMP）；經 CDN 嘅網站請求喺 HAProxy 按真實 IP 攔截，唔會喺呢度出現。"
+    },
+    "tab_terminal": "面板終端機",
+    "terminal_hint": "面板內開啟嘅終端機同 SSH 登入分開記錄。",
+    "terminal_actions": {
+      "open": "開啟終端機",
+      "close": "終端機連線結束",
+      "failed": "啟動終端機失敗",
+      "denied": "終端機認證被拒"
     }
   },
   "errors": {
@@ -1966,7 +1976,8 @@
     "path_no_raw": "統計仍有記錄，但目前 raw access log 搵唔到符合請求（可能已輪轉或超出讀取範圍）",
     "security_events": "安全事件",
     "behaviour": "行為",
-    "no_records": "呢個 IP 暫時冇相關記錄"
+    "no_records": "呢個 IP 暫時冇相關記錄",
+    "no_matching_requests": "所選時段及條件暫無近期請求記錄。彙總數據可能比原始日誌保留得耐；詳情會讀取每站最後 4 MiB 日誌。"
   },
   "stats": {
     "title": "訪問報表",
@@ -2034,7 +2045,8 @@
     "theme": "主題",
     "update": "更新",
     "activate": "啟用",
-    "deactivate": "停用"
+    "deactivate": "停用",
+    "warning_details": "WordPress 備註（{n}）"
   },
   "php": {
     "version": "版本",
@@ -3856,5 +3868,27 @@
     "restart": "{engine} 會重新啟動一次（切換對外開放端口），期間所有網站會短暫連唔到數據庫。",
     "rule_owned": "防火牆規則 #{id} 係為呢個數據庫自動加嘅，改返「本地伺服器」會自動刪除。",
     "rule_existing": "已有防火牆規則 #{id} 放行呢啲 IP，系統冇另外加規則。"
+  },
+  "ip_policy": {
+    "column": "IP 清單狀態",
+    "blocked": "封鎖",
+    "block_list": "封鎖名單",
+    "allowed": "白名單",
+    "none": "未列入名單",
+    "loading": "查詢中…",
+    "unavailable": "狀態不可用",
+    "note": "標籤顯示目前 IP 清單判定；WAF 及網站規則仍可按個別請求攔截。",
+    "sources": {
+      "manual": "手動",
+      "system": "伺服器自身地址",
+      "crowdsec": "CrowdSec",
+      "mcp": "AI / MCP",
+      "autoban": "Auto-ban"
+    },
+    "source": "來源",
+    "expires": "到期時間",
+    "permanent": "永久",
+    "overridden": "未生效",
+    "more_tags": "另外 {n} 個 IP 標籤"
   }
 }

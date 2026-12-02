@@ -37,7 +37,9 @@
     "refresh_failed": "Unable to refresh. Check your connection and try again.",
     "account": "Account and preferences",
     "maintenance": "Panel maintenance",
-    "shortcuts": "Quick navigation"
+    "shortcuts": "Quick navigation",
+    "date_period": "Date period",
+    "custom_date": "Custom"
   },
   "login": {
     "title": "Sign in",
@@ -197,6 +199,14 @@
         "policy": "Default drop"
       },
       "note": "Up to 10 dropped packets a second are logged (TCP / UDP / ICMP); website requests through a CDN are refused by HAProxy by the real visitor IP and do not appear here."
+    },
+    "tab_terminal": "Panel terminals",
+    "terminal_hint": "Sessions opened inside the panel are recorded separately from SSH.",
+    "terminal_actions": {
+      "open": "Terminal opened",
+      "close": "Terminal connection ended",
+      "failed": "Terminal start failed",
+      "denied": "Terminal authentication denied"
     }
   },
   "errors": {
@@ -1966,7 +1976,8 @@
     "path_no_raw": "Statistics exist, but no matching request remains in the current raw access logs (rotated or beyond the read window)",
     "security_events": "Security events",
     "behaviour": "Behaviour",
-    "no_records": "No related records for this IP"
+    "no_records": "No related records for this IP",
+    "no_matching_requests": "No recent request records match this filter and period. Aggregated totals can outlive raw logs; details scan the last 4 MiB per site."
   },
   "stats": {
     "title": "Traffic",
@@ -2034,7 +2045,8 @@
     "theme": "Theme",
     "update": "Update",
     "activate": "Activate",
-    "deactivate": "Deactivate"
+    "deactivate": "Deactivate",
+    "warning_details": "WordPress notes ({n})"
   },
   "php": {
     "version": "Version",
@@ -3807,5 +3819,27 @@
     "restart": "{engine} restarts once (its port is published or unpublished); sites lose the database for a moment.",
     "rule_owned": "Firewall rule #{id} was added for this database and goes when it is back to This server.",
     "rule_existing": "Firewall rule #{id} already admits these addresses; no rule was added."
+  },
+  "ip_policy": {
+    "column": "IP policy",
+    "blocked": "Blocked",
+    "block_list": "Block list",
+    "allowed": "Allow list",
+    "none": "Not listed",
+    "loading": "Checking…",
+    "unavailable": "Status unavailable",
+    "note": "These tags show current IP-list decisions. WAF and website rules can block individual requests separately.",
+    "sources": {
+      "manual": "Manual",
+      "system": "Server address",
+      "crowdsec": "CrowdSec",
+      "mcp": "AI / MCP",
+      "autoban": "Auto-ban"
+    },
+    "source": "Source",
+    "expires": "Expires",
+    "permanent": "Permanent",
+    "overridden": "Overridden",
+    "more_tags": "{n} more IP tags"
   }
 }

@@ -67,12 +67,12 @@ function key(e: KeyboardEvent) {
 
 <template>
   <input
-    v-if="editing" ref="el" v-model="text" class="remark-input" :maxlength="maxlength"
+    v-if="editing" :aria-label="t('fm.remark')" ref="el" v-model="text" class="remark-input" :maxlength="maxlength"
     @keydown="key" @blur="commit" @click.stop @dblclick.stop
   />
   <div
-    v-else class="remark-cell" :class="{ auto: !shown && auto, empty: !shown && !auto, busy }"
-    :title="shown || auto" @click.stop="start" @dblclick.stop
+    v-else role="button" tabindex="0" class="remark-cell" :class="{ auto: !shown && auto, empty: !shown && !auto, busy }"
+    :title="shown || auto" @keydown.enter.stop.prevent="start" @keydown.space.stop.prevent="start" @click.stop="start" @dblclick.stop
   >{{ shown || auto || t('fm.add_remark') }}</div>
 </template>
 
@@ -89,16 +89,7 @@ function key(e: KeyboardEvent) {
   opacity: 0.55;
 }
 .remark-cell.empty {
-  opacity: 0;
-}
-tr:hover .remark-cell.empty,
-.remark-cell.empty:focus-within {
-  opacity: 0.35;
-}
-@media (hover: none) {
-  .remark-cell.empty {
-    opacity: 0.35;
-  }
+  color: var(--lm-text-muted);
 }
 .remark-input {
   width: 100%;

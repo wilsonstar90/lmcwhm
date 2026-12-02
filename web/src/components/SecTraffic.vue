@@ -5,9 +5,12 @@ import { NButton, NDataTable, NDatePicker, NGi, NGrid, NPopconfirm, NRadioButton
 import { get, post, ApiError } from '../api/client'
 import { bytes } from '../format'
 import LineChart from './LineChart.vue'
+import DatePeriodPicker from './DatePeriodPicker.vue'
 import WorldMap from './WorldMap.vue'
 import Treemap from './Treemap.vue'
 import IpGeo from './IpGeo.vue'
+import IPStatusTags from './IPStatusTags.vue'
+import { useIPStatuses } from '../composables/useIPStatuses'
 import DetailDrawer, { type DetailRow } from './DetailDrawer.vue'
 import { Icon } from './icons'
 import IpActivity from './IpActivity.vue'
@@ -32,6 +35,9 @@ const fail = (e: unknown) => msg.error(e instanceof ApiError ? e.text : String(e
 // Days back from today: today, yesterday, or a day picked within the 30 kept.
 const mode = ref<0 | 1 | 'pick'>(0)
 const picked = ref<number | null>(null)
+function selectPeriod(value: string | number) {
+  if (value === 0 || value === 1 || value === 'pick') mode.value = value
+}
 const midnight = (ts: number) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime() }
 const day = computed(() => {
   if (mode.value !== 'pick') return mode.value
@@ -41,6 +47,7 @@ const day = computed(() => {
 const dayDisabled = (ts: number) => ts > Date.now() || midnight(ts) < midnight(Date.now()) - 29 * 86400000
 const dayLabel = computed(() => (day.value === 0 ? t('tr.today') : day.value === 1 ? t('tr.yesterday') : new Date(midnight(Date.now()) - day.value * 86400000).toLocaleDateString(locale.value)))
 const tr = ref<Traffic | null>(null)
+const { statuses: ipStatuses, loading: ipStatusLoading, enabled: showIPStatus } = useIPStatuses(() => (tr.value?.blocked_ips ?? []).map(item => item.key))
 const live = ref<Live | null>(null)
 const mapMode = ref<'visit' | 'block'>('block')
 const clients = ref<'browsers' | 'os'>('browsers')
@@ -114,6 +121,7 @@ const countryCols = computed<DataTableColumns<Count>>(() => [
 ])
 const ipCols = computed<DataTableColumns<Count>>(() => [
   { title: () => t('common.ip'), key: 'key', render: (c) => h(IpGeo, { ip: c.key }) },
+  ...(showIPStatus.value ? [{ title: () => t('ip_policy.column'), key: 'ip_policy', minWidth: 180, render: (c: Count) => h(IPStatusTags, { status: ipStatuses.value[c.key], loading: ipStatusLoading.value }) }] : []),
   { title: () => t('tr.blocked_n'), key: 'hits', width: 100, align: 'right', render: (c) => n(c.hits) },
 ])
 
@@ -161,12 +169,9 @@ const countryDetail = computed<DetailRow[]>(() => {
   <div class="security-traffic">
   <n-space justify="space-between" align="center" style="margin-bottom: 12px">
     <n-space align="center" :size="8">
-      <n-radio-group v-model:value="mode" size="small">
-        <n-radio-button :value="0">{{ t('tr.today') }}</n-radio-button>
-        <n-radio-button :value="1">{{ t('tr.yesterday') }}</n-radio-button>
-        <n-radio-button value="pick">{{ t('evt.pick_day') }}</n-radio-button>
-      </n-radio-group>
-      <n-date-picker v-if="mode === 'pick'" v-model:value="picked" type="date" size="small" :is-date-disabled="dayDisabled" style="width: 150px" />
+      <DatePeriodPicker :model-value="mode" :presets="[{ value: 0, label: t('tr.today') }, { value: 1, label: t('tr.yesterday') }]" custom-value="pick" @update:model-value="selectPeriod">
+        <n-date-picker v-model:value="picked" type="date" size="small" :is-date-disabled="dayDisabled" :placeholder="t('common.custom_date')" />
+      </DatePeriodPicker>
     </n-space>
     <n-space :size="8">
       <n-button size="small" quaternary @click="$router.push({ name: 'sitemonitor' })">{{ t('menu.sitemonitor') }}</n-button>
