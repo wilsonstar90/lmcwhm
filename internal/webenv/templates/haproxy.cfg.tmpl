@@ -128,7 +128,20 @@ backend st_cc
 {{- end}}
     # Headerless local health/CLI traffic is a local peer, not a proxy visitor.
     acl local_peer src 127.0.0.0/8 ::1
-    http-request set-var(txn.local_direct) bool(true) if local_peer !{ req.fhdr_cnt(CF-Connecting-IP) gt 0 } !{ req.fhdr_cnt(X-Forwarded-For) gt 0 } !{ req.fhdr_cnt(X-Forwarded-Proto) gt 0 } !{ req.fhdr_cnt(X-Real-IP) gt 0 } !{ req.fhdr_cnt(Forwarded) gt 0 }{{range .CDNHeaders}} !{ req.fhdr_cnt({{.}}) gt 0 }{{end}}{{range .CDNGroups}}{{range .Headers}} !{ req.fhdr_cnt({{.}}) gt 0 }{{end}}{{end}}
+    # Multiple definitions of one ACL are ORed. Keep each header on its own
+    # line so site-specific header lists cannot exceed HAProxy's argument limit.
+    acl forwarded_metadata req.fhdr_cnt(CF-Connecting-IP) gt 0
+    acl forwarded_metadata req.fhdr_cnt(X-Forwarded-For) gt 0
+    acl forwarded_metadata req.fhdr_cnt(X-Forwarded-Proto) gt 0
+    acl forwarded_metadata req.fhdr_cnt(X-Real-IP) gt 0
+    acl forwarded_metadata req.fhdr_cnt(Forwarded) gt 0
+{{- range .CDNHeaders}}
+    acl forwarded_metadata req.fhdr_cnt({{.}}) gt 0
+{{- end}}
+{{- range .CDNGroups}}{{range .Headers}}
+    acl forwarded_metadata req.fhdr_cnt({{.}}) gt 0
+{{- end}}{{end}}
+    http-request set-var(txn.local_direct) bool(true) if local_peer !forwarded_metadata
     # Visitor address: only connections from a CDN's ranges may set it.
     acl from_cf src -f {{.Dir}}/maps/cdn_cf.lst
 {{- if .Tunnel}}

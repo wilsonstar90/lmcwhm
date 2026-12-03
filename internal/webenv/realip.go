@@ -30,7 +30,7 @@ import (
 type CDN struct {
 	Cloudflare []string // extra Cloudflare ranges (from the trust list)
 	Ranges     []string // another CDN's ranges
-	Headers    []string // and the headers it may set, tried in order (last value is used)
+	Headers    []string // visitor headers tried in order; XFF uses the trusted-chain boundary
 	Tunnel     bool     // local cloudflared connections may supply CF-Connecting-IP
 }
 
@@ -76,7 +76,7 @@ func rangeList(v []string) []byte {
 const (
 	blockList      = "block.lst"  // automatic blocks
 	manualList     = "mblock.lst" // manual blocks
-	overList       = "over.lst"   // manual blocks narrower than a manual allow
+	overList       = "over.lst"   // empty legacy ACL, retained for runtime upgrade compatibility
 	allowList      = "allow.lst"  // manual allows
 	selfList       = "self.lst"   // the server's own addresses
 	trustList      = "trust.lst"

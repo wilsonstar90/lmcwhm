@@ -287,3 +287,25 @@ func TestFailedACLStageNeverCommits(t *testing.T) {
 		t.Fatal("committed partial ACL after failed staging")
 	}
 }
+
+func TestProxyMetadataPredicateStaysWithinParserLimit(t *testing.T) {
+	e := &Env{Home: t.TempDir(), CDN: func() CDN {
+		return CDN{Ranges: []string{"192.0.2.0/24"}, Headers: []string{"X-Real-IP", "True-Client-IP", "X-Custom-IP"}}
+	}, Protection: func() Protection {
+		return Protection{Sites: map[string]SiteProtect{"a.test": {CDN: true}, "b.test": {CDN: true, CDNHeaders: []CDNHeader{{Name: "X-Second-IP"}, {Name: "X-Third-IP"}}}}}
+	}}
+	files, err := e.edgeFiles([]Site{{Domain: "a.test"}, {Domain: "b.test"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(files["haproxy.cfg"]), "\n") {
+		if strings.Contains(line, "txn.local_direct") && len(strings.Fields(line)) > 64 {
+			t.Fatalf("metadata condition exceeds HAProxy parser limit: %s", line)
+		}
+	}
+	for _, header := range []string{"CF-Connecting-IP", "X-Forwarded-Proto", "X-Custom-IP", "X-Second-IP", "X-Third-IP"} {
+		if !strings.Contains(string(files["haproxy.cfg"]), "acl forwarded_metadata req.fhdr_cnt("+header+") gt 0") {
+			t.Fatal("missing metadata header", header)
+		}
+	}
+}
