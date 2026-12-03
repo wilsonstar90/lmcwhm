@@ -414,7 +414,8 @@
       "in_block": "呢個 IP 已經喺手動黑名單，請先喺黑名單移除",
       "self_server": "呢個係伺服器自己嘅 IP，封鎖會令網站同 Docker 連唔到自己",
       "allowed": "呢個 IP 喺白名單（或者係伺服器自己嘅 IP），唔會自動封鎖",
-      "cloud_read_failed": "無法讀取 {provider} 防火牆規則，請檢查憑證、資源 ID 及讀取權限。"
+      "cloud_read_failed": "無法讀取 {provider} 防火牆規則，請檢查憑證、資源 ID 及讀取權限。",
+      "use_unified_allowlist": "請改用統一 IP 白名單。"
     },
     "waf": {
       "invalid_settings": "WAF 設定無效",
@@ -544,7 +545,9 @@
       "invalid_settings": "設定無效",
       "not_found": "搵唔到規則",
       "builtin": "內置規則唔可以刪除，可以關閉或者還原",
-      "changed": "網站設定已由其他操作更新，請重新預覽。"
+      "changed": "網站設定已由其他操作更新，請重新預覽。",
+      "version_required": "請先預覽改動，再提交預覽版本。",
+      "rollback_preview_required": "選擇改動，預覽還原該次改動前嘅設定。只影響該次涉及嘅網站，確認預覽先會套用；期間有其他修改需重新預覽。"
     },
     "errpages": {
       "invalid_page": "頁面無效：要有名稱同內容（最多 256 KB）",
@@ -559,6 +562,10 @@
     "autoban": {
       "invalid": "自動封鎖設定無效：時間 1–1440 分鐘、次數至少 2、封鎖 1–525600 分鐘",
       "unavailable": "自動封鎖未啟用"
+    },
+    "policy": {
+      "invalid_migration": "請從最新預覽選擇最少一項改動。",
+      "settings_not_saved": "請先儲存一般設定，再重新預覽遷移。"
     }
   },
   "task": {
@@ -1392,7 +1399,7 @@
       "d30": "30 日"
     },
     "lists_hint": "白名單地址唔受任何規則限制；黑名單地址所有端口都會被丟棄，包括 Docker 發佈嘅端口。唔可以封鎖你自己嘅地址。",
-    "lists_inactive": "防火牆未開：名單已保存，但本機未生效。",
+    "lists_inactive": "本機網絡防火牆已關閉；統一 HTTP 名單及已啟用雲端仍獨立運作。",
     "sync": "同步到 Cloudflare / Linode",
     "sync_now": "立即同步",
     "sync_hint": "永久封鎖會推送到 Linode / Cloudflare 分頁已啟用嘅邊緣（改動後自動同步）。臨時封鎖只喺本機生效。",
@@ -1423,7 +1430,7 @@
     "added": "加入時間",
     "cloud_sync": "雲端同步",
     "synced_yes": "開啟同步時會推送到 Linode / Cloudflare",
-    "synced_no": "只喺本機生效（只有手動加入嘅永久條目先會同步）",
+    "synced_no": "本機自動名單（手動名單同步至已啟用雲端）",
     "lists_hint2": "白名單地址唔受任何規則限制；黑名單地址所有端口都會被丟棄，包括 Docker 端口。唔可以封鎖你自己嘅地址。只有喺度手動加入嘅永久條目先會同步到 Linode / Cloudflare。",
     "sync_scope": "只會推送你手動加入嘅黑名單同白名單（永久條目）。CrowdSec、MCP 同公共名單嘅封鎖只喺本機生效，因為佢哋變得太頻密，Linode 同 Cloudflare 嘅 API 頂唔順。",
     "linode_sync2": "推送手動黑白名單（lmcwhm-allow / lmcwhm-block 規則，排最前）",
@@ -2824,7 +2831,7 @@
     "builtin_list": "內置名單（毋須下載）",
     "edit": "編輯名單條目",
     "keep_expiry": "保持而家嘅到期時間",
-    "precedence": "優先次序：手動黑名單同手動白名單最高（兩者重疊時，範圍細嗰個贏），然後係伺服器自己嘅 IP，之後先到信任名單同自動封鎖（CrowdSec、名單源、自動封鎖、MCP）。白名單 IP 唔會被 WAF、網站防護、CC 或者任何自動封鎖攔截。",
+    "precedence": "同一份手動 IP 名單套用到面板／API／MCP、受管理網站／WAF、本機網絡及已啟用雲端。手動 IP 白名單優先於所有 IP 黑名單；HTTP 手動 UA 白名單亦優先，但唔會跳過登入驗證。只有受管理 HTTP 入口會交應用層判斷，其他轉發服務不獲此豁免。",
     "system_allow": "伺服器自己嘅 IP（自動偵測，唔使加）：唔會被 IP 封鎖、CrowdSec、自動封鎖、禁 IDC 或者 CC 攔截；WAF 同 UA / URL 名單照樣檢查。",
     "overridden": "白名單覆蓋"
   },
@@ -2874,8 +2881,8 @@
       "idc_on": "開啟禁 IDC",
       "idc_off": "關閉禁 IDC"
     },
-    "note_order": "檢查次序：IP 黑名單 → UA / URL 黑名單 → 只限 CDN → 假蜘蛛 → 禁 IDC → 爬蟲防護 → 專屬規則 → CC。IP 白名單同 UA / URL 白名單唔受網站防護限制。",
-    "note_cdn": "經 Cloudflare 時用真實訪客 IP 判斷（見「防火牆 → CDN 真實 IP」）。直通（passthrough）站點嘅 TLS 唔喺呢度解密，所以唔適用。",
+    "note_order": "同一份手動 IP 名單套用到面板／API／MCP、受管理網站／WAF、本機網絡及已啟用雲端。手動 IP 白名單優先於所有 IP 黑名單；HTTP 手動 UA 白名單亦優先，但唔會跳過登入驗證。只有受管理 HTTP 入口會交應用層判斷，其他轉發服務不獲此豁免。",
+    "note_cdn": "只有已設定可信代理可以提供訪客標頭。X-Forwarded-For 由右至左核對可信代理（最多 16 層），首個不屬可信代理嘅地址視為訪客。VPN／NAT 出口仍然係可見 IP。MCP 內部呼叫顯示已驗證呼叫者，唔係新連線。",
     "note_count": "攔截次數來自網站日誌（403 / 429），每小時統計一次。",
     "crawlers_hint": "每行一個 User-Agent 片段（包含即攔截，唔分大小寫）。",
     "idc_hint": "每行一個 AS 號碼同名稱，例如 16509 Amazon AWS。而家共 {n} 個 IP 段。",
@@ -3990,5 +3997,50 @@
     "login_account_ip": "帳戶 + IP，另設 IP 總上限",
     "login_ip": "同 IP 共用（舊版）",
     "login_total": "同 IP 所有帳戶嘅失敗上限"
+  },
+  "unified": {
+    "status_hint": "各層分別記錄預期及已套用版本。雲端啟動後及每五分鐘作唯讀核對，唔會改規則；核對只確認受管理設定，並不代表已驗證整條流量路徑。",
+    "cloud_hint": "手動 IP／UA 豁免套用到受管理 HTTP 規則。其他人建立嘅 Cloudflare IP Access 規則及 Bot Fight Mode 仍可能攔截；方案、權限或容量不足會顯示失敗。來源站保留 403／自訂頁面，Cloudflare 使用自己嘅封鎖回應。SSH 等非 HTTP 服務按連線 IP 判斷，無 UA 豁免。",
+    "list_hint": "同一份手動 IP 名單套用到面板／API／MCP、受管理網站／WAF、本機網絡及已啟用雲端。手動 IP 白名單優先於所有 IP 黑名單；HTTP 手動 UA 白名單亦優先，但唔會跳過登入驗證。只有受管理 HTTP 入口會交應用層判斷，其他轉發服務不獲此豁免。",
+    "address": "目前請求地址",
+    "peer": "連線對端",
+    "visitor": "已還原訪客 IP",
+    "address_source": "判斷來源",
+    "unknown": "未能確認訪客地址",
+    "address_hint": "只有已設定可信代理可以提供訪客標頭。X-Forwarded-For 由右至左核對可信代理（最多 16 層），首個不屬可信代理嘅地址視為訪客。VPN／NAT 出口仍然係可見 IP。MCP 內部呼叫顯示已驗證呼叫者，唔係新連線。",
+    "migrate": "預覽舊設定改善",
+    "migrate_hint": "確認後只修改已選設定，保留門檻、個別網站設定及啟用狀態；唔會解除已有封鎖。設定已改變嘅預覽會被拒絕。",
+    "login_change": "登入鎖定範圍：{current} → 帳戶 + IP",
+    "autoban_change": "自動封鎖：{scope}／{mode} → 單站／觀察",
+    "history": "決策歷史",
+    "history_hint": "建立、再次命中、到期、撤銷及套用失敗記錄保留 90 日。移除目前決策仍會保留歷史。",
+    "event": "事件",
+    "previous": "上一頁",
+    "next": "下一頁",
+    "desired": "預期設定雜湊",
+    "actual": "讀回設定雜湊",
+    "versions": "防護設定版本",
+    "restore_hint": "選擇改動，預覽還原該次改動前嘅設定。只影響該次涉及嘅網站，確認預覽先會套用；期間有其他修改需重新預覽。",
+    "correlate": "查看同一請求事件",
+    "correlated": "同一請求事件",
+    "request_id": "請求識別碼",
+    "category": "事件類別",
+    "security": "安全事件",
+    "infrastructure": "內部健康檢查",
+    "all": "全部事件",
+    "events": {
+      "created": "建立",
+      "matched": "再次命中",
+      "updated": "更新",
+      "expired": "到期",
+      "revoked": "撤銷",
+      "imported": "匯入",
+      "apply_failed": "套用失敗",
+      "manual_added": "儲存手動名單",
+      "manual_removed": "移除手動名單"
+    },
+    "verification": "執行中設定核對",
+    "verify_kernel": "核對主機規則及固定名單與上次成功套用內容；不包括 kernel 自動到期名單及實際流量路徑。",
+    "verify_edge": "核對執行中 IP ACL 及網站封鎖 map；不包括其他網站規則、WAF 引擎及實際流量路徑。"
   }
 }

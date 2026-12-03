@@ -102,7 +102,7 @@ type Service struct {
 	box *secrets.Box
 	// PanelPort returns the current panel port (protected under "drop").
 	PanelPort func() int
-	// OnBlocksChanged is called (debounced) after a manual permanent block or
+	// OnBlocksChanged is called (debounced) after an active manual block or
 	// allow entry changes (what is synced to Linode / Cloudflare).
 	OnBlocksChanged func()
 	// OnListsChanged is called (debounced) after any block / allow / trust
@@ -119,19 +119,21 @@ type Service struct {
 	Guarded func(ctx context.Context) []int
 	nft     string // nft binary ("" = not installed)
 
-	stateMu    sync.Mutex
-	states     map[string]ApplyState
-	applyMu    sync.Mutex
-	needsApply atomic.Bool
-	remoteMu   sync.Mutex
-	mu         sync.Mutex
-	revert     *time.Timer
-	pending    bool
-	armedAt    time.Time
-	syncT      *time.Timer
-	listT      *time.Timer
-	logf       func(string, ...any)
-	seeded     atomic.Bool
+	stateMu        sync.Mutex
+	states         map[string]ApplyState
+	checks         map[string]LayerCheck
+	kernelBaseline string // protected by applyMu
+	applyMu        sync.Mutex
+	needsApply     atomic.Bool
+	remoteMu       sync.Mutex
+	mu             sync.Mutex
+	revert         *time.Timer
+	pending        bool
+	armedAt        time.Time
+	syncT          *time.Timer
+	listT          *time.Timer
+	logf           func(string, ...any)
+	seeded         atomic.Bool
 }
 
 func New(st *store.Store, box *secrets.Box, logf func(string, ...any)) *Service {
@@ -521,6 +523,10 @@ func (sv *Service) addIP(ctx context.Context, ip, list string, ttl time.Duration
 	if err := tx.Commit(); err != nil {
 		return x, err
 	}
+	sv.listsChanged()
+	if source == "manual" {
+		sv.blocksChanged()
+	}
 	c, _ := sv.Config(ctx)
 	if c.Enabled && sv.Available() {
 		if source == "autoban" && ttl > 0 && pfx.IsSingleIP() {
@@ -538,7 +544,6 @@ func (sv *Service) addIP(ctx context.Context, ip, list string, ttl time.Duration
 			}
 			sv.RecordApply("kernel", rev, true, err)
 			sv.applyMu.Unlock()
-			sv.listsChanged()
 			if err != nil {
 				return x, err
 			}
@@ -549,11 +554,6 @@ func (sv *Service) addIP(ctx context.Context, ip, list string, ttl time.Duration
 		} else if err := sv.applyBans(ctx); err != nil {
 			return x, err
 		}
-	} else {
-		sv.listsChanged()
-	}
-	if source == "manual" && ttl == 0 {
-		sv.blocksChanged()
 	}
 	if novel {
 		sv.OnWAFBlock(ctx, x)
@@ -581,7 +581,7 @@ func (sv *Service) RemoveIP(ctx context.Context, ip, list string) error {
 		return err
 	}
 	var x IP
-	if sv.st.DB.QueryRowContext(ctx, `SELECT ip, list, source, expires_at FROM fw_ips WHERE ip = ? AND list = ? ORDER BY (source = 'manual' AND expires_at = 0) DESC`, norm, list).Scan(&x.IP, &x.List, &x.Source, &x.ExpiresAt) != nil {
+	if sv.st.DB.QueryRowContext(ctx, `SELECT ip, list, source, expires_at FROM fw_ips WHERE ip = ? AND list = ? ORDER BY (source = 'manual') DESC`, norm, list).Scan(&x.IP, &x.List, &x.Source, &x.ExpiresAt) != nil {
 		return nil
 	}
 	return sv.removeIP(ctx, x)
@@ -595,6 +595,10 @@ func (sv *Service) removeIP(ctx context.Context, x IP) error {
 	if _, err := sv.st.DB.ExecContext(ctx, query, args...); err != nil {
 		return err
 	}
+	sv.listsChanged()
+	if x.Source == "manual" {
+		sv.blocksChanged()
+	}
 	if x.List == "block" {
 		// Lifting a block cannot cut anyone off: no confirmation needed.
 		if err := sv.applyBans(ctx); err != nil {
@@ -605,17 +609,14 @@ func (sv *Service) removeIP(ctx context.Context, x IP) error {
 			return err
 		}
 	}
-	if x.Source == "manual" && x.ExpiresAt == 0 {
-		sv.blocksChanged()
-	}
 	return nil
 }
 
-// ManualIPs lists the permanent entries of list ("block" or "allow") added
-// by hand in the panel: the only ones synced to Linode and Cloudflare (bans
-// from CrowdSec, MCP or the lists churn too fast for their APIs).
+// ManualIPs lists the active entries of list ("block" or "allow") added
+// by hand in the panel or MCP: these are synced to enabled cloud providers.
+// Automatic feed/CrowdSec memberships remain local.
 func (sv *Service) ManualIPs(ctx context.Context, list string) ([]string, error) {
-	rows, err := sv.st.DB.QueryContext(ctx, `SELECT ip FROM fw_ips WHERE list = ? AND source = 'manual' AND expires_at = 0 ORDER BY id`, list)
+	rows, err := sv.st.DB.QueryContext(ctx, `SELECT ip FROM fw_ips WHERE list = ? AND source = 'manual' AND (expires_at = 0 OR expires_at > ?) ORDER BY id`, list, time.Now().Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -655,12 +656,9 @@ func (sv *Service) listsChanged() {
 	sv.listT = time.AfterFunc(2*time.Second, sv.OnListsChanged)
 }
 
-// EdgeIPs are the lists the edge proxy matches visitors' real addresses
-// against (behind a CDN the TCP source is the CDN), in the order of the
-// precedence above: Over (manual blocks narrower than an allow) before
-// Allow (manual allows), then Self (the server's own addresses), Manual
-// blocks and Block (automatic). All but Trust are empty while the firewall is off;
-// website protection uses the trusted ranges whether or not it is on.
+// EdgeIPs match resolved visitors independently of the kernel enable switch.
+// Manual allows precede manual blocks, then system/trusted automatic exemptions.
+// Over remains an empty legacy render field for upgrade compatibility.
 type EdgeIPs struct {
 	Over, Allow, Self, Manual, Block, Trust []string
 	AutoExempt, WebExempt, WAFExempt        []string
@@ -668,10 +666,6 @@ type EdgeIPs struct {
 
 func (sv *Service) EdgeLists(ctx context.Context) (EdgeIPs, error) {
 	e := EdgeIPs{Over: []string{}, Allow: []string{}, Self: []string{}, Manual: []string{}, Block: []string{}, Trust: []string{}}
-	c, err := sv.Config(ctx)
-	if err != nil {
-		return e, err
-	}
 	ips, err := sv.IPs(ctx, "")
 	if err != nil {
 		return e, err
@@ -707,8 +701,12 @@ func (sv *Service) EdgeLists(ctx context.Context) (EdgeIPs, error) {
 			e.WAFExempt = append(e.WAFExempt, x.IP)
 		}
 	}
-	if !c.Enabled {
-		return e, nil
+	for _, x := range ips {
+		if x.List == "allow" && x.Source == "manual" {
+			e.AutoExempt = append(e.AutoExempt, x.IP)
+			e.WebExempt = append(e.WebExempt, x.IP)
+			e.WAFExempt = append(e.WAFExempt, x.IP)
+		}
 	}
 	cls := sv.classify(ips)
 	e.Over, e.Manual, e.Block = norm(cls.over), norm(cls.mblock), norm(cls.block)
@@ -858,16 +856,8 @@ func (sv *Service) Ruleset(ctx context.Context, c Config) (string, error) {
 	} {
 		fmt.Fprintf(&b, "\tset %s { type %s; flags %s%s }\n", s.name, s.typ, s.flags, elems(sets[s.name]))
 	}
-	// Manual blocks narrower than a manual allow come before the allow list;
-	// the other manual blocks right after it, with no trusted-range exemption.
-	var overDrops, drops strings.Builder
-	for _, f := range []string{"ip", "ip6"} {
-		n := "4"
-		if f == "ip6" {
-			n = "6"
-		}
-		fmt.Fprintf(&overDrops, "\t\t%s saddr @over%s %s\n\t\t%s saddr @over%s counter drop\n", f, n, logDrop("block"), f, n)
-	}
+	// Manual IP allows precede every IP-list drop.
+	var drops strings.Builder
 	for _, x := range []struct{ fam, set string }{{"ip", "mblock4"}, {"ip6", "mblock6"}, {"ip", "mban4"}, {"ip6", "mban6"}} {
 		match := fmt.Sprintf("%s saddr @%s", x.fam, x.set)
 		fmt.Fprintf(&drops, "\t\t%s %s\n\t\t%s counter drop\n", match, logDrop(strings.TrimPrefix(strings.TrimRight(x.set, "46"), "m")), match)
@@ -886,9 +876,9 @@ func (sv *Service) Ruleset(ctx context.Context, c Config) (string, error) {
 	}
 	fmt.Fprintf(&b, "\tchain input {\n\t\ttype filter hook input priority -10; policy %s;\n", c.Policy)
 	b.WriteString("\t\tiif \"lo\" accept\n")
-	b.WriteString(overDrops.String())
+
 	b.WriteString("\t\tip saddr @allow4 accept\n\t\tip6 saddr @allow6 accept\n")
-	b.WriteString(drops.String())
+	b.WriteString(httpAwareDrops(drops.String(), "tcp dport", sv.HTTPPorts()))
 	// Port forwards (their own table) were checked there: let them through.
 	b.WriteString("\t\tct status dnat accept\n")
 	b.WriteString("\t\tct state established,related accept\n\t\tct state invalid drop\n")
@@ -931,8 +921,10 @@ func (sv *Service) Ruleset(ctx context.Context, c Config) (string, error) {
 	b.WriteString("\t}\n")
 	// Docker-published ports are forwarded, not delivered to input.
 	b.WriteString("\tchain forward {\n\t\ttype filter hook forward priority -10; policy accept;\n")
-	b.WriteString(overDrops.String())
+
 	b.WriteString("\t\tip saddr @allow4 accept\n\t\tip6 saddr @allow6 accept\n")
+	// Managed HTTP entrypoints use host networking. Forwarded services do not
+	// inherit a UA bypass merely because their published port is 80 or 443.
 	b.WriteString(drops.String())
 	b.WriteString("\t\tct state established,related accept\n\t\tct state invalid drop\n")
 	// Only externally initiated Docker DNAT connections enter published.
@@ -994,7 +986,13 @@ func (sv *Service) install(ctx context.Context, c Config) (err error) {
 	sv.applyMu.Lock()
 	defer sv.applyMu.Unlock()
 	revision := sv.MarkPending("kernel")
-	defer func() { sv.needsApply.Store(err != nil); sv.RecordApply("kernel", revision, true, err) }()
+	defer func() {
+		sv.needsApply.Store(err != nil)
+		if err == nil {
+			sv.captureKernel(ctx, c)
+		}
+		sv.RecordApply("kernel", revision, c.Enabled, err)
+	}()
 	if !c.Enabled {
 		return sv.run(ctx, fmt.Sprintf("table inet %[1]s\ndelete table inet %[1]s\n", Table))
 	}
@@ -1156,13 +1154,17 @@ func (sv *Service) Boot(ctx context.Context) {
 					}
 				}
 				// Single addresses time out in the kernel on their own; a range
-				// (or a block that overrides an allow) needs a new ruleset.
-				var ranges int
+				// or an expired manual allow needs a new ruleset.
+				var ranges, manual int
 				now := time.Now().Unix()
 				sv.st.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM fw_ips WHERE expires_at > 0 AND expires_at <= ? AND (ip LIKE '%/%' OR source = 'manual')`, now).Scan(&ranges)
+				sv.st.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM fw_ips WHERE source='manual' AND expires_at>0 AND expires_at<=?`, now).Scan(&manual)
 				res, err := sv.st.DB.ExecContext(ctx, `DELETE FROM fw_ips WHERE expires_at > 0 AND expires_at <= ?`, now)
 				if err == nil {
 					if n, _ := res.RowsAffected(); n > 0 {
+						if manual > 0 {
+							sv.blocksChanged()
+						}
 						if ranges > 0 {
 							if err := sv.applyBans(ctx); err != nil {
 								sv.logf("firewall expiry", "err", err)

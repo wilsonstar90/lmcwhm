@@ -16,6 +16,7 @@ import (
 
 	"github.com/wilsonstar90/lmcwhm/internal/auth"
 	"github.com/wilsonstar90/lmcwhm/internal/mcp"
+	"github.com/wilsonstar90/lmcwhm/internal/netinfo"
 )
 
 const mcpAPIResponseLimit = 2 << 20
@@ -195,6 +196,8 @@ func (s *Server) callMCPAPI(ctx context.Context, raw json.RawMessage) (any, erro
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.RemoteAddr = c.IP
+	req.Header.Set("User-Agent", c.UserAgent)
+	req = req.WithContext(context.WithValue(req.Context(), resolvedAddressKey{}, netinfo.RequestAddress{Client: c.IP, Peer: c.IP, Known: true, Source: "authenticated_mcp_caller"}))
 	uuser := auth.User{Username: c.Name, Enabled: true, Perms: append([]string{}, auth.Modules...), IsAdmin: c.Scope == mcp.ScopeAdmin}
 	req = withMCPAPIUser(req, uuser)
 	w := &mcpAPIResponse{header: make(http.Header)}

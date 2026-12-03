@@ -30,11 +30,11 @@ func (sv *Service) Revision(layer string) uint64 {
 }
 func (sv *Service) RecordApply(layer string, revision uint64, active bool, err error) {
 	sv.stateMu.Lock()
-	defer sv.stateMu.Unlock()
 	if sv.states == nil {
 		sv.states = map[string]ApplyState{}
 	}
 	x := sv.states[layer]
+	previous := x
 	x.AttemptedAt = time.Now().Unix()
 	x.Error = ""
 	if revision != x.Desired {
@@ -53,6 +53,12 @@ func (sv *Service) RecordApply(layer string, revision uint64, active bool, err e
 		x.AppliedAt = x.AttemptedAt
 	}
 	sv.states[layer] = x
+	sv.stateMu.Unlock()
+	if x.State == "error" && (previous.State != "error" || previous.Error != x.Error) {
+		if _, err := sv.st.DB.Exec(`INSERT INTO fw_decision_history(event,detail,created_at) VALUES('apply_failed',?,?)`, layer+": "+x.Error, x.AttemptedAt); err != nil {
+			sv.logf("policy history", "err", err)
+		}
+	}
 }
 func (sv *Service) ApplyStates() map[string]ApplyState {
 	sv.stateMu.Lock()

@@ -114,7 +114,7 @@ func TestManagedNestedCIDRPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for ip, want := range map[string]string{"192.0.2.1": "DROP", "192.0.2.16": "ACCEPT", "192.0.2.17": "DROP", "192.0.2.128": "ACCEPT"} {
+	for ip, want := range map[string]string{"192.0.2.1": "ACCEPT", "192.0.2.16": "ACCEPT", "192.0.2.17": "ACCEPT", "192.0.2.128": "ACCEPT"} {
 		got := ""
 		for _, r := range out.Inbound {
 			if r.Protocol != "TCP" {
@@ -133,5 +133,36 @@ func TestManagedNestedCIDRPolicy(t *testing.T) {
 		if got != want {
 			t.Errorf("%s: %s != %s", ip, got, want)
 		}
+	}
+}
+
+func TestHTTPHandoffAndReadbackOrder(t *testing.T) {
+	foreign := Rule{Label: "external", Action: "DROP", Protocol: "TCP", Ports: "1234"}
+	original := Rules{Inbound: []Rule{foreign}, InboundPolicy: "DROP", OutboundPolicy: "ACCEPT"}
+	out, _, err := ApplyManagedHTTP(original, []string{"192.0.2.1"}, []string{"198.51.100.0/24"}, "22", "80,443,8443")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Inbound[0].Label != AllowLabel || out.Inbound[2].Label != BlockLabel || out.Inbound[2].Ports != "1-79,81-442,444-8442,8444-65535" || out.Inbound[len(out.Inbound)-1].Label != "external" {
+		t.Fatal(out)
+	}
+	for _, rule := range out.Inbound {
+		if rule.Label == "lmcwhm-http-ingress" {
+			t.Fatal("HTTP handoff must not open ports")
+		}
+	}
+	if original.Inbound[0].Label != "external" {
+		t.Fatal("input rules mutated")
+	}
+	changed := out
+	changed.Inbound = append([]Rule{foreign}, out.Inbound[:len(out.Inbound)-1]...)
+	if ManagedEqual(changed, out) {
+		t.Fatal("external rule moved ahead of managed rules but verified")
+	}
+	changed = out
+	changed.Inbound = append([]Rule{}, out.Inbound...)
+	changed.Inbound[0].Ports = "80"
+	if ManagedEqual(changed, out) {
+		t.Fatal("lost HTTP ports verified")
 	}
 }

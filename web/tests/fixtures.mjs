@@ -56,3 +56,6 @@ export const reviewSite = {id:7,domain:'review.example.test',aliases:[],type:'ph
 export const wordpressInfo = {version:'6.9',site_url:'https://review.example.test',core_updates:[],plugins:[{name:'review-plugin',title:'Review plugin',status:'unknown',version:'1.0',update:'unknown',update_version:''}],themes:[{name:'review-theme',title:'Review theme',status:'unknown',version:'1.0',update:'unknown',update_version:''}],file_edit:false,debug:false,admins:['reviewer'],warnings:['plugins_filesystem','themes_filesystem']}
 
 fixtures['/firewall/policy'] = { exemptions: [], decisions: [], total: 0, limit: 50, apply: { kernel: {state:'inactive',desired:0,applied:0},edge:{state:'unknown',desired:0,applied:0},cloud:{state:'inactive',desired:0,applied:0} } }
+fixtures['/firewall/history'] = {items:[],limit:50}
+fixtures['/protect/sites/history'] = {items:[],limit:50}
+fixtures['/settings/firewall-migration'] = {version:'synthetic',current:{login_scope:'ip',autoban_scope:'global',autoban_mode:'enforce'},proposed:{login_scope:'account_ip',autoban_scope:'site',autoban_mode:'observe'},address:{Peer:'192.0.2.1',Client:'198.51.100.7',known:true,source:'CF-Connecting-IP'},applied:false}

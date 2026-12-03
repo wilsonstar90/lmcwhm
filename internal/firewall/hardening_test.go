@@ -93,16 +93,22 @@ func TestNestedManualPolicyAgreesAtEdgeAndInspection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for ip, want := range map[string]string{"198.51.100.1": "block", "198.51.100.16": "allow", "198.51.100.17": "block", "198.51.100.128": "allow"} {
+	for ip, want := range map[string]string{"198.51.100.1": "allow", "198.51.100.16": "allow", "198.51.100.17": "allow", "198.51.100.128": "allow"} {
 		states, err := sv.AddressStatuses(ctx, []string{ip})
 		if err != nil || states[ip].Status != want {
 			t.Fatalf("%s: %+v %v", ip, states, err)
 		}
 		addr := netip.MustParseAddr(ip)
 		blocked := false
-		for _, v := range edge.Over {
+		for _, v := range edge.Manual {
 			p, _, _ := NormIP(v)
 			blocked = blocked || p.Contains(addr)
+		}
+		for _, v := range edge.Allow {
+			p, _, _ := NormIP(v)
+			if p.Contains(addr) {
+				blocked = false
+			}
 		}
 		if blocked != (want == "block") {
 			t.Fatalf("edge differs for %s: %v", ip, edge.Over)

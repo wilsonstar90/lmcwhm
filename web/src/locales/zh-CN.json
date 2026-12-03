@@ -414,7 +414,8 @@
       "in_block": "该 IP 已在手动黑名单，请先从黑名单移除",
       "self_server": "这是服务器自身的 IP，封禁会导致网站和 Docker 无法连接自己",
       "allowed": "该 IP 在白名单（或为服务器自身 IP），不会自动封禁",
-      "cloud_read_failed": "无法读取 {provider} 防火墙规则，请检查凭证、资源 ID 及读取权限。"
+      "cloud_read_failed": "无法读取 {provider} 防火墙规则，请检查凭证、资源 ID 及读取权限。",
+      "use_unified_allowlist": "请改用统一 IP 白名单。"
     },
     "waf": {
       "invalid_settings": "WAF 设置无效",
@@ -544,7 +545,9 @@
       "invalid_settings": "设置无效",
       "not_found": "找不到规则",
       "builtin": "内置规则不能删除，可以关闭或还原",
-      "changed": "网站设置已被其他操作更新，请重新预览。"
+      "changed": "网站设置已被其他操作更新，请重新预览。",
+      "version_required": "请先预览改动，再提交预览版本。",
+      "rollback_preview_required": "选择改动，预览恢复该次改动前的配置。只影响该次涉及的网站，确认预览才会应用；期间有其他修改需重新预览。"
     },
     "errpages": {
       "invalid_page": "页面无效：需要名称和内容（最多 256 KB）",
@@ -559,6 +562,10 @@
     "autoban": {
       "invalid": "自动封禁设置无效：时间 1–1440 分钟、次数至少 2、封禁 1–525600 分钟",
       "unavailable": "自动封禁未启用"
+    },
+    "policy": {
+      "invalid_migration": "请从最新预览选择至少一项改动。",
+      "settings_not_saved": "请先保存常规设置，再重新预览迁移。"
     }
   },
   "task": {
@@ -1392,7 +1399,7 @@
       "d30": "30 天"
     },
     "lists_hint": "白名单地址不受任何规则限制；黑名单地址所有端口都会被丢弃，包括 Docker 发布的端口。不能封禁你自己的地址。",
-    "lists_inactive": "防火墙未开启：名单已保存，但本机未生效。",
+    "lists_inactive": "本机网络防火墙已关闭；统一 HTTP 名单及已启用云端仍独立运行。",
     "sync": "同步到 Cloudflare / Linode",
     "sync_now": "立即同步",
     "sync_hint": "永久封禁会推送到 Linode / Cloudflare 页中已启用的边缘（改动后自动同步）。临时封禁只在本机生效。",
@@ -1423,7 +1430,7 @@
     "added": "加入时间",
     "cloud_sync": "云端同步",
     "synced_yes": "开启同步时会推送到 Linode / Cloudflare",
-    "synced_no": "仅在本机生效（只有手动加入的永久条目才同步）",
+    "synced_no": "本机自动名单（手动名单同步至已启用云端）",
     "lists_hint2": "白名单地址不受任何规则限制；黑名单地址所有端口都会被丢弃，包括 Docker 端口。不能封锁自己的地址。只有在此手动加入的永久条目才会同步到 Linode / Cloudflare。",
     "sync_scope": "只推送你手动加入的黑名单和白名单（永久条目）。CrowdSec、MCP 和公共名单的封锁只在本机生效，因为变动太频繁，不适合 Linode 和 Cloudflare 的 API。",
     "linode_sync2": "推送手动黑白名单（lmcwhm-allow / lmcwhm-block 规则，排在最前）",
@@ -2824,7 +2831,7 @@
     "builtin_list": "内置名单（无需下载）",
     "edit": "编辑名单条目",
     "keep_expiry": "保持当前到期时间",
-    "precedence": "优先级：手动黑名单和手动白名单最高（两者重叠时，范围较小者优先），其次是服务器自身 IP，然后才是信任名单和自动封禁（CrowdSec、名单源、自动封禁、MCP）。白名单 IP 不会被 WAF、网站防护、CC 或任何自动封禁拦截。",
+    "precedence": "同一份手动 IP 名单应用于面板／API／MCP、受管理网站／WAF、本机网络及已启用云端。手动 IP 白名单优先于所有 IP 黑名单；HTTP 手动 UA 白名单也优先，但不会跳过身份验证。只有受管理 HTTP 入口交给应用层判断，其他转发服务不获此豁免。",
     "system_allow": "服务器自身 IP（自动检测，无需添加）：不会被 IP 封禁、CrowdSec、自动封禁、禁 IDC 或 CC 拦截；WAF 和 UA / URL 名单仍会检查。",
     "overridden": "白名单覆盖"
   },
@@ -2874,8 +2881,8 @@
       "idc_on": "开启禁 IDC",
       "idc_off": "关闭禁 IDC"
     },
-    "note_order": "检查顺序：IP 黑名单 → UA / URL 黑名单 → 仅限 CDN → 假蜘蛛 → 禁 IDC → 爬虫防护 → 专属规则 → CC。IP 白名单和 UA / URL 白名单不受网站防护限制。",
-    "note_cdn": "经 Cloudflare 时按真实访客 IP 判断（见“防火墙 → CDN 真实 IP”）。直通（passthrough）站点的 TLS 不在此解密，因此不适用。",
+    "note_order": "同一份手动 IP 名单应用于面板／API／MCP、受管理网站／WAF、本机网络及已启用云端。手动 IP 白名单优先于所有 IP 黑名单；HTTP 手动 UA 白名单也优先，但不会跳过身份验证。只有受管理 HTTP 入口交给应用层判断，其他转发服务不获此豁免。",
+    "note_cdn": "只有已配置可信代理可以提供访客标头。X-Forwarded-For 从右向左核对可信代理（最多 16 层），首个不属于可信代理的地址视为访客。VPN／NAT 出口仍是可见 IP。MCP 内部调用显示已验证调用者，而非新连接。",
     "note_count": "拦截次数来自网站日志（403 / 429），每小时统计一次。",
     "crawlers_hint": "每行一个 User-Agent 片段（包含即拦截，不区分大小写）。",
     "idc_hint": "每行一个 AS 号和名称，例如 16509 Amazon AWS。目前共 {n} 个 IP 段。",
@@ -3990,5 +3997,50 @@
     "login_account_ip": "账户 + IP，另设 IP 总上限",
     "login_ip": "同 IP 共用（旧版）",
     "login_total": "同 IP 所有账户的失败上限"
+  },
+  "unified": {
+    "status_hint": "各层分别记录预期及已应用版本。云端启动后及每五分钟进行只读核对，不修改规则；核对仅确认受管理配置，不代表已验证整条流量路径。",
+    "cloud_hint": "手动 IP／UA 豁免应用于受管理 HTTP 规则。其他人建立的 Cloudflare IP Access 规则及 Bot Fight Mode 仍可能拦截；套餐、权限或容量不足会显示失败。源站保留 403／自定义页面，Cloudflare 使用自己的拦截响应。SSH 等非 HTTP 服务按连接 IP 判断，无 UA 豁免。",
+    "list_hint": "同一份手动 IP 名单应用于面板／API／MCP、受管理网站／WAF、本机网络及已启用云端。手动 IP 白名单优先于所有 IP 黑名单；HTTP 手动 UA 白名单也优先，但不会跳过身份验证。只有受管理 HTTP 入口交给应用层判断，其他转发服务不获此豁免。",
+    "address": "当前请求地址",
+    "peer": "连接对端",
+    "visitor": "已还原访客 IP",
+    "address_source": "判断来源",
+    "unknown": "无法确认访客地址",
+    "address_hint": "只有已配置可信代理可以提供访客标头。X-Forwarded-For 从右向左核对可信代理（最多 16 层），首个不属于可信代理的地址视为访客。VPN／NAT 出口仍是可见 IP。MCP 内部调用显示已验证调用者，而非新连接。",
+    "migrate": "预览旧设置改善",
+    "migrate_hint": "确认后只修改已选配置，保留阈值、个别网站配置及启用状态；不会解除已有封锁。配置已改变的预览会被拒绝。",
+    "login_change": "登录锁定范围：{current} → 账户 + IP",
+    "autoban_change": "自动封锁：{scope}／{mode} → 单站／观察",
+    "history": "决策历史",
+    "history_hint": "创建、再次命中、到期、撤销及应用失败记录保留 90 天。移除当前决策仍会保留历史。",
+    "event": "事件",
+    "previous": "上一页",
+    "next": "下一页",
+    "desired": "预期配置哈希",
+    "actual": "读回配置哈希",
+    "versions": "防护配置版本",
+    "restore_hint": "选择改动，预览恢复该次改动前的配置。只影响该次涉及的网站，确认预览才会应用；期间有其他修改需重新预览。",
+    "correlate": "查看同一请求事件",
+    "correlated": "同一请求事件",
+    "request_id": "请求标识码",
+    "category": "事件类别",
+    "security": "安全事件",
+    "infrastructure": "内部健康检查",
+    "all": "全部事件",
+    "events": {
+      "created": "创建",
+      "matched": "再次命中",
+      "updated": "更新",
+      "expired": "到期",
+      "revoked": "撤销",
+      "imported": "导入",
+      "apply_failed": "应用失败",
+      "manual_added": "保存手动名单",
+      "manual_removed": "移除手动名单"
+    },
+    "verification": "运行配置核对",
+    "verify_kernel": "核对主机规则及固定名单与上次成功应用内容；不包括内核自动到期名单及实际流量路径。",
+    "verify_edge": "核对运行中的 IP ACL 及网站封锁 map；不包括其他网站规则、WAF 引擎及实际流量路径。"
   }
 }

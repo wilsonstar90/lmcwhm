@@ -162,11 +162,12 @@ func (s *Server) addMCPNetworkTools(m *mcp.Server) {
 		})
 	}
 	if s.Events != nil {
-		add("security_events", "Paginated stored security events: IP, country is available separately, action, WAF/rule/list/protection source, triggered rule IDs and messages. Defaults to the last 30 days; from/to are optional Unix seconds, to exclusive. Retention and total/offset bound what can be retrieved. Read-only: no collection or auto-ban side effects.", O(map[string]any{"ip": S("optional exact IP"), "site": S("optional site"), "source": S("optional source"), "action": S("optional action"), "q": S("optional keyword"), "from": I("inclusive Unix seconds; default 30 days ago", 0, 1<<53), "to": I("exclusive Unix seconds; default now", 0, 1<<53), "limit": I("page size; default 100", 1, 1000), "offset": I("pagination offset", 0, 1<<30)}), func(ctx context.Context, raw json.RawMessage) (any, error) {
+		add("security_events", "Paginated stored security events: IP, country is available separately, action, WAF/rule/list/protection source, triggered rule IDs and messages. Defaults to the last 30 days; from/to are optional Unix seconds, to exclusive. Retention and total/offset bound what can be retrieved. Read-only: no collection or auto-ban side effects.", O(map[string]any{"ip": S("optional exact IP"), "site": S("optional site"), "source": S("optional source"), "action": S("optional action"), "category": S("event category; default security", "security", "infrastructure", "all"), "request_id": S("correlate Edge and WAF records for one request"), "q": S("optional keyword"), "from": I("inclusive Unix seconds; default 30 days ago", 0, 1<<53), "to": I("exclusive Unix seconds; default now", 0, 1<<53), "limit": I("page size; default 100", 1, 1000), "offset": I("pagination offset", 0, 1<<30)}), func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var a struct {
-				IP, Site, Source, Action, Q string
-				From, To                    int64
-				Limit, Offset               int
+				IP, Site, Source, Action, Q, Category string
+				RequestID                             string `json:"request_id"`
+				From, To                              int64
+				Limit, Offset                         int
 			}
 			if err := mcp.Args(raw, &a); err != nil {
 				return nil, err
@@ -187,7 +188,7 @@ func (s *Server) addMCPNetworkTools(m *mcp.Server) {
 			if a.To > 0 && a.To <= a.From {
 				return nil, fmt.Errorf("%w: invalid event time range", mcp.ErrArgs)
 			}
-			page, err := s.Events.Query(ctx, secevents.Filter{From: a.From, To: a.To, IP: a.IP, Site: a.Site, Source: a.Source, Action: a.Action, Q: a.Q, Limit: clampInt(a.Limit, 100, 1000), Offset: a.Offset})
+			page, err := s.Events.Query(ctx, secevents.Filter{From: a.From, To: a.To, IP: a.IP, Site: a.Site, Source: a.Source, Action: a.Action, Category: a.Category, RequestID: a.RequestID, Q: a.Q, Limit: clampInt(a.Limit, 100, 1000), Offset: a.Offset})
 			if err != nil {
 				return nil, err
 			}

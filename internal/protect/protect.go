@@ -233,6 +233,10 @@ func (sv *Service) saveSites(ctx context.Context, by map[string]webenv.SiteProte
 		return ErrChanged
 	}
 	snapshot, _ := json.Marshal(previous)
+	nextJSON, _ := json.Marshal(by)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO protect_history(created_at,before_json,after_json) VALUES(?,?,?)`, time.Now().Unix(), string(snapshot), string(nextJSON)); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO settings(key,value) VALUES('protect_rollback',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, string(snapshot)); err != nil {
 		return err
 	}
@@ -550,4 +554,50 @@ func (sv *Service) RollbackSites(ctx context.Context) error {
 		return err
 	}
 	return sv.saveSites(ctx, previous, "")
+}
+
+type PolicySnapshot struct {
+	ID        int64                         `json:"id"`
+	CreatedAt int64                         `json:"created_at"`
+	Before    map[string]webenv.SiteProtect `json:"before"`
+	After     map[string]webenv.SiteProtect `json:"after"`
+}
+
+func (sv *Service) History(ctx context.Context, limit, offset int) ([]PolicySnapshot, error) {
+	if limit < 1 || limit > 100 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	rows, err := sv.st.DB.QueryContext(ctx, `SELECT id,created_at,before_json,after_json FROM protect_history ORDER BY id DESC LIMIT ? OFFSET ?`, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []PolicySnapshot{}
+	for rows.Next() {
+		var x PolicySnapshot
+		var before, after string
+		if err = rows.Scan(&x.ID, &x.CreatedAt, &before, &after); err != nil {
+			return nil, err
+		}
+		if err = json.Unmarshal([]byte(before), &x.Before); err != nil {
+			return nil, err
+		}
+		if err = json.Unmarshal([]byte(after), &x.After); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+func (sv *Service) RestoreItems(ctx context.Context, id int64) (map[string]webenv.SiteProtect, error) {
+	var raw string
+	if err := sv.st.DB.QueryRowContext(ctx, `SELECT before_json FROM protect_history WHERE id=?`, id).Scan(&raw); err != nil {
+		return nil, ErrNotFound
+	}
+	var items map[string]webenv.SiteProtect
+	err := json.Unmarshal([]byte(raw), &items)
+	return items, err
 }

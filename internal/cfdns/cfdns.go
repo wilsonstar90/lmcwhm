@@ -31,6 +31,13 @@ func New(token string) *Client {
 	return &Client{token: token, http: &http.Client{Timeout: 20 * time.Second}}
 }
 
+type HTTPError struct {
+	Status  int
+	Message string
+}
+
+func (e *HTTPError) Error() string { return e.Message }
+
 type apiResp struct {
 	Success bool            `json:"success"`
 	Errors  []apiErr        `json:"errors"`
@@ -64,7 +71,7 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	defer resp.Body.Close()
 	var r apiResp
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&r); err != nil {
-		return fmt.Errorf("cloudflare: HTTP %d", resp.StatusCode)
+		return &HTTPError{resp.StatusCode, fmt.Sprintf("cloudflare: HTTP %d", resp.StatusCode)}
 	}
 	if !r.Success {
 		var msgs []string
@@ -77,7 +84,7 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		if denied {
 			msg += " — " + permissionHint(path)
 		}
-		return errors.New(msg)
+		return &HTTPError{resp.StatusCode, msg}
 	}
 	if out != nil {
 		return json.Unmarshal(r.Result, out)
@@ -88,6 +95,8 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 // permissionHint names the API token permission an endpoint needs.
 func permissionHint(path string) string {
 	switch {
+	case strings.Contains(path, "/rulesets"):
+		return `the token needs Zone WAF / Rulesets write access; custom rules and regex also depend on the zone plan`
 	case strings.Contains(path, "/firewall/access_rules"):
 		return `the token needs the "Zone → Firewall Services → Edit" permission`
 	case strings.Contains(path, "/settings/"):

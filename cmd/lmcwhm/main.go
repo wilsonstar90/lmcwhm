@@ -482,6 +482,7 @@ func serveCmd() *cobra.Command {
 				return err
 			}
 			fw.OnBlocksChanged = srv.SyncFirewall
+			go srv.WatchFirewallPolicy(ctx)
 			tp.OnEvent = srv.TamperAlerts()
 			go tp.Boot(ctx)
 			alerts.Src = srv.AlertSources()

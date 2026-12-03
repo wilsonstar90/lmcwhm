@@ -33,7 +33,7 @@ func TestAddressStatusPrecedenceAndSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"198.51.100.9": "block", "198.51.100.20": "allow", "192.0.2.8": "allow", "192.0.2.9": "block", "2001:db8::1": "allow", "2001:db8::2": "block", "203.0.113.2": "none", "203.0.113.250": "allow", "203.0.113.42": "none", "::ffff:198.51.100.20": "allow"}
+	want := map[string]string{"198.51.100.9": "allow", "198.51.100.20": "allow", "192.0.2.8": "allow", "192.0.2.9": "block", "2001:db8::1": "allow", "2001:db8::2": "block", "203.0.113.2": "none", "203.0.113.250": "allow", "203.0.113.42": "none", "::ffff:198.51.100.20": "allow"}
 	for ip, status := range want {
 		if got[ip].Status != status || !got[ip].FirewallEnabled {
 			t.Errorf("%s: %#v; want %s", ip, got[ip], status)

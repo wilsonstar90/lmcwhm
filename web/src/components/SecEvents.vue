@@ -18,7 +18,7 @@ interface EvRule { id: string; message: string; severity: string; data?: string 
 interface SecEvent {
   time: number; ip: string; host: string; site: string; method: string; uri: string; ua?: string; status: number
   action: 'blocked' | 'detected' | 'limited'; source: 'waf' | 'rule' | 'list' | 'ip' | 'protection' | 'cc'; rule: string
-  message?: string; severity?: string; messages?: EvRule[]
+  message?: string; severity?: string; messages?: EvRule[]; request_id?: string; category?: string
 }
 interface SiteRef { id: number; domain: string; waf_exclude: string[] | null }
 interface RuleRef { id: number; code: string; name: string; action: string; enabled: boolean }
@@ -36,6 +36,8 @@ const counts = ref<{ sources: Record<string, number>; actions: Record<string, nu
 const loading = ref(false)
 const source = ref('')
 const action = ref('')
+const category = ref('security')
+const requestID = ref('')
 const site = ref(props.site ?? '')
 const q = ref('')
 const ip = ref('')
@@ -68,7 +70,7 @@ async function load() {
   loading.value = true
   try {
     const p = new URLSearchParams({
-      ...when(), source: source.value, action: action.value, site: site.value, ip: ip.value, q: q.value.trim(),
+      ...when(), category: category.value, request_id: requestID.value, source: source.value, action: action.value, site: site.value, ip: ip.value, q: q.value.trim(),
       limit: String(pageSize.value), offset: String((page.value - 1) * pageSize.value),
     })
     const r = await get<{ items: SecEvent[]; total: number; sources: Record<string, number>; actions: Record<string, number>; top_ips: { ip: string; hits: number }[]; oldest: number }>(`/security/events?${p}`)
@@ -142,11 +144,13 @@ function options(e: SecEvent) {
     o.push({ label: t('evt.rule_off'), key: 'off' })
     o.push({ label: r.action === 'detect' ? t('evt.rule_block') : t('evt.rule_detect'), key: 'flip' })
   }
+  if (e.request_id) o.push({ label: t('unified.correlate'), key: 'correlate' })
   o.push({ label: t('evt.block_ip', { ip: e.ip }), key: 'ban' })
   o.push({ label: t('evt.allow_url', { path: e.uri.split('?')[0] }), key: 'allow' })
   return o
 }
 function pick(e: SecEvent, key: string) {
+  if (key === 'correlate') { requestID.value = e.request_id ?? ''; category.value = 'all'; source.value = ''; action.value = ''; ip.value = ''; q.value = ''; reload(); return }
   if (key.startsWith('x:')) return excludeCRS(e, key.slice(2))
   const r = ruleOf(e.rule)
   if (key === 'off' && r) return run(post(`/protect/rules/${r.id}/enabled`, { enabled: false }), `${t('evt.rule_off')} · ${r.code}`)
@@ -192,6 +196,8 @@ const detailRows = computed<DetailRow[]>(() => {
   if (!e) return []
   return [
     { label: t('common.time'), value: e.time ? datetime(e.time, locale.value) : '' },
+    { label: t('unified.request_id'), value: e.request_id || '—', mono: true },
+    { label: t('unified.category'), value: t(`unified.${e.category || 'security'}`) },
     { label: t('common.ip'), value: () => h(IpGeo, { ip: e.ip }) },
     { label: t('route.site'), value: e.site || '—' },
     { label: t('evt.request'), value: `${e.method} ${e.host}${e.uri}`, mono: true },
@@ -219,6 +225,8 @@ const detailRows = computed<DetailRow[]>(() => {
     <n-select :input-props="{ 'aria-label': t('route.site') }" v-if="!props.site" v-model:value="site" :options="siteOptions" size="small" filterable style="width: 200px" @update:value="reload" />
     <n-select :input-props="{ 'aria-label': t('evt.reason') }" v-model:value="source" :options="sourceOptions" size="small" style="width: 190px" @update:value="reload" />
     <n-select :input-props="{ 'aria-label': t('evt.action') }" v-model:value="action" :options="actionOptions" size="small" style="width: 150px" @update:value="reload" />
+    <n-select v-model:value="category" :aria-label="t('unified.category')" :options="['security', 'infrastructure', 'all'].map(value => ({ value, label: t(`unified.${value}`) }))" size="small" style="width: 180px" @update:value="reload" />
+    <n-tag v-if="requestID" closable @close="requestID = ''; reload()">{{ t('unified.correlated') }}</n-tag>
     <n-input v-model:value="q" size="small" clearable :placeholder="t('evt.search')" style="width: 220px" @keyup.enter="reload" @clear="reload" />
     <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
   </div>

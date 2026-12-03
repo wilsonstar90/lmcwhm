@@ -24,6 +24,9 @@ func (s *Server) m5Routes(r chi.Router) {
 	if s.Firewall != nil {
 		r.Get("/firewall", s.handleFirewall)
 		r.Get("/firewall/policy", s.handleFirewallPolicy)
+		r.Get("/settings/firewall-migration", s.handleFirewallMigration)
+		r.Post("/settings/firewall-migration", s.handleApplyFirewallMigration)
+		r.Get("/firewall/history", s.handleFirewallHistory)
 		r.Post("/firewall/exemptions", s.handleSaveExemption)
 		r.Post("/firewall/exemptions/{id}/delete", s.handleDeleteExemption)
 		r.Post("/firewall/decisions/{id}/delete", s.handleDeleteDecision)
@@ -193,7 +196,7 @@ func (s *Server) fwCDNResponse(r *http.Request, c firewall.CDNConfig) map[string
 	a := s.requestAddress(r)
 	return map[string]any{
 		"config": c, "cloudflare": netinfo.CloudflareRanges,
-		"request": map[string]any{"peer_ip": a.Peer, "client_ip": a.Client, "trusted_proxy": a.TrustedProxy, "external_tls": a.ExternalTLS},
+		"request": map[string]any{"peer_ip": a.Peer, "client_ip": a.Client, "trusted_proxy": a.TrustedProxy, "external_tls": a.ExternalTLS, "known": a.Known, "source": a.Source},
 	}
 }
 
@@ -457,6 +460,54 @@ func (s *Server) SyncFirewall() {
 		}
 		if report := s.syncFirewall(); len(report.Errors) == 0 {
 			return
+		}
+	}
+}
+
+func (s *Server) WatchFirewallPolicy(ctx context.Context) {
+	check := func() {
+		token := ""
+		if s.Web != nil {
+			if c, err := s.Web.Get(ctx); err == nil {
+				token = c.CFToken
+			}
+		}
+		cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		defer cancel()
+		s.Firewall.VerifyKernel(cctx)
+		edge := firewall.LayerCheck{State: "inactive", At: time.Now().Unix(), Coverage: "active IP ACLs and site-ban map only; website rules, WAF engine and packet path excluded"}
+		if s.Sites != nil && s.Sites.Env.RuntimeAvailable() {
+			edge.State = "applied"
+			revision := s.Firewall.Revision("edge")
+			lists, err := s.Firewall.EdgeLists(cctx)
+			if err == nil {
+				var bans map[string]string
+				bans, err = s.Firewall.SiteBanMap(cctx)
+				if err == nil {
+					edge.Desired, edge.Actual, err = s.Sites.Env.VerifyLists(cctx, webenv.EdgeIPs{Allow: lists.Allow, Self: lists.Self, Manual: lists.Manual, Block: lists.Block, Trust: lists.Trust, WebExempt: lists.WebExempt, WAFExempt: lists.WAFExempt}, bans)
+				}
+			}
+			if err != nil {
+				edge.State = "error"
+				edge.Error = err.Error()
+			}
+			if revision != s.Firewall.Revision("edge") {
+				edge.State = "pending"
+				edge.Error = ""
+			}
+		}
+		s.Firewall.RecordCheck("edge", edge)
+		s.Firewall.VerifyRemote(cctx, token)
+	}
+	check()
+	ticker := time.NewTicker(5 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			check()
 		}
 	}
 }

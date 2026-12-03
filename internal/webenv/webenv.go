@@ -27,7 +27,7 @@ import (
 //go:embed templates/*.tmpl
 var tmplFS embed.FS
 
-var tmpl = template.Must(template.New("").Funcs(template.FuncMap{"hostcond": vclHostCond}).ParseFS(tmplFS, "templates/*.tmpl"))
+var tmpl = template.Must(template.New("").Funcs(template.FuncMap{"hostcond": vclHostCond, "proxyHeader": proxyHeader}).ParseFS(tmplFS, "templates/*.tmpl"))
 
 const (
 	HAProxyImage = "haproxy:3.0"

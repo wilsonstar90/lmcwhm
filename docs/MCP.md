@@ -167,14 +167,14 @@ MCP 專用唯讀入口與既有 JSON API 共用資料與權限；未有專用寫
 
 Cloudflare 規則必須指定 `provider=cloudflare`、`zone_id`，使用 `page/size`，持續跟隨 `next_page` 至 0；這個入口讀 zone IP Access Rules，並不聲稱覆蓋所有 Cloudflare WAF／Rulesets／Access 產品。Linode 使用 `provider=linode`，可指定 `firewall_id`，否則讀面板已設定的 firewall。上游 API 或權限失敗會保留失敗狀態，不回傳假空規則。
 
-`ban_ip` 建立的來源為 MCP，只在本機生效；目前雲端同步只推送永久的手動黑白名單，並非所有自動封鎖。
+`ban_ip` 建立 unified manual membership，與 UI 手動名單相同，包含臨時項目，會同步到 enabled cloud targets；並非所有 automatic feed／CrowdSec／site auto-ban 都推送雲端。手動 IP allow、HTTP UA allow 優先，實際各層／各目標結果請讀 `/firewall/policy`。
 
 防火牆分範圍策略與分階段啟用亦經 `call_api` 使用真實 REST handler：
 
 | 功能 | 端點及內容 |
 | --- | --- |
-| 豁免、決策、套用狀態 | `GET /firewall/policy?offset=0`；decisions 每頁 50 筆，以 `total` 翻頁；exemptions 含 autoban／web／waf |
-| 新增／修改豁免 | `POST /firewall/exemptions`：`ip`、`scope`、`remark`、Unix `expires_at`（0 為永久）；同 IP／scope 更新同一項目 |
+| 豁免、決策、套用狀態 | `GET /firewall/policy?offset=0`；decisions 每頁 50 筆，以 `total` 翻頁；cloud 含逐目標 hash／核對時間／錯誤；舊 exemptions 已遷移到 manual allow |
+| 統一 IP 白名單 | `POST /firewall/ips`：`ip`、`list=allow`、`minutes`、`remark`；舊 `POST /firewall/exemptions` 回 410 |
 | 刪除豁免／自動決策 | `POST /firewall/exemptions/{id}/delete`、`POST /firewall/decisions/{id}/delete`；不刪其他來源 |
 | Auto-ban 策略 | `GET/PUT /security/autoban`：保留現值，編輯 `scope`、`mode`、`sites` 及門檻；site 僅接受已存在且非 passthrough 的主域名 |
 | 網站防護觀察／套用 | `POST /protect/sites/preview`，body `items`；回 `changes/version/applied:false`。以相同 `items` 及 `version` 呼叫 `PUT /protect/sites`，衝突回 409 |
@@ -183,3 +183,13 @@ Cloudflare 規則必須指定 `provider=cloudflare`、`zone_id`，使用 `page/s
 `ip_investigation` 另回匹配嘅 `exemptions`、`auto_decisions`、`decision_total`、`decision_limit=50` 及 `apply`；決策使用同一 offset 翻頁，與 events 分開計算上限。觀察決策及 expired 決策不等同目前封鎖；network policy 亦不代替 site scope 判定。新 mutation endpoints 需 operate／admin Token；read Token 只可 GET，連 POST preview 亦遵守原有 method-based 權限。全部 mutation 仍需遵循管理員 Token 嘅確認約定。
 
 網站暫停設定可經 `call_api` 的 `PATCH /sites/{id}` 儲存：`stop_mode` 為 `404`、`page` 或 `custom`，`stop_page` 為既有錯誤頁 ID，`stop_html` 為網站專屬 HTML（最多 64 KiB），`stop_allow_ips` 為 IP／CIDR 陣列（最多 256 項）。`POST /sites/batch`、`action: stop` 接受相同欄位；省略例外／HTML 時保留原設定，空陣列清除例外。例外只略過網站暫停，不略過其他安全規則；TLS passthrough 不支援。
+
+### 統一策略及真實 IP
+
+- 手動 IP 白名單優先於所有 IP block（包括較細網段）；HTTP UA 白名單亦優先。認證、Token 權限及 source-IP restriction 仍獨立生效。
+- HTTP 入口留到應用層判斷 UA。Cloudflare 用 conditional custom rules，Linode 用 HTTP ingress handoff；供應商限制或其他規則衝突會顯示 error／coverage，唔保證所有外部控制都可略過。SSH／TLS passthrough 只有 socket peer，無 UA 判斷。
+- `GET /firewall/history?ip=...&offset=0`：90 日決策歷史，每頁 50，少於 50 即末頁。
+- `GET /protect/sites/history?offset=0`：設定 before/after，每頁 50。還原所選 before 先 POST `/protect/sites/preview`，再 PUT `/protect/sites` 帶 `items`、`version`。MCP 無版本回 428；盲目 rollback endpoint 回 410。
+- 管理員 `GET /settings/firewall-migration` 預覽，`POST` 同路徑帶 `version`、`login`、`autoban` 選擇性改舊 defaults；預覽不修改資料，409 需重讀。
+- `security_events` 支援 `category=security|infrastructure|all` 及 `request_id`；預設 security。健康檢查分類不等於 WAF bypass。
+- `GET /firewall/cdn` 的 request 診斷含 `known`／`source`；由 `call_api` 讀到的是原 MCP 已驗證 caller，唔係直連 socket 證據。真實 IP 僅信任已配置代理，直連忽略標頭，無法確認代理訪客時拒絕並不加入訪客封鎖流程。

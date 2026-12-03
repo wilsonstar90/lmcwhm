@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -63,7 +64,24 @@ func (s *Server) gate(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		address := s.requestAddress(r)
+		r = r.WithContext(context.WithValue(r.Context(), resolvedAddressKey{}, address))
+		if !address.Known {
+			http.Error(w, "Visitor address unavailable", http.StatusServiceUnavailable)
+			return
+		}
 		cfg := s.Settings.Get()
+		if s.Firewall != nil {
+			blocked, err := s.Firewall.HTTPBlocked(r.Context(), s.clientIP(r), r.UserAgent())
+			if err != nil {
+				http.Error(w, "Service unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			if blocked {
+				unauthorized(w, cfg.UnauthStatus)
+				return
+			}
+		}
 
 		if !cfg.IPAllowed(net.ParseIP(s.clientIP(r))) {
 			unauthorized(w, cfg.UnauthStatus)

@@ -92,3 +92,16 @@ func BenchmarkParseAccess(b *testing.B) {
 		ParseAccess(line)
 	}
 }
+
+func TestRequestIDUsesDedicatedTrailingField(t *testing.T) {
+	line := `203.0.113.1 - - [01/Dec/2026:12:00:00 +0000] "GET / HTTP/1.1" 200 10 "-" "rid=deadbeef" "site.test" "-" "-" "0.01" "0.01"`
+	if got := ParseAccess(line); got.RequestID != "" {
+		t.Fatal("UA became correlation ID", got)
+	}
+	if got := ParseAccess(line + ` "rid=01234567-abcd"`); got.RequestID != "01234567-abcd" {
+		t.Fatal(got)
+	}
+	if got := ParseAccess(line + ` "rid=not-valid"`); got.RequestID != "" {
+		t.Fatal(got)
+	}
+}

@@ -71,14 +71,15 @@ func (w *WAF) Save(ctx context.Context, s webenv.WAFSettings) error {
 // Event is one transaction ModSecurity logged (blocked or, in detection
 // mode, flagged).
 type Event struct {
-	Time     int64       `json:"time"`
-	IP       string      `json:"ip"`
-	Host     string      `json:"host"`
-	Method   string      `json:"method"`
-	URI      string      `json:"uri"`
-	Status   int         `json:"status"`
-	Blocked  bool        `json:"blocked"`
-	Messages []EventRule `json:"messages"`
+	RequestID string      `json:"request_id,omitempty"`
+	Time      int64       `json:"time"`
+	IP        string      `json:"ip"`
+	Host      string      `json:"host"`
+	Method    string      `json:"method"`
+	URI       string      `json:"uri"`
+	Status    int         `json:"status"`
+	Blocked   bool        `json:"blocked"`
+	Messages  []EventRule `json:"messages"`
 }
 
 type EventRule struct {
@@ -123,6 +124,9 @@ func ParseEvent(line string) (Event, bool) {
 	t := a.Transaction
 	e := Event{IP: t.ClientIP, Method: t.Request.Method, URI: t.Request.URI, Status: t.Response.HTTPCode, Messages: []EventRule{}}
 	for k, v := range t.Request.Headers {
+		if strings.EqualFold(k, "X-Lmcwhm-Request-ID") && len(v) <= 64 {
+			e.RequestID = v
+		}
 		if strings.EqualFold(k, "host") {
 			e.Host = v
 		}

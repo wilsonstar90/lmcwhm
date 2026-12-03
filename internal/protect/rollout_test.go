@@ -58,3 +58,37 @@ func TestLegacyCDNPolicyCanBeReviewedAndSaved(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestMultipleSnapshotsRestoreOnlyReviewedSites(t *testing.T) {
+	sv := newSvc(t)
+	ctx := context.Background()
+	for _, by := range []map[string]webenv.SiteProtect{{"a.test": {On: true, CC: 10}}, {"a.test": {On: true, CC: 20}}, {"b.test": {On: true, CC: 50}}} {
+		if err := sv.SaveSites(ctx, by); err != nil {
+			t.Fatal(err)
+		}
+	}
+	history, err := sv.History(ctx, 50, 0)
+	if err != nil || len(history) != 3 {
+		t.Fatal(history, err)
+	}
+	previous, err := sv.RestoreItems(ctx, history[1].ID)
+	if err != nil || previous["a.test"].CC != 10 || len(previous) != 1 {
+		t.Fatal(previous, err)
+	}
+	current, _ := sv.Sites(ctx)
+	version := SiteVersion(map[string]webenv.SiteProtect{"a.test": current["a.test"]})
+	if err := sv.SaveSitesExpected(ctx, previous, version); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := sv.Sites(ctx)
+	if got["a.test"].CC != 10 || got["b.test"].CC != 50 {
+		t.Fatal(got)
+	}
+	if err := sv.SaveSitesExpected(ctx, previous, version); err != ErrChanged {
+		t.Fatal("stale restore accepted", err)
+	}
+	history, _ = sv.History(ctx, 50, 0)
+	if len(history) != 4 {
+		t.Fatal("restore not historized", history)
+	}
+}

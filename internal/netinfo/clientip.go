@@ -15,10 +15,12 @@ var CloudflareRanges = []string{
 	"2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32",
 }
 
-// ProxyConfig controls which immediate peers may supply Cloudflare headers.
+// ProxyConfig controls which immediate peers may supply visitor headers.
 type ProxyConfig struct {
 	CloudflareTunnel bool
 	CloudflareRanges []string
+	Ranges           []string
+	Headers          []string
 }
 
 // RequestAddress keeps the network peer separate from the claimed client.
@@ -27,6 +29,8 @@ type RequestAddress struct {
 	Client       string
 	TrustedProxy bool
 	ExternalTLS  bool
+	Known        bool   `json:"known"`
+	Source       string `json:"source"`
 }
 
 // PeerIP extracts and normalizes the socket peer.
@@ -62,12 +66,75 @@ func ResolveRequest(r *http.Request, cfg ProxyConfig) RequestAddress {
 	if cfg.CloudflareTunnel && err == nil && addr.IsLoopback() {
 		trusted = true
 	}
-	out := RequestAddress{Peer: peer, Client: peer, TrustedProxy: trusted, ExternalTLS: r.TLS != nil}
+	custom := err == nil && inRanges(addr, cfg.Ranges)
+	out := RequestAddress{Peer: peer, Client: peer, TrustedProxy: trusted || custom, ExternalTLS: r.TLS != nil, Known: err == nil, Source: "peer"}
+	// Direct local health/CLI requests carry no forwarding metadata. Keep them
+	// distinct from proxied visitors; loopback is never automatic ban evidence.
+	if err == nil && addr.IsLoopback() {
+		forwarded := false
+		for _, h := range append([]string{"CF-Connecting-IP", "X-Forwarded-For", "X-Forwarded-Proto", "X-Real-IP", "Forwarded"}, cfg.Headers...) {
+			if len(r.Header.Values(h)) > 0 {
+				forwarded = true
+				break
+			}
+		}
+		if !forwarded {
+			out.Source = "local_peer"
+			return out
+		}
+	}
+	if custom && !trusted {
+		out.Known = false
+		out.Client = ""
+		out.Source = "unresolved_proxy"
+		for _, header := range cfg.Headers {
+			values := r.Header.Values(header)
+			if len(values) != 1 {
+				continue
+			}
+			value := strings.TrimSpace(values[0])
+			if strings.EqualFold(header, "X-Forwarded-For") {
+				fields := strings.Split(value, ",")
+				value = ""
+				if len(fields) > 16 {
+					continue
+				}
+				for i := len(fields) - 1; i >= 0; i-- {
+					hop, err := netip.ParseAddr(strings.TrimSpace(fields[i]))
+					if err != nil || hop.Zone() != "" {
+						break
+					}
+					hop = hop.Unmap()
+					if !inRanges(hop, cfg.Ranges) && !inRanges(hop, CloudflareRanges) && !inRanges(hop, cfg.CloudflareRanges) {
+						value = hop.String()
+						break
+					}
+				}
+			}
+			if ip, e := netip.ParseAddr(value); e == nil && ip.Zone() == "" {
+				out.Client = ip.Unmap().String()
+				out.Known = true
+				out.Source = header
+				break
+			}
+		}
+		if strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https") {
+			out.ExternalTLS = true
+		}
+		return out
+	}
 	if !trusted {
 		return out
 	}
-	if ip, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("CF-Connecting-IP"))); err == nil {
+	// Headerless local health/CLI traffic already returned above. Any remaining
+	// trusted proxy must identify its visitor, including a local tunnel peer.
+	out.Known = false
+	out.Client = ""
+	out.Source = "unresolved_proxy"
+	if ip, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("CF-Connecting-IP"))); err == nil && ip.Zone() == "" && len(r.Header.Values("CF-Connecting-IP")) == 1 {
 		out.Client = ip.Unmap().String()
+		out.Known = true
+		out.Source = "CF-Connecting-IP"
 	}
 	if strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https") {
 		out.ExternalTLS = true

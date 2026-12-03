@@ -58,16 +58,46 @@ test('website rollout previews without applying and requires explicit confirmati
   expect(current.observe).toBe(true)
 })
 
-test('scoped exemption submits only the selected exemption and expiry', async ({ page }) => {
-  const entries: any[] = []
-  await page.route('**/api/v1/firewall/policy*', route => route.fulfill({ json: { exemptions: entries, decisions: [], total: 0, limit: 50, apply: {} } }))
-  await page.route('**/api/v1/firewall/exemptions', async route => { entries.push({ ...route.request().postDataJSON(), id: 1 }); await route.fulfill({ json: entries[0] }) })
+test('manual whitelist is unified without a scoped exemption editor', async ({ page }) => {
   await page.goto('/security?tab=ips')
-  const card = page.locator('.n-card').filter({ hasText: 'Scoped IP exemptions' })
-  await card.getByPlaceholder('IP / CIDR').fill('198.51.100.7')
-  await card.getByRole('button', { name: 'Create', exact: true }).click()
-  await expect.poll(() => entries.length).toBe(1)
-  expect(entries[0].scope).toBe('autoban')
-  expect(entries[0].expires_at).toBeGreaterThan(Date.now() / 1000)
-  await expect(card.locator('.n-data-table')).toContainText('198.51.100.7')
+  await expect(page.getByText('Scoped IP exemptions', { exact: true })).toHaveCount(0)
+  await expect(page.getByText(/One manual IP list applies/)).toBeVisible()
+})
+
+test('history restore uses preview and preserves version before writing', async ({ page }) => {
+  let writes = 0
+  await page.route('**/api/v1/protect/sites/history*', route => route.fulfill({ json: { items: [{ id: 2, created_at: 1700000000, before: { [site.domain]: { ...prot, observe: true } }, after: { [site.domain]: prot } }] } }))
+  await page.route('**/api/v1/protect/sites/preview', route => route.fulfill({ json: { version: 'restored-version', changes: [{ site: site.domain, before: prot, after: route.request().postDataJSON().items[site.domain] }] } }))
+  await page.route('**/api/v1/protect/sites', async route => {
+    if (route.request().method() === 'PUT') { writes++; expect(route.request().postDataJSON().version).toBe('restored-version'); expect(Object.keys(route.request().postDataJSON().items)).toEqual([site.domain]); await route.fulfill({ json: { ok: true } }); return }
+    await route.fulfill({ json: { sites: [site], info: { rules_on: false, spiders: [], has_asn: false } } })
+  })
+  await page.goto('/security?tab=protect')
+  await page.getByRole('button', { name: 'Policy versions', exact: true }).click()
+  await page.locator('.n-modal').getByRole('button', { name: 'Review website protection changes', exact: true }).click()
+  const modal = page.locator('.n-modal').filter({ hasText: 'Policy comparison only.' })
+  await expect(modal).toContainText('Enforce → Observe')
+  expect(writes).toBe(0)
+  await modal.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await expect.poll(() => writes).toBe(1)
+})
+
+test('legacy migration preview requires confirmation and shows resolved visitor', async ({ page }) => {
+  let writes = 0
+  await page.route('**/api/v1/settings/firewall-migration', async route => {
+    if (route.request().method() === 'POST') { writes++; const data = route.request().postDataJSON(); expect(data).toEqual({ version: 'migration-version', login: true, autoban: true }); await route.fulfill({ json: { ok: true } }); return }
+    await route.fulfill({ json: { version: 'migration-version', current: { login_scope: 'ip', autoban_scope: 'global', autoban_mode: 'enforce' }, address: { Peer: '192.0.2.1', Client: '198.51.100.7', known: true, source: 'CF-Connecting-IP' } } })
+  })
+  await page.goto('/security?tab=firewall')
+  await expect(page.getByText('Resolved visitor IP: 198.51.100.7', { exact: false })).toBeVisible()
+  const open = page.getByRole('button', { name: 'Preview safer legacy settings', exact: true })
+  await open.click()
+  const modal = page.locator('.n-modal')
+  await expect(modal).toContainText('global / enforce → site / observe')
+  expect(writes).toBe(0)
+  await modal.getByRole('button', { name: 'Cancel', exact: true }).click()
+  expect(writes).toBe(0)
+  await open.click()
+  await modal.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await expect.poll(() => writes).toBe(1)
 })

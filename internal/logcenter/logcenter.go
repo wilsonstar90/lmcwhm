@@ -86,23 +86,26 @@ func Tail(path string, n int, filter string) ([]string, error) {
 
 // Access is one line of the "main" log_format.
 type Access struct {
-	IP       string  `json:"ip"`
-	Time     int64   `json:"time"`
-	Method   string  `json:"method"`
-	Path     string  `json:"path"`
-	Proto    string  `json:"proto"`
-	Status   int     `json:"status"`
-	Bytes    int64   `json:"bytes"`
-	Duration float64 `json:"duration"` // seconds, including upstream work
-	Upstream float64 `json:"upstream"` // seconds spent by upstream servers
-	Referer  string  `json:"referer"`
-	UA       string  `json:"ua"`
-	Host     string  `json:"host"`
-	Site     string  `json:"site,omitempty"`
-	Block    string  `json:"block,omitempty"`  // why the edge refused it (ip, list, rule-wp-1002, cc, …)
-	Detect   string  `json:"detect,omitempty"` // a rule that only detects and matched
-	Raw      string  `json:"raw,omitempty"`    // unparsed line
+	RequestID string  `json:"request_id,omitempty"`
+	IP        string  `json:"ip"`
+	Time      int64   `json:"time"`
+	Method    string  `json:"method"`
+	Path      string  `json:"path"`
+	Proto     string  `json:"proto"`
+	Status    int     `json:"status"`
+	Bytes     int64   `json:"bytes"`
+	Duration  float64 `json:"duration"` // seconds, including upstream work
+	Upstream  float64 `json:"upstream"` // seconds spent by upstream servers
+	Referer   string  `json:"referer"`
+	UA        string  `json:"ua"`
+	Host      string  `json:"host"`
+	Site      string  `json:"site,omitempty"`
+	Block     string  `json:"block,omitempty"`  // why the edge refused it (ip, list, rule-wp-1002, cc, …)
+	Detect    string  `json:"detect,omitempty"` // a rule that only detects and matched
+	Raw       string  `json:"raw,omitempty"`    // unparsed line
 }
+
+var requestIDRe = regexp.MustCompile(`^ "rid=([a-fA-F0-9-]{1,64})"`)
 
 var accessRe = regexp.MustCompile(`^(\S+) - (\S+) \[([^\]]+)\] "([^"]*)" (\d{3}) (\d+) "([^"]*)" "([^"]*)"(?: "([^"]*)")?(?: "([^"]*)")?(?: "([^"]*)")?(?: "([^"]*)")?(?: "([^"]*)")?`)
 
@@ -122,7 +125,11 @@ func ParseAccess(line string) Access {
 	if m == nil {
 		return Access{Raw: line}
 	}
-	a := Access{IP: m[1], Referer: m[7], UA: m[8], Host: m[9], Block: m[10], Duration: seconds(m[12]), Upstream: seconds(m[13])}
+	var rid string
+	if tail := requestIDRe.FindStringSubmatch(line[len(m[0]):]); tail != nil {
+		rid = tail[1]
+	}
+	a := Access{RequestID: rid, IP: m[1], Referer: m[7], UA: m[8], Host: m[9], Block: m[10], Duration: seconds(m[12]), Upstream: seconds(m[13])}
 	if a.Block == "-" {
 		a.Block = ""
 	}

@@ -18,7 +18,7 @@ func TestPrecedence(t *testing.T) {
 		}
 	}
 	must(sv.AddIP(ctx, "198.51.100.0/24", "allow", 0, "manual", ""))
-	must(sv.AddIP(ctx, "198.51.100.9", "block", 0, "manual", "")) // narrower than the allow: wins
+	must(sv.AddIP(ctx, "198.51.100.9", "block", 0, "manual", "")) // narrower block remains suppressed by allow
 	must(sv.AddIP(ctx, "192.0.2.0/24", "block", 0, "manual", "")) // manual block
 	must(sv.AddIP(ctx, "192.0.2.77", "allow", 0, "manual", ""))   // narrower allow inside it: wins
 	must(sv.AddIP(ctx, "203.0.113.5", "block", time.Hour, "manual", ""))
@@ -37,10 +37,10 @@ func TestPrecedence(t *testing.T) {
 		t.Errorf("crowdsec bans: %s", ipList(ips))
 	}
 	// Manual conflicts.
-	if _, err := sv.AddIP(ctx, "198.51.100.0/24", "block", 0, "manual", ""); !errors.Is(err, ErrInAllow) {
+	if _, err := sv.AddIP(ctx, "198.51.100.0/24", "block", 0, "manual", ""); err != nil {
 		t.Errorf("same entry on both lists: %v", err)
 	}
-	if _, err := sv.AddIP(ctx, "192.0.2.0/24", "allow", 0, "manual", ""); !errors.Is(err, ErrInBlock) {
+	if _, err := sv.AddIP(ctx, "192.0.2.0/24", "allow", 0, "manual", ""); err != nil {
 		t.Errorf("same entry on both lists: %v", err)
 	}
 	if _, err := sv.AddIP(ctx, "203.0.113.250", "block", 0, "manual", ""); !errors.Is(err, ErrSelfServer) {
@@ -52,8 +52,8 @@ func TestPrecedence(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"set over4 { type ipv4_addr; flags interval; auto-merge; elements = { 198.51.100.9 }; }",
-		"set mblock4 { type ipv4_addr; flags interval; auto-merge; elements = { 192.0.2.0/24 }; }",
+		"set over4 { type ipv4_addr; flags interval; auto-merge; }",
+		"set mblock4 { type ipv4_addr; flags interval; auto-merge; elements = {",
 		"set mban4 { type ipv4_addr; flags timeout; elements = { 203.0.113.5 timeout",
 		"100.64.0.1 timeout",
 		"ip saddr @mblock4 counter drop", // no trusted-range exemption
@@ -62,10 +62,10 @@ func TestPrecedence(t *testing.T) {
 			t.Errorf("ruleset missing %q:\n%s", want, rs)
 		}
 	}
-	// Order: the narrower manual block, then allow, then manual blocks, then automatic.
+	// All allows precede manual and automatic blocks; no legacy override drop.
 	iOver, iAllow := strings.Index(rs, "@over4 counter drop"), strings.Index(rs, "@allow4 accept")
 	iManual, iAuto := strings.Index(rs, "@mblock4 counter drop"), strings.Index(rs, "@ban4 ip saddr != @trust4 ip saddr != @self4 counter drop")
-	if !(iOver < iAllow && iAllow < iManual && iManual < iAuto) || strings.Contains(rs, "@self4 accept") {
+	if !(iOver == -1 && iAllow < iManual && iManual < iAuto) || strings.Contains(rs, "@self4 accept") {
 		t.Errorf("order over %d allow %d manual %d auto %d (the server's addresses are not accepted outright)", iOver, iAllow, iManual, iAuto)
 	}
 
@@ -76,7 +76,7 @@ func TestPrecedence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(e.Over, ",") != "198.51.100.9" || !strings.Contains(strings.Join(e.Manual, ","), "192.0.2.0/24") ||
+	if len(e.Over) != 0 || !strings.Contains(strings.Join(e.Manual, ","), "192.0.2.0/24") ||
 		strings.Join(e.Self, ",") != "203.0.113.250/32" || strings.Contains(strings.Join(e.Allow, ","), "127.0.0.0/8") || strings.Contains(strings.Join(e.Block, ","), "198.51.100.30") {
 		t.Errorf("edge lists %+v", e)
 	}

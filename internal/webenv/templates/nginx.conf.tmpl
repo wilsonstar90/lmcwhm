@@ -64,7 +64,7 @@ http {
         "~^[0-9]{3}:(?<why>.*)$" $why;
         default $http_x_lmcwhm_block;
     }
-    log_format main '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" "$host" "$lmcwhm_block_reason" "$http_x_lmcwhm_detect" "$request_time" "$upstream_response_time"';
+    log_format main '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" "$host" "$lmcwhm_block_reason" "$http_x_lmcwhm_detect" "$request_time" "$upstream_response_time" "rid=$http_x_lmcwhm_request_id"';
     access_log /var/log/nginx/access.log main;
 {{- range .PHPUpstreams}}
     upstream {{.Name}} {
@@ -74,7 +74,7 @@ http {
 {{- end}}
 {{- if .GRPC}}
     # gRPC sites log the call's result (grpc-status trailer) as well.
-    log_format grpc '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" "$host" "$lmcwhm_block_reason" "$http_x_lmcwhm_detect" "$request_time" "$upstream_response_time" "grpc-status=$upstream_trailer_grpc_status"';
+    log_format grpc '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" "$host" "$lmcwhm_block_reason" "$http_x_lmcwhm_detect" "$request_time" "$upstream_response_time" "rid=$http_x_lmcwhm_request_id" "grpc-status=$upstream_trailer_grpc_status"';
 {{- end}}
 
     # Unknown hosts.

@@ -117,6 +117,10 @@ func (s *Server) applyPatternsWithRollback(w http.ResponseWriter, r *http.Reques
 			out = body
 		}
 	}
+	if err := s.Firewall.ReconcileLists(r.Context()); err != nil {
+		writeFWErr(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 

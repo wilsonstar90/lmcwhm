@@ -61,6 +61,9 @@ func (sv *Service) DeleteExemption(ctx context.Context, id int64) error {
 	return nil
 }
 func (sv *Service) Exempt(ctx context.Context, ip, scope string) bool {
+	if sv.Allowed(ctx, ip) {
+		return true
+	}
 	p, _, err := NormIP(ip)
 	if err != nil {
 		return false
@@ -138,7 +141,7 @@ func (sv *Service) Decide(ctx context.Context, site, ip string, ttl time.Duratio
 			return ErrAllowed
 		}
 	}
-	if scope == "global" && sv.Allowed(ctx, ip) || sv.Trusted(ctx, ip) || coveredBy(netip.PrefixFrom(a, a.BitLen()), sv.self()) {
+	if sv.Allowed(ctx, ip) || sv.Trusted(ctx, ip) || coveredBy(netip.PrefixFrom(a, a.BitLen()), sv.self()) {
 		return ErrAllowed
 	}
 	if mode == "enforce" && scope == "global" {
@@ -168,6 +171,12 @@ func (sv *Service) Decide(ctx context.Context, site, ip string, ttl time.Duratio
 	}
 	if err := tx.Commit(); err != nil {
 		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		_, err = sv.st.DB.ExecContext(ctx, `INSERT INTO fw_decision_history(decision_id,ip,site,event,detail,created_at) SELECT id,ip,site,'matched',?,? FROM fw_auto_decisions WHERE ip=? AND site=? AND scope=? AND mode=?`, reason, now, ip, site, scope, mode)
+		if err != nil {
+			return err
+		}
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
 		sv.listsChanged()
@@ -253,7 +262,35 @@ func (sv *Service) expirePolicy(ctx context.Context, now int64) {
 		changed = changed || n > 0
 	}
 	sv.st.DB.ExecContext(ctx, `DELETE FROM fw_auto_decisions WHERE expires_at<?`, now-30*86400)
+	sv.st.DB.ExecContext(ctx, `DELETE FROM fw_decision_history WHERE created_at<?`, now-90*86400)
 	if changed {
 		sv.listsChanged()
 	}
+}
+
+type DecisionHistory struct {
+	ID         int64  `json:"id"`
+	DecisionID int64  `json:"decision_id"`
+	IP         string `json:"ip"`
+	Site       string `json:"site"`
+	Event      string `json:"event"`
+	Detail     string `json:"detail"`
+	CreatedAt  int64  `json:"created_at"`
+}
+
+func (sv *Service) History(ctx context.Context, ip string, offset int) ([]DecisionHistory, error) {
+	rows, err := sv.st.DB.QueryContext(ctx, `SELECT id,decision_id,ip,site,event,detail,created_at FROM fw_decision_history WHERE (?='' OR ip=?) ORDER BY id DESC LIMIT 50 OFFSET ?`, ip, ip, max(0, offset))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []DecisionHistory{}
+	for rows.Next() {
+		var x DecisionHistory
+		if err = rows.Scan(&x.ID, &x.DecisionID, &x.IP, &x.Site, &x.Event, &x.Detail, &x.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
 }

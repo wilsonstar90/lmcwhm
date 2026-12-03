@@ -264,7 +264,7 @@ func (s *Server) buildMCP() *mcp.Server {
 				}
 				return ips, err
 			})
-		add(operate, "ban_ip", "Block an IP", "Adds a local MCP-sourced IP/CIDR block. MCP bans are not synced to cloud providers; cloud sync covers permanent manual entries only.",
+		add(operate, "ban_ip", "Block an IP", "Adds a unified manual IP/CIDR block across local HTTP/network and enabled cloud executors. Manual IP and HTTP UA whitelists take precedence. Inspect firewall policy for per-target application status.",
 			O(map[string]any{"ip": S("IP address or CIDR"), "minutes": I("block duration; 0 = permanent", 0, 525600), "reason": S("why")}, "ip"), true,
 			func(ctx context.Context, raw json.RawMessage) (any, error) {
 				var a struct {
@@ -275,7 +275,7 @@ func (s *Server) buildMCP() *mcp.Server {
 					return nil, err
 				}
 				return mcpAction(s, ctx, "firewall.ban", "security", func(ctx context.Context) (any, error) {
-					return s.Firewall.AddIP(ctx, a.IP, "block", time.Duration(a.Minutes)*time.Minute, "mcp", a.Reason)
+					return s.Firewall.AddIP(ctx, a.IP, "block", time.Duration(a.Minutes)*time.Minute, "manual", a.Reason)
 				})
 			})
 		add(operate, "unban_ip", "Unblock an IP", "Removes an IP or CIDR from the block list.",

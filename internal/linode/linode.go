@@ -5,6 +5,7 @@ package linode
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,10 +13,9 @@ import (
 	"net/http"
 	"net/netip"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
-
-	"github.com/wilsonstar90/lmcwhm/internal/netinfo"
 )
 
 var BaseURL = "https://api.linode.com/v4"
@@ -248,7 +248,7 @@ var ErrTooManyRules = errors.New("linode: the firewall would have more than 25 i
 
 func managed(label string) bool {
 	switch label {
-	case BlockLabel, AllowLabel, PortsLabel, BlockUDPLabel, AllowUDPLabel:
+	case BlockLabel, AllowLabel, PortsLabel, BlockUDPLabel, AllowUDPLabel, "lmcwhm-http-ingress":
 		return true
 	}
 	return false
@@ -262,41 +262,6 @@ func managed(label string) bool {
 // Policies beyond Linode's per-rule limit return overflow and an error;
 // callers must retain the existing cloud rules.
 func ApplyManaged(r Rules, blocked, allowed []string, ports string) (Rules, []string, error) {
-	// Trim each allow around narrower blocks; more-specific allow entries
-	// remain independent exceptions. This preserves longest-prefix policy.
-	var effective []string
-	for _, a := range allowed {
-		p, err := netip.ParsePrefix(a)
-		if err != nil {
-			if addr, e := netip.ParseAddr(a); e == nil {
-				p = netip.PrefixFrom(addr, addr.BitLen())
-			} else {
-				continue
-			}
-		}
-		var exceptions []netip.Prefix
-		for _, b := range blocked {
-			q, err := netip.ParsePrefix(b)
-			if err != nil {
-				if addr, e := netip.ParseAddr(b); e == nil {
-					q = netip.PrefixFrom(addr, addr.BitLen())
-				} else {
-					continue
-				}
-			}
-			if p.Overlaps(q) && q.Bits() > p.Bits() {
-				exceptions = append(exceptions, q)
-			}
-		}
-		for _, part := range netinfo.ExcludePrefixes(p, exceptions) {
-			if part.IsSingleIP() {
-				effective = append(effective, part.Addr().String())
-			} else {
-				effective = append(effective, part.String())
-			}
-		}
-	}
-	allowed = effective
 	allowSet := map[string]bool{}
 	for _, a := range allowed {
 		allowSet[a] = true
@@ -352,25 +317,73 @@ func ApplyManaged(r Rules, blocked, allowed []string, ports string) (Rules, []st
 }
 
 // ManagedEqual compares read-back policy semantics, preserving rule order.
-func ManagedEqual(have, want Rules) bool {
-	canonical := func(r Rules) string {
-		own := []Rule{}
-		for _, x := range r.Inbound {
-			if !managed(x.Label) {
-				continue
-			}
-			x.Description = ""
-			x.Addresses = split(append(append([]string{}, x.Addresses.IPv4...), x.Addresses.IPv6...))
-			sort.Strings(x.Addresses.IPv4)
-			sort.Strings(x.Addresses.IPv6)
-			x.Ports = strings.ReplaceAll(x.Ports, " ", "")
-			own = append(own, x)
-		}
-		b, _ := json.Marshal(struct {
-			Inbound []Rule
-			In, Out string
-		}{own, r.InboundPolicy, r.OutboundPolicy})
-		return string(b)
+func ManagedEqual(have, want Rules) bool { return PolicyHash(have) == PolicyHash(want) }
+
+// Include all inbound rules, including their position relative to managed rules:
+// an external rule inserted ahead of a block can change effective policy.
+func PolicyHash(r Rules) string {
+	r.Inbound = append([]Rule{}, r.Inbound...)
+	for i := range r.Inbound {
+		x := &r.Inbound[i]
+		x.Description = ""
+		x.Addresses = split(append(append([]string{}, x.Addresses.IPv4...), x.Addresses.IPv6...))
+		sort.Strings(x.Addresses.IPv4)
+		sort.Strings(x.Addresses.IPv6)
+		x.Ports = strings.ReplaceAll(x.Ports, " ", "")
 	}
-	return canonical(have) == canonical(want)
+	b, _ := json.Marshal(r)
+	return fmt.Sprintf("%x", sha256.Sum256(b))
+}
+
+// ApplyManagedHTTP delegates only declared HTTP entry ports to the HTTP policy.
+// Linode cannot inspect UA. Exclude HTTP from our TCP IP drop rather than adding
+// a universal allow: existing port restrictions and foreign rules still apply.
+func ApplyManagedHTTP(r Rules, blocked, allowed []string, ports, httpPorts string) (Rules, []string, error) {
+	next, overflow, err := ApplyManaged(r, blocked, allowed, ports)
+	if err != nil {
+		return r, overflow, err
+	}
+	if httpPorts == "" {
+		return next, overflow, nil
+	}
+	var excluded []int
+	for _, value := range strings.Split(httpPorts, ",") {
+		port, e := strconv.Atoi(strings.TrimSpace(value))
+		if e != nil || port < 1 || port > 65535 {
+			return r, nil, errors.New("linode.invalid_http_ports")
+		}
+		excluded = append(excluded, port)
+	}
+	sort.Ints(excluded)
+	var ranges []string
+	pieces, start := 0, 1
+	add := func(end int) {
+		if start > end {
+			return
+		}
+		if start == end {
+			ranges = append(ranges, strconv.Itoa(start))
+			pieces++
+		} else {
+			ranges = append(ranges, fmt.Sprintf("%d-%d", start, end))
+			pieces += 2
+		}
+	}
+	for _, port := range excluded {
+		if port < start {
+			continue
+		}
+		add(port - 1)
+		start = port + 1
+	}
+	add(65535)
+	if pieces > 15 || len(ranges) == 0 {
+		return r, nil, errors.New("linode.invalid_http_ports")
+	}
+	for i := range next.Inbound {
+		if next.Inbound[i].Label == BlockLabel {
+			next.Inbound[i].Ports = strings.Join(ranges, ",")
+		}
+	}
+	return next, overflow, nil
 }

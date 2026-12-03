@@ -29,7 +29,7 @@ func newSvc(t *testing.T) (*Service, string) {
 	}
 	log := filepath.Join(dir, "nft.log")
 	fake := filepath.Join(dir, "nft")
-	os.WriteFile(fake, []byte("#!/bin/sh\necho \"== $*\" >> "+log+"\ncat >> "+log+"\n"), 0o755)
+	os.WriteFile(fake, []byte("#!/bin/sh\nif [ \"$1\" = \"-j\" ]; then exit 1; fi\necho \"== $*\" >> "+log+"\ncat >> "+log+"\n"), 0o755)
 	sv := New(st, box, nil)
 	sv.nft = fake
 	sv.PanelPort = func() int { return 8888 }

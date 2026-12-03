@@ -12,6 +12,7 @@ import SecEvents from './SecEvents.vue'
 import TaskModal from './TaskModal.vue'
 import CdnHeaderList, { type CdnHeader } from './CdnHeaderList.vue'
 import { Icon } from './icons'
+import { datetime } from '../format'
 
 interface Prot { on: boolean; observe: boolean; fake_spider: boolean; cdn: boolean; cdn_headers?: CdnHeader[] | null; idc: boolean; crawler: boolean; cc: number }
 interface Row { domain: string; aliases: string[]; type: string; supported: boolean; proxied: boolean; protect: Prot; blocked: number; blocked_24h: number }
@@ -87,16 +88,21 @@ async function confirmPreview() {
   preview.value = null
   await apply(items, version)
 }
+interface Snapshot { id: number; created_at: number; before: Record<string, Prot>; after: Record<string, Prot> }
+const history = ref<Snapshot[]>([])
+const historyVisible = ref(false)
+const historyPage = ref(1)
 async function rollback() {
-  if (saving.value) return
-  saving.value = true
   try {
-    const r = await post<{ task_id?: string }>('/protect/sites/rollback')
-    if (r.task_id) task.value = { id: r.task_id, title: t('policy.rollback') }
-    else await load()
-    emit('changed')
-  } catch (e) { fail(e) } finally { saving.value = false }
+    history.value = (await get<{ items: Snapshot[] }>(`/protect/sites/history?offset=${(historyPage.value - 1) * 50}`)).items
+    historyVisible.value = true
+  } catch (e) { fail(e) }
 }
+async function restore(snapshot: Snapshot) {
+  historyVisible.value = false
+  await save(snapshot.before)
+}
+
 const set = (r: Row, patch: Partial<Prot>) => save({ [r.domain]: { ...r.protect, ...patch } })
 
 const batchOptions = computed(() =>
@@ -261,6 +267,15 @@ const columns = computed<DataTableColumns<Row>>(() => [
 </script>
 
 <template>
+  <n-modal v-model:show="historyVisible" preset="card" :title="t('unified.versions')" style="width: min(700px, 94vw)">
+    <p>{{ t('unified.restore_hint') }}</p>
+    <n-space vertical><n-card v-for="snapshot in history" :key="snapshot.id" size="small" :title="datetime(snapshot.created_at, locale)">
+      <p style="overflow-wrap: anywhere">#{{ snapshot.id }} · {{ Object.keys(snapshot.before).join(', ') }}</p>
+      <n-button @click="restore(snapshot)">{{ t('policy.preview') }}</n-button>
+    </n-card>
+    <n-space><n-button :disabled="historyPage === 1" @click="historyPage--; rollback()">{{ t('unified.previous') }}</n-button><n-button :disabled="history.length < 50" @click="historyPage++; rollback()">{{ t('unified.next') }}</n-button></n-space></n-space>
+  </n-modal>
+
   <n-space justify="space-between" align="center" style="margin-bottom: 12px">
     <n-space align="center" :size="8">
       <n-tag :type="info.rules_on ? 'success' : 'default'" size="small" :bordered="false">{{ t('prot.rules_state', { s: info.rules_on ? t('sec.on') : t('sec.off') }) }}</n-tag>
@@ -268,7 +283,7 @@ const columns = computed<DataTableColumns<Row>>(() => [
     </n-space>
     <n-space :size="8">
       <n-input v-model:value="q" size="small" clearable :placeholder="t('prot.search')" style="width: 200px" />
-      <n-popconfirm @positive-click="rollback"><template #trigger><n-button size="small" :disabled="saving">{{ t('policy.rollback') }}</n-button></template>{{ t('policy.rollback_hint') }}</n-popconfirm>
+      <n-button size="small" :disabled="saving" @click="historyPage = 1; rollback()">{{ t('unified.versions') }}</n-button>
       <n-button size="small" @click="openSettings">{{ t('prot.settings') }}</n-button>
       <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
     </n-space>

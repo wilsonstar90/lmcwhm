@@ -72,19 +72,9 @@ func (sv *Service) AddressStatuses(ctx context.Context, ips []string) (map[strin
 			return nil, err
 		}
 		cls := classifyIPs(entries, self)
-		// Override networks may have been split around a narrower allow.
-		relevant := cls.over[:0]
-		for _, x := range cls.over {
-			if p, _, err := NormIP(x.IP); err == nil && p.Contains(addr) {
-				relevant = append(relevant, x)
-			}
-		}
-		cls.over = relevant
 		result := AddressStatus{Status: "none", FirewallEnabled: cfg.Enabled && sv.Available(), Matches: []AddressMatch{}}
 		var effective []IP
 		switch {
-		case len(cls.over) > 0:
-			result.Status, result.Reason, effective = "block", "manual", cls.over
 		case len(cls.allow) > 0:
 			result.Status, result.Reason, effective = "allow", "manual", cls.allow
 		case len(cls.mblock) > 0:

@@ -24,16 +24,15 @@ func TestRealIPConfig(t *testing.T) {
 	cfg := string(edge["haproxy.cfg"])
 	for _, want := range []string{
 		"http-request set-var(txn.via_cf) bool(1) if from_cf",
-		"http-request set-src req.hdr_ip(CF-Connecting-IP,1) if { var(txn.via_cf) -m bool }",
+		"http-request set-var(txn.visitor) req.hdr_ip(CF-Connecting-IP,1) if { var(txn.via_cf) -m bool }",
 		"http-request del-header CF-Connecting-IP if !{ var(txn.via_cf) -m bool }",
 		"http-request set-var(txn.via_cdn) bool(1) if from_cdn !from_cf",
 		"http-request set-var(txn.cip) req.hdr_ip(X-Real-IP,-1) if { var(txn.via_cdn) -m bool } !{ var(txn.cip) -m found }",
 		"http-request set-var(txn.cip) req.hdr_ip(True-Client-IP,-1) if { var(txn.via_cdn) -m bool } !{ var(txn.cip) -m found }",
 		"http-request set-src var(txn.cip) if { var(txn.cip) -m found }",
-		"http-request set-var(txn.block) str(403:ip) if !blocked { src -f " + e.EdgeDir() + "/lists/block.lst } !trusted !ip_allow !ip_self !acme",
-		"http-request set-var(txn.block) str(403:ip) if ip_over !acme",
-		"http-request set-var(txn.block) str(403:ip) if !blocked { src -f " + e.EdgeDir() + "/lists/mblock.lst } !ip_allow !acme",
-		"http-request set-var(txn.allow) bool(true) if { src -f " + e.EdgeDir() + "/lists/allow.lst } !ip_over",
+		"http-request set-var(txn.block) str(403:ip) if !blocked { src -f " + e.EdgeDir() + "/lists/block.lst } !trusted !ip_allow !ua_pass !ip_self !acme",
+		"http-request set-var(txn.block) str(403:ip) if !blocked { src -f " + e.EdgeDir() + "/lists/mblock.lst } !ip_allow !ua_pass !acme",
+		"http-request set-var(txn.allow) bool(true) if { src -f " + e.EdgeDir() + "/lists/allow.lst }",
 	} {
 		if !strings.Contains(cfg, want) {
 			t.Errorf("haproxy.cfg missing %q", want)
@@ -224,7 +223,7 @@ func TestPatternLists(t *testing.T) {
 	for _, want := range []string{
 		"acl list_block req.hdr(user-agent) -m sub -i -f " + e.EdgeDir() + "/maps/ua_block_contains.lst",
 		"acl list_pass path -m beg -i -f " + e.EdgeDir() + "/maps/url_allow_prefix.lst",
-		"http-request set-var(txn.block) str(403:list) if !blocked list_block !list_pass !web_allow !acme",
+		"http-request set-var(txn.block) str(403:list) if !blocked list_block !list_pass !web_allow !ip_allow !acme",
 		"http-request del-header X-Lmcwhm-Pass", "http-request set-header X-Lmcwhm-Pass 1 if list_pass || waf_allow", "http-request set-header X-Lmcwhm-Allow 1 if web_allow",
 	} {
 		if !strings.Contains(cfg, want) {

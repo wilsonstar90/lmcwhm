@@ -40,9 +40,9 @@ func TestProtectionConfig(t *testing.T) {
 	cfg := string(edge["haproxy.cfg"])
 	d := e.EdgeDir()
 	for _, want := range []string{
-		"str(403:rule-wp-1002) if !blocked guard !web_allow !list_pass !acme { path -m end -i -f " + d + "/maps/rules/wp-1002_0.lst }",
-		"str(403:rule-wp-1001) if !blocked guard !web_allow !list_pass !acme { path -m beg -i -f " + d + "/maps/rules/wp-1001_0.lst }",
-		"str(403:rule-wp-1001) if !blocked guard !web_allow !list_pass !acme { query -m sub -i -f " + d + "/maps/rules/wp-1001_1.lst }",
+		"str(403:rule-wp-1002) if !blocked guard !web_allow !ip_allow !list_pass !acme { path -m end -i -f " + d + "/maps/rules/wp-1002_0.lst }",
+		"str(403:rule-wp-1001) if !blocked guard !web_allow !ip_allow !list_pass !acme { path -m beg -i -f " + d + "/maps/rules/wp-1001_0.lst }",
+		"str(403:rule-wp-1001) if !blocked guard !web_allow !ip_allow !list_pass !acme { query -m sub -i -f " + d + "/maps/rules/wp-1001_1.lst }",
 		"{ req.body -m sub -i -f " + d + "/maps/rules/c7_0.lst } !{ path -m beg -i -f " + d + "/maps/rules/c7_1.lst }",
 		"http-request wait-for-body time 15s", "stick-table type string len 320", "sc_http_req_rate(0),sub(txn.cc) gt 0",
 		"use_backend be_web if blocked",
@@ -90,9 +90,9 @@ func TestCDNHeaders(t *testing.T) {
 	}
 	cfg := string(edge["haproxy.cfg"])
 	for _, want := range []string{
-		"set-var(txn.rip) req.hdr_ip(CF-Connecting-IP,-1) if cdn_peer { var(txn.cdng) -m str 1 } !{ var(txn.rip) -m found } { req.hdr(CF-Connecting-IP) -m found }",
-		"set-var(txn.rip) req.hdr_ip(X-Forwarded-For,-1) if cdn_peer { var(txn.cdng) -m str 1 }",
-		"set-var(txn.rip) req.hdr_ip(X-Real-IP,-1) if cdn_peer { var(txn.cdng) -m str 2 }",
+		"set-var(txn.rip) req.hdr_ip(CF-Connecting-IP,-1) if { var(txn.via_cdn) -m bool } { var(txn.cdng) -m str 1 } !{ var(txn.rip) -m found } { req.fhdr_cnt(CF-Connecting-IP) eq 1 }",
+		"set-var(txn.walk) req.hdr_ip(X-Forwarded-For,-1) if { var(txn.via_cdn) -m bool } { var(txn.cdng) -m str 1 }",
+		"set-var(txn.rip) req.hdr_ip(X-Real-IP,-1) if { var(txn.via_cdn) -m bool } { var(txn.cdng) -m str 2 }",
 		"http-request set-src var(txn.rip) if { var(txn.rip) -m found }",
 	} {
 		if !strings.Contains(cfg, want) {
@@ -103,7 +103,7 @@ func TestCDNHeaders(t *testing.T) {
 		t.Error("cdn_only refusal or an invalid header in the config")
 	}
 	// The visitor address is settled before the IP lists are checked.
-	if strings.Index(cfg, "set-src var(txn.rip)") > strings.Index(cfg, "lists/block.lst") {
+	if strings.Index(cfg, "set-src var(txn.rip)") > strings.Index(cfg, "http-request set-var(txn.block) str(403:ip)") {
 		t.Error("CDN address applied after the block list")
 	}
 }

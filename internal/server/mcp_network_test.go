@@ -208,14 +208,24 @@ func TestMCPScopedPolicyWriteAuthorization(t *testing.T) {
 		t.Fatal("read token wrote exemption")
 	}
 	out := mcpStructured(t, e.mcpTool(write, "call_api", args))
+	if out["status"] != float64(410) {
+		t.Fatal(out)
+	}
+	args["path"] = "/firewall/ips"
+	args["body"] = map[string]any{"ip": "198.51.100.1", "list": "allow", "remark": "synthetic unified"}
+	if out := e.mcpTool(read, "call_api", args); out["isError"] != true {
+		t.Fatal("read token wrote unified allow")
+	}
+	out = mcpStructured(t, e.mcpTool(write, "call_api", args))
 	if out["status"] != float64(200) {
 		t.Fatal(out)
 	}
-	if e.srv.Firewall.Allowed(ctx, "198.51.100.1") {
-		t.Fatal("exemption opened ports")
+	if !e.srv.Firewall.Allowed(ctx, "198.51.100.1") {
+		t.Fatal("unified whitelist not active")
 	}
 	inv := mcpStructured(t, e.mcpTool(read, "ip_investigation", map[string]any{"ip": "198.51.100.1"}))
-	if !strings.Contains(mustMarshal(inv), "synthetic scope") {
-		t.Fatal("investigation hid scoped policy", inv)
+	if !strings.Contains(mustMarshal(inv), "synthetic unified") {
+		t.Fatal("investigation hid unified policy")
 	}
+
 }

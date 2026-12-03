@@ -414,7 +414,8 @@
       "in_block": "This address is on the manual block list; remove it there first",
       "self_server": "This is the server's own address: blocking it cuts websites and containers off from it",
       "allowed": "This address is allowed (or the server's own) and is not banned automatically",
-      "cloud_read_failed": "Unable to read {provider} firewall rules. Check the configured credential, resource ID and read permissions."
+      "cloud_read_failed": "Unable to read {provider} firewall rules. Check the configured credential, resource ID and read permissions.",
+      "use_unified_allowlist": "Use the unified IP whitelist instead of scoped exemptions."
     },
     "waf": {
       "invalid_settings": "Invalid WAF settings",
@@ -544,7 +545,9 @@
       "invalid_settings": "Invalid settings",
       "not_found": "Rule not found",
       "builtin": "Built-in rules cannot be deleted; switch them off or reset them",
-      "changed": "Website settings changed. Reload and preview again."
+      "changed": "Website settings changed. Reload and preview again.",
+      "version_required": "Preview this change first and send its version.",
+      "rollback_preview_required": "Choose a change to preview restoring its previous settings. Only the sites in that change are affected. Confirm the preview to apply; concurrent edits require a new preview."
     },
     "errpages": {
       "invalid_page": "Invalid page: it needs a name and content (up to 256 KB)",
@@ -559,6 +562,10 @@
     "autoban": {
       "invalid": "Invalid auto-ban settings: window 1–1440 minutes, at least 2 times, ban 1–525600 minutes",
       "unavailable": "Auto-ban is not available"
+    },
+    "policy": {
+      "invalid_migration": "Choose at least one change from a current preview.",
+      "settings_not_saved": "Save the regular settings first, then preview this migration again."
     }
   },
   "task": {
@@ -1392,7 +1399,7 @@
       "d30": "30 days"
     },
     "lists_hint": "Allowed addresses skip every rule; blocked ones are dropped for all ports, also for Docker-published ports. Your own address cannot be blocked.",
-    "lists_inactive": "The firewall is off: lists are saved but not enforced on this server.",
+    "lists_inactive": "Host firewall is off. Unified HTTP lists and enabled cloud targets remain independent.",
     "sync": "Sync to Cloudflare / Linode",
     "sync_now": "Sync now",
     "sync_hint": "Permanent blocks are pushed to the edges enabled under Linode / Cloudflare (automatically after changes). Temporary bans stay on the server.",
@@ -1423,7 +1430,7 @@
     "added": "Added",
     "cloud_sync": "Cloud sync",
     "synced_yes": "Pushed to Linode / Cloudflare when sync is on",
-    "synced_no": "Server only (only permanent manual entries are synced)",
+    "synced_no": "Local automatic entry (manual entries sync to enabled cloud targets)",
     "lists_hint2": "Allowed addresses bypass every rule; blocked ones are dropped on all ports, Docker ports included. You cannot block your own address. Permanent entries added here are also the only ones synced to Linode / Cloudflare.",
     "sync_scope": "Only the block and allow entries you add by hand (permanent ones) are pushed. Bans from CrowdSec, MCP and the public lists stay on this server: they change too often for the Linode and Cloudflare APIs.",
     "linode_sync2": "Push the manual block and allow lists (lmcwhm-allow / lmcwhm-block rules, placed first)",
@@ -2824,7 +2831,7 @@
     "builtin_list": "Built-in list (no download)",
     "edit": "Edit entry",
     "keep_expiry": "Keep the current expiry",
-    "precedence": "Precedence: manual block and allow entries come first (where they overlap, the narrower one wins), then the server's own addresses, then trusted ranges and automatic blocks (CrowdSec, lists, auto-ban, MCP). An allowed address is never refused by the WAF, website protection, CC or any automatic block.",
+    "precedence": "One manual IP list applies to panel/API/MCP, managed websites/WAF, host networking and enabled cloud targets. Manual IP allow wins over every IP block; manual UA allow also wins for HTTP, without bypassing authentication. Only managed HTTP entry ports defer IP checks to the application; arbitrary forwarded services do not.",
     "system_allow": "The server's own addresses (detected, nothing to add): never refused by IP blocks, CrowdSec, auto-ban, IDC or CC; the WAF and the UA / URL lists still check them.",
     "overridden": "Allowed"
   },
@@ -2874,8 +2881,8 @@
       "idc_on": "No IDC on",
       "idc_off": "No IDC off"
     },
-    "note_order": "Order: IP block list → UA / URL block lists → CDN only → fake spider → no IDC → scrapers → dedicated rules → CC. Allowed IPs and UA / URL allow lists skip site protection.",
-    "note_cdn": "Behind Cloudflare the real visitor IP is used (Firewall → Real visitor IP). Passthrough sites end TLS elsewhere, so this does not apply to them.",
+    "note_order": "One manual IP list applies to panel/API/MCP, managed websites/WAF, host networking and enabled cloud targets. Manual IP allow wins over every IP block; manual UA allow also wins for HTTP, without bypassing authentication. Only managed HTTP entry ports defer IP checks to the application; arbitrary forwarded services do not.",
+    "note_cdn": "Only configured trusted proxies may supply visitor headers. X-Forwarded-For is walked from right to left through trusted proxies (maximum 16 hops); the first untrusted hop is the visitor. VPN/NAT exits remain the observable IP. MCP internal calls show the authenticated caller, not a new socket.",
     "note_count": "Blocked counts come from the site logs (403 / 429), updated every hour.",
     "crawlers_hint": "One User-Agent fragment per line (refused when contained, any case).",
     "idc_hint": "One AS number and name per line, e.g. 16509 Amazon AWS. {n} ranges now.",
@@ -3941,5 +3948,50 @@
     "login_account_ip": "Account + IP, with an IP total cap",
     "login_ip": "Shared by IP (legacy)",
     "login_total": "Maximum failures across accounts on one IP"
+  },
+  "unified": {
+    "status_hint": "Desired and applied revisions track each executor independently. Cloud checks run at startup and every five minutes without writing rules. These checks verify managed configuration, not end-to-end packet delivery.",
+    "cloud_hint": "Manual IP / UA exceptions apply to managed HTTP rules. Cloudflare IP Access rules owned by others and Bot Fight Mode can still block. Plan, permission or capacity failures remain visible. Origin 403/custom pages are retained; Cloudflare uses its own block response. SSH and other non-HTTP traffic use socket IP, without UA exceptions.",
+    "list_hint": "One manual IP list applies to panel/API/MCP, managed websites/WAF, host networking and enabled cloud targets. Manual IP allow wins over every IP block; manual UA allow also wins for HTTP, without bypassing authentication. Only managed HTTP entry ports defer IP checks to the application; arbitrary forwarded services do not.",
+    "address": "Current request address",
+    "peer": "Network peer",
+    "visitor": "Resolved visitor IP",
+    "address_source": "Resolution source",
+    "unknown": "Unconfirmed visitor address",
+    "address_hint": "Only configured trusted proxies may supply visitor headers. X-Forwarded-For is walked from right to left through trusted proxies (maximum 16 hops); the first untrusted hop is the visitor. VPN/NAT exits remain the observable IP. MCP internal calls show the authenticated caller, not a new socket.",
+    "migrate": "Preview safer legacy settings",
+    "migrate_hint": "Only selected settings will change after confirmation. Existing thresholds, site overrides and enabled switches stay intact. Existing bans are not removed. Stale previews are rejected.",
+    "login_change": "Login lock scope: {current} → account + IP",
+    "autoban_change": "Auto-ban: {scope} / {mode} → site / observe",
+    "history": "Decision history",
+    "history_hint": "Created, repeated matches, expiry, revocation and application errors are retained for 90 days. Removing a current decision keeps its history.",
+    "event": "Event",
+    "previous": "Previous",
+    "next": "Next",
+    "desired": "Desired configuration hash",
+    "actual": "Read-back configuration hash",
+    "versions": "Policy versions",
+    "restore_hint": "Choose a change to preview restoring its previous settings. Only the sites in that change are affected. Confirm the preview to apply; concurrent edits require a new preview.",
+    "correlate": "Show related request events",
+    "correlated": "Related request events",
+    "request_id": "Request ID",
+    "category": "Event category",
+    "security": "Security",
+    "infrastructure": "Internal health checks",
+    "all": "All events",
+    "events": {
+      "created": "Created",
+      "matched": "Matched again",
+      "updated": "Updated",
+      "expired": "Expired",
+      "revoked": "Revoked",
+      "imported": "Imported",
+      "apply_failed": "Application failed",
+      "manual_added": "Manual entry saved",
+      "manual_removed": "Manual entry removed"
+    },
+    "verification": "Runtime read-back",
+    "verify_kernel": "Kernel rules and static sets are compared with the last successful apply. Timeout memberships and the packet path are not verified.",
+    "verify_edge": "Active IP ACLs and the site-ban map are compared with desired policy. Other website rules, the WAF engine and the packet path are not verified."
   }
 }

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"github.com/wilsonstar90/lmcwhm/internal/firewall"
 	"net/http"
 	"strconv"
@@ -18,21 +19,10 @@ func (s *Server) handleFirewallPolicy(w http.ResponseWriter, r *http.Request) {
 		writeFWErr(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"exemptions": xs, "decisions": ds, "total": total, "limit": 50, "apply": s.Firewall.ApplyStates()})
+	writeJSON(w, 200, map[string]any{"exemptions": xs, "decisions": ds, "total": total, "limit": 50, "apply": s.Firewall.ApplyStates(), "cloud": firewall.LastSync(), "checks": s.Firewall.Checks()})
 }
 func (s *Server) handleSaveExemption(w http.ResponseWriter, r *http.Request) {
-	var x firewall.Exemption
-	if err := decode(r, &x); err != nil {
-		writeErr(w, 400, err)
-		return
-	}
-	out, err := s.Firewall.SaveExemption(r.Context(), x)
-	if err != nil {
-		writeFWErr(w, err)
-		return
-	}
-	s.auditCat(r, "security", "firewall.exemption.save", x.Scope+" "+out.IP)
-	writeJSON(w, 200, out)
+	writeErr(w, http.StatusGone, errors.New("fw.use_unified_allowlist"))
 }
 func (s *Server) handleDeleteExemption(w http.ResponseWriter, r *http.Request) {
 	if err := s.Firewall.DeleteExemption(r.Context(), idParam(r)); err != nil {
@@ -49,4 +39,13 @@ func (s *Server) handleDeleteDecision(w http.ResponseWriter, r *http.Request) {
 	}
 	s.auditCat(r, "security", "firewall.autoban.remove", r.URL.Path)
 	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleFirewallHistory(w http.ResponseWriter, r *http.Request) {
+	xs, err := s.Firewall.History(r.Context(), r.URL.Query().Get("ip"), intParam(r, "offset", 0, 1<<30))
+	if err != nil {
+		writeFWErr(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"items": xs, "limit": 50})
 }

@@ -24,6 +24,7 @@ func (s *Server) protectRoutes(r chi.Router) {
 	r.Put("/protect/sites", s.handlePutProtectSites)
 	r.Post("/protect/sites/preview", s.handlePreviewProtectSites)
 	r.Post("/protect/sites/rollback", s.handleRollbackProtectSites)
+	r.Get("/protect/sites/history", s.handleProtectHistory)
 	r.Get("/security/events", s.handleSecEvents)
 	r.Get("/security/autoban", s.handleAutoBan)
 	r.Put("/security/autoban", s.handlePutAutoBan)
@@ -114,6 +115,14 @@ func (s *Server) handlePutProtectSites(w http.ResponseWriter, r *http.Request) {
 			writeProtectErr(w, protect.ErrBadSettings)
 			return
 		}
+	}
+	if in.Version == "" {
+		if r.Context().Value(mcpAPIUserKey{}) != nil || r.Header.Get("X-Lmcwhm-Policy-Version") == "required" {
+			writeErr(w, 428, errors.New("protect.version_required"))
+			return
+		}
+		w.Header().Set("Warning", `299 lmcwhm "Unversioned policy write is deprecated"`)
+		s.auditCat(r, "security", "protect.legacy_unversioned", r.URL.Path)
 	}
 	if err := s.Protect.SaveSitesExpected(r.Context(), in.Items, in.Version); err != nil {
 		if errors.Is(err, protect.ErrChanged) {
@@ -284,11 +293,18 @@ func (s *Server) handlePreviewProtectSites(w http.ResponseWriter, r *http.Reques
 	}
 	writeJSON(w, 200, map[string]any{"changes": changes, "applied": false, "version": protect.SiteVersion(beforeItems)})
 }
+
+// Legacy blind rollback cannot safely overwrite newer edits. Restore a selected
+// history snapshot through preview + versioned PUT /protect/sites instead.
 func (s *Server) handleRollbackProtectSites(w http.ResponseWriter, r *http.Request) {
-	if err := s.Protect.RollbackSites(r.Context()); err != nil {
+	writeErr(w, http.StatusGone, errors.New("protect.rollback_preview_required"))
+}
+
+func (s *Server) handleProtectHistory(w http.ResponseWriter, r *http.Request) {
+	xs, err := s.Protect.History(r.Context(), 50, intParam(r, "offset", 0, 1<<30))
+	if err != nil {
 		writeProtectErr(w, err)
 		return
 	}
-	s.auditCat(r, "security", "protect.rollback", "")
-	s.applyPatterns(w, r, map[string]bool{"ok": true})
+	writeJSON(w, 200, map[string]any{"items": xs, "limit": 50})
 }

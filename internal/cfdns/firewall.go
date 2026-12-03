@@ -113,29 +113,8 @@ func (c *Client) SyncBlocks(ctx context.Context, zoneID string, ips []string) (a
 
 // SyncAccess makes the zone's lmcwhm access rules exactly: "block" for
 // blocks and "whitelist" (allow) for allows. An address on both lists is
-// allowed. Wider allows containing narrower blocks are rejected because
-// IP Access Rules cannot preserve the local longest-prefix precedence.
+// allowed. Manual allows take precedence regardless of prefix length.
 func (c *Client) SyncAccess(ctx context.Context, zoneID string, blocks, allows []string) (added, removed int, skipped []string, err error) {
-	// IP Access Rules cannot express a narrower block inside a wider allow
-	// consistently with the local longest-prefix policy. Refuse that sync,
-	// retaining existing cloud state rather than claiming equivalent protection.
-	prefix := func(s string) (netip.Prefix, bool) {
-		if a, err := netip.ParseAddr(strings.TrimSpace(s)); err == nil {
-			a = a.Unmap()
-			return netip.PrefixFrom(a, a.BitLen()), true
-		}
-		p, err := netip.ParsePrefix(strings.TrimSpace(s))
-		return p.Masked(), err == nil
-	}
-	for _, a := range allows {
-		for _, b := range blocks {
-			p, ok := prefix(a)
-			q, valid := prefix(b)
-			if ok && valid && p.Overlaps(q) && p.Bits() < q.Bits() {
-				return 0, 0, nil, fmt.Errorf("cloudflare: overlapping allow %s and narrower block %s cannot preserve local precedence", a, b)
-			}
-		}
-	}
 	have, err := c.AccessRules(ctx, zoneID)
 	if err != nil {
 		return 0, 0, nil, err

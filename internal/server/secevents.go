@@ -39,7 +39,7 @@ func (s *Server) handleSecEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	from, to := s.dayRange(r)
-	f := secevents.Filter{From: from, To: to, Site: q.Get("site"), Source: q.Get("source"), Action: q.Get("action"),
+	f := secevents.Filter{Category: q.Get("category"), RequestID: q.Get("request_id"), From: from, To: to, Site: q.Get("site"), Source: q.Get("source"), Action: q.Get("action"),
 		IP: strings.TrimSpace(q.Get("ip")), Q: q.Get("q"), Limit: intParam(r, "limit", 100, 1000), Offset: intParam(r, "offset", 0, 1<<30)}
 	// Collection and automatic enforcement run in the background, never on GET.
 	p, err := s.Events.Query(r.Context(), f)

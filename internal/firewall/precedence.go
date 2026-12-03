@@ -8,20 +8,11 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/wilsonstar90/lmcwhm/internal/netinfo"
 )
 
-// Precedence of the address lists, highest first:
-//
-//  1. Manual entries (added in the panel). A manual block is never exempted
-//     by a trusted range; where a manual block and a manual allow overlap the
-//     narrower one wins (allow 1.2.3.0/24 + block 1.2.3.4 blocks 1.2.3.4).
-//  2. The server's own addresses (every interface, loopback, container
-//     bridges): never banned automatically (a manual block still holds).
-//  3. Trusted ranges (Cloudflare, crawlers): never banned automatically.
-//  4. Automatic blocks (CrowdSec, lists, MCP, auto-ban), skipped wherever a
-//     manual allow or the server's own address covers them.
+// Manual IP allows always precede blocks, including narrower manual blocks.
+// Server/trust addresses only exempt automatic bans. HTTP also honours manual
+// UA allows at the application layer; L4 rules cannot inspect request headers.
 
 var (
 	ErrInAllow        = errors.New("fw.in_allow")    // a manual block of an address the allow list names
@@ -114,7 +105,7 @@ func coveredBy(p netip.Prefix, list []netip.Prefix) bool {
 type ipSets struct {
 	allow  []IP // manual allow
 	self   []netip.Prefix
-	over   []IP // manual blocks narrower than a manual allow: matched before the allow list
+	over   []IP // reserved empty legacy render set; manual allows always win
 	mblock []IP // manual blocks (no trusted-range exemption)
 	block  []IP // automatic blocks not covered by an allow
 }
@@ -143,32 +134,7 @@ func classifyIPs(ips []IP, self []netip.Prefix) ipSets {
 			continue
 		}
 		if x.Source == "manual" {
-			narrower := false
-			for _, a := range allowP {
-				if covers(a, p) && a.Bits() < p.Bits() {
-					narrower = true
-					break
-				}
-			}
-			if narrower {
-				// Remove more-specific allow exceptions from this override.
-				var exceptions []netip.Prefix
-				for _, a := range allowP {
-					if covers(p, a) && a.Bits() > p.Bits() {
-						exceptions = append(exceptions, a)
-					}
-				}
-				for _, part := range netinfo.ExcludePrefixes(p, exceptions) {
-					piece := x
-					piece.IP = part.String()
-					if part.IsSingleIP() {
-						piece.IP = part.Addr().String()
-					}
-					s.over = append(s.over, piece)
-				}
-			} else {
-				s.mblock = append(s.mblock, x)
-			}
+			s.mblock = append(s.mblock, x)
 			continue
 		}
 		if coveredBy(p, allowP) || coveredBy(p, s.self) {
@@ -239,8 +205,8 @@ func (sv *Service) AllowPrefixes(ctx context.Context) []string {
 	return out
 }
 
-// checkManual refuses a manual entry that contradicts the other list for
-// the same address, or that blocks the server itself.
+// checkManual refuses a manual block of the server itself. Opposite manual
+// memberships may coexist; the allow membership takes precedence.
 func (sv *Service) checkManual(ctx context.Context, p netip.Prefix, norm, list string) error {
 	if list == "block" && p.IsSingleIP() {
 		for _, s := range sv.self() {
@@ -249,42 +215,14 @@ func (sv *Service) checkManual(ctx context.Context, p netip.Prefix, norm, list s
 			}
 		}
 	}
-	other := "allow"
-	if list == "allow" {
-		other = "block"
-	}
-	var n int
-	sv.st.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM fw_ips WHERE ip = ? AND list = ? AND source = 'manual'`, norm, other).Scan(&n)
-	if n > 0 {
-		if list == "block" {
-			return ErrInAllow
-		}
-		return ErrInBlock
-	}
+
 	return nil
 }
 
-// manualConflicts is checkManual for many entries: it reads the other list
-// once.
+// manualConflicts applies the server-address guard to bulk imports.
 func (sv *Service) manualConflicts(ctx context.Context, list string) func(netip.Prefix, string) bool {
-	other := "allow"
-	if list == "allow" {
-		other = "block"
-	}
-	names := map[string]bool{}
-	if rows, err := sv.st.DB.QueryContext(ctx, `SELECT ip FROM fw_ips WHERE list = ? AND source = 'manual'`, other); err == nil {
-		for rows.Next() {
-			var ip string
-			rows.Scan(&ip)
-			names[ip] = true
-		}
-		rows.Close()
-	}
 	self := sv.self()
 	return func(p netip.Prefix, norm string) bool {
-		if names[norm] {
-			return true
-		}
 		if list == "block" && p.IsSingleIP() {
 			for _, s := range self {
 				if s.Contains(p.Addr()) {

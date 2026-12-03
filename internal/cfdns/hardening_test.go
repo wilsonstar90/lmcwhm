@@ -73,7 +73,7 @@ func TestCloudModeChangeUsesPatch(t *testing.T) {
 	}
 }
 
-func TestCloudRejectsUnrepresentablePrecedence(t *testing.T) {
+func TestCloudAllowsWhitelistOverNarrowerBlock(t *testing.T) {
 	called := false
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		called = true
@@ -83,11 +83,11 @@ func TestCloudRejectsUnrepresentablePrecedence(t *testing.T) {
 	old := BaseURL
 	BaseURL = ts.URL
 	defer func() { BaseURL = old }()
-	if _, _, _, err := New("synthetic").SyncAccess(context.Background(), "z", []string{"192.0.2.1"}, []string{"192.0.2.0/24"}); err == nil {
-		t.Fatal("accepted incompatible precedence")
+	if _, _, _, err := New("synthetic").SyncAccess(context.Background(), "z", []string{"192.0.2.1"}, []string{"192.0.2.0/24"}); err != nil {
+		t.Fatal(err)
 	}
-	if called {
-		t.Fatal("contacted provider before rejecting incompatible policy")
+	if !called {
+		t.Fatal("did not apply compatible whitelist priority")
 	}
 }
 

@@ -44,14 +44,13 @@ func (sv *Service) ImportIPs(ctx context.Context, list string, ips []string, ttl
 		return 0, 0, err
 	}
 	if added > 0 {
+		sv.listsChanged()
+		sv.blocksChanged()
 		if c, _ := sv.Config(ctx); c.Enabled && sv.Available() {
 			if _, err := sv.Apply(ctx); err != nil {
 				return added, skipped, err
 			}
-		} else {
-			sv.listsChanged()
 		}
-		sv.blocksChanged()
 	}
 	return added, skipped, nil
 }
@@ -64,14 +63,13 @@ func (sv *Service) ClearIPs(ctx context.Context, list string) (int64, error) {
 	}
 	n, _ := res.RowsAffected()
 	if n > 0 {
+		sv.listsChanged()
+		sv.blocksChanged()
 		if list == "block" {
 			err = sv.applyBans(ctx)
 		} else if c, _ := sv.Config(ctx); c.Enabled && sv.Available() {
 			_, err = sv.Apply(ctx)
-		} else {
-			sv.listsChanged()
 		}
-		sv.blocksChanged()
 	}
 	return n, err
 }
@@ -189,14 +187,13 @@ func (sv *Service) KeepIP(ctx context.Context, id int64) error {
  VALUES(?,?,'manual',?,0,?) ON CONFLICT(ip,list,source) DO UPDATE SET expires_at=0`, norm, x.List, x.Remark, time.Now().Unix()); err != nil {
 		return err
 	}
+	sv.listsChanged()
+	sv.blocksChanged()
 	if c, _ := sv.Config(ctx); c.Enabled && sv.Available() {
 		if _, err := sv.Apply(ctx); err != nil {
 			return err
 		}
-	} else {
-		sv.listsChanged()
 	}
-	sv.blocksChanged()
 	return nil
 }
 
@@ -241,14 +238,13 @@ func (sv *Service) UpdateIP(ctx context.Context, id int64, ip string, ttl time.D
 		}
 		return x, err
 	}
+	sv.listsChanged()
+	sv.blocksChanged()
 	if c, _ := sv.Config(ctx); c.Enabled && sv.Available() {
 		if _, err := sv.Apply(ctx); err != nil {
 			return x, err
 		}
-	} else {
-		sv.listsChanged()
 	}
-	sv.blocksChanged()
 	return x, nil
 }
 

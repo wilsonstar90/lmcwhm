@@ -78,8 +78,7 @@ out="$(curl -s -H 'X-Real-IP: 203.0.113.9' --resolve php.test:80:127.0.0.1 http:
 [[ "$out" == *"ip=203.0.113.9"* ]] || fail "CDN header not used: $out"
 out="$(curl -sk -H 'X-Real-IP: 203.0.113.9' --resolve php.test:443:127.0.0.1 https://php.test/index.php)"
 [[ "$out" == *"ip=203.0.113.9"* ]] || fail "CDN header not used over https: $out"
-out="$(curl -s -H 'CF-Connecting-IP: 198.51.100.1' --resolve php.test:80:127.0.0.1 http://php.test/index.php)"
-[[ "$out" == *"ip=127.0.0.1"* ]] || fail "CF-Connecting-IP believed from a non-Cloudflare address: $out"
+[[ "$(code -H 'CF-Connecting-IP: 198.51.100.1' --resolve php.test:80:127.0.0.1 http://php.test/index.php)" == 503 ]] || fail "unresolved custom proxy visitor was accepted"
 if command -v nft >/dev/null; then
   api PUT /firewall '{"enabled":true,"policy":"accept","ping":true}' | grep -q '"ok":true' || fail "enable firewall"
   api POST /firewall/ips '{"ip":"203.0.113.9","list":"block"}' >/dev/null
@@ -104,25 +103,24 @@ if command -v nft >/dev/null; then
   [[ "$code" == 200 ]] || fail "unblocked visitor still refused ($code)"
   pass "blocked by the real visitor address at the edge"
 
-  # Precedence: manual entries first, the narrower one wins where they overlap;
-  # network allows do not imply HTTP/WAF exemptions.
+  # One manual whitelist wins across HTTP/WAF and network rules.
   rcode() { curl -s -o /dev/null -w '%{http_code}' -H "X-Real-IP: $1" "${@:2}" --resolve php.test:80:127.0.0.1 http://php.test/index.php; }
   api POST /firewall/ips '{"ip":"203.0.113.0/24","list":"allow"}' | grep -q '"id"' || fail "add allow range"
   api POST /firewall/ips '{"ip":"203.0.113.20","list":"block"}' | grep -q '"id"' || fail "add a block inside the allow range"
-  [[ "$(api POST /firewall/ips '{"ip":"203.0.113.0/24","list":"block"}' | jget "['code']")" == fw.in_allow ]] || fail "the same range on both lists"
+  api POST /firewall/ips '{"ip":"203.0.113.0/24","list":"block"}' | grep -q '"id"' || fail "coexisting manual memberships rejected"
   api POST /firewall/patterns '{"kind":"ua","list":"block","match":"contains","value":"sqlmap","enabled":true}' >/dev/null
   sleep 4
-  [[ "$(rcode 203.0.113.20)" == 403 ]] || fail "a manual block inside an allowed range is let in"
-  [[ "$(rcode 203.0.113.21)" == 200 ]] || fail "allowed address refused"
-  [[ "$(rcode 203.0.113.21 -A sqlmap/1.7)" == 403 ]] || fail "network allow bypassed HTTP protection"
-  EXEMPT="$(api POST /firewall/exemptions '{"ip":"203.0.113.0/24","scope":"web"}' | jget "['id']")"
-  sleep 4
-  [[ "$(rcode 203.0.113.21 -A sqlmap/1.7)" == 200 ]] || fail "scoped HTTP exemption was not applied"
-  [[ "$(rcode 203.0.113.20 -A sqlmap/1.7)" == 403 ]] || fail "HTTP exemption bypassed explicit IP block"
-  api POST "/firewall/exemptions/$EXEMPT/delete" >/dev/null
+  [[ "$(rcode 203.0.113.20)" == 200 ]] || fail "narrower manual block overrode whitelist"
+  [[ "$(rcode 203.0.113.21 -A sqlmap/1.7)" == 200 ]] || fail "unified manual whitelist did not bypass HTTP protection"
   [[ "$(rcode 198.51.100.50 -A sqlmap/1.7)" == 403 ]] || fail "UA black list no longer applies to others"
-  nft list set inet lmcwhm over4 | grep -q 203.0.113.20 || fail "narrower block not in the nftables override set"
-  nft list chain inet lmcwhm input | awk '/@over4 counter/{o=NR} /@allow4 accept/{a=NR} /@mblock4 counter/{m=NR} /@ban4 ip saddr != @trust4 ip saddr != @self4 counter/{b=NR} END{exit !(o<a && a<m && m<b)}' || fail "nftables order: override, allow, manual block, automatic: $(nft list chain inet lmcwhm input)"
+  api POST /firewall/ips '{"ip":"198.51.100.50","list":"block"}' >/dev/null
+  api POST /firewall/patterns '{"kind":"ua","list":"allow","match":"prefix","value":"TrustedBot/","enabled":true}' >/dev/null
+  sleep 4
+  [[ "$(rcode 198.51.100.50 -A TrustedBot/1)" == 200 ]] || fail "manual UA allow did not override IP block"
+  [[ "$(rcode 198.51.100.50 -A ordinary)" == 403 ]] || fail "IP block no longer applies without UA allow"
+  api POST /firewall/patterns/clear '{"kind":"ua","list":"allow"}' >/dev/null
+  nft list chain inet lmcwhm input | awk '/@allow4 accept/{a=NR} /@mblock4 counter/{m=NR} END{exit !(a<m)}' || fail "manual allow must precede IP drops"
+  nft list chain inet lmcwhm input | grep -q 'tcp dport !=' || fail "HTTP IP checks not deferred to application"
   api GET '/firewall/ips?list=allow&source=manual' | grep -q '"system_allow":\[' || fail "server addresses not listed"
   api POST /firewall/patterns/clear '{"kind":"ua","list":"block"}' >/dev/null
   for l in allow block; do
@@ -130,7 +128,7 @@ if command -v nft >/dev/null; then
       api POST "/firewall/ips/$id/delete" >/dev/null
     done
   done
-  pass "manual black and white lists come first; the narrower entry wins"
+  pass "manual IP and HTTP UA whitelist priority"
   api PUT /firewall '{"enabled":false,"policy":"accept","ping":true}' >/dev/null
 fi
 api PUT /firewall/cdn '{"ranges":[],"headers":[]}' >/dev/null
@@ -138,7 +136,7 @@ pass "visitor address from a trusted CDN header only"
 
 # ---------- a website behind a CDN (網站防護 → CDN, like aaPanel) ----------
 # The site's headers are believed only from a configured CDN peer, in order;
-# X-Forwarded-For gives its last address. Sites without the switch ignore them.
+# X-Forwarded-For skips trusted hops from the right. Sites without the switch ignore them.
 [[ "$(curl -s -H 'X-Real-IP: 203.0.113.7' --resolve php.test:80:127.0.0.1 http://php.test/index.php)" == *"ip=127.0.0.1"* ]] || fail "X-Real-IP believed before CDN is on"
 api PUT /protect/sites '{"items":{"php.test":{"on":true,"cdn":true}}}' | grep -q '"ok":true' || fail "turn CDN on"
 api PUT /firewall/cdn '{"ranges":["127.0.0.1"],"headers":[{"name":"X-Real-IP"}]}' >/dev/null
@@ -147,6 +145,13 @@ out="$(curl -s -H 'X-Real-IP: 203.0.113.7' --resolve php.test:80:127.0.0.1 http:
 [[ "$out" == *"ip=203.0.113.7"* ]] || fail "site CDN header not used: $out"
 out="$(curl -sk -H 'X-Forwarded-For: 192.0.2.1, 203.0.113.6' --resolve php.test:443:127.0.0.1 https://php.test/index.php)"
 [[ "$out" == *"ip=203.0.113.6"* ]] || fail "X-Forwarded-For: not its last address: $out"
+out="$(curl -s -H 'X-Forwarded-For: 198.51.100.99, 203.0.113.6, 127.0.0.1' --resolve php.test:80:127.0.0.1 http://php.test/index.php)"
+[[ "$out" == *"ip=203.0.113.6"* ]] || fail "XFF trusted-hop boundary: $out"
+[[ "$(code -H 'X-Forwarded-For: 203.0.113.6, invalid' --resolve php.test:80:127.0.0.1 http://php.test/index.php)" == 503 ]] || fail "malformed last XFF hop accepted"
+[[ "$(code -H 'X-Forwarded-For: 203.0.113.6' -H 'X-Forwarded-For: 198.51.100.99' --resolve php.test:80:127.0.0.1 http://php.test/index.php)" == 503 ]] || fail "ambiguous XFF headers accepted"
+out="$(curl -s -H 'X-Forwarded-For: 2001:db8::6, 127.0.0.1' --resolve php.test:80:127.0.0.1 http://php.test/index.php)"
+[[ "$out" == *"ip=2001:db8::6"* ]] || fail "IPv6 XFF visitor: $out"
+
 out="$(curl -s -H 'CF-Connecting-IP: 203.0.113.5' -H 'X-Real-IP: 203.0.113.7' --resolve php.test:80:127.0.0.1 http://php.test/index.php)"
 [[ "$out" == *"ip=203.0.113.5"* ]] || fail "headers not tried in order: $out"
 api PUT /protect/sites '{"items":{"php.test":{"on":true,"cdn":true,"cdn_headers":["X-Test-Client"]}}}' | grep -q '"ok":true' || fail "custom CDN headers"

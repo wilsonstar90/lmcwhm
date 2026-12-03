@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"io"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,26 +31,28 @@ const (
 )
 
 type Event struct {
-	ID       int64                `json:"id"`
-	Time     int64                `json:"time"`
-	IP       string               `json:"ip"`
-	Host     string               `json:"host"`
-	Site     string               `json:"site"`
-	Method   string               `json:"method"`
-	URI      string               `json:"uri"`
-	UA       string               `json:"ua,omitempty"`
-	Status   int                  `json:"status"`
-	Action   string               `json:"action"` // blocked | detected | limited
-	Source   string               `json:"source"` // waf | rule | list | ip | protection | cc
-	Rule     string               `json:"rule"`   // CRS id, dedicated rule code or protection check
-	Message  string               `json:"message,omitempty"`
-	Severity string               `json:"severity,omitempty"`
-	Messages []security.EventRule `json:"messages,omitempty"`
+	RequestID string               `json:"request_id,omitempty"`
+	Category  string               `json:"category"`
+	ID        int64                `json:"id"`
+	Time      int64                `json:"time"`
+	IP        string               `json:"ip"`
+	Host      string               `json:"host"`
+	Site      string               `json:"site"`
+	Method    string               `json:"method"`
+	URI       string               `json:"uri"`
+	UA        string               `json:"ua,omitempty"`
+	Status    int                  `json:"status"`
+	Action    string               `json:"action"` // blocked | detected | limited
+	Source    string               `json:"source"` // waf | rule | list | ip | protection | cc
+	Rule      string               `json:"rule"`   // CRS id, dedicated rule code or protection check
+	Message   string               `json:"message,omitempty"`
+	Severity  string               `json:"severity,omitempty"`
+	Messages  []security.EventRule `json:"messages,omitempty"`
 }
 
 // EdgeEvent turns an access log line with a reason into an event.
 func EdgeEvent(a logcenter.Access, domain string) (Event, bool) {
-	e := Event{Time: a.Time, IP: a.IP, Host: a.Host, Site: domain, Method: a.Method, URI: a.Path, UA: a.UA, Status: a.Status}
+	e := Event{RequestID: a.RequestID, Category: "security", Time: a.Time, IP: a.IP, Host: a.Host, Site: domain, Method: a.Method, URI: a.Path, UA: a.UA, Status: a.Status}
 	reason := a.Block
 	e.Action = "blocked"
 	if reason == "" {
@@ -76,7 +79,19 @@ func EdgeEvent(a logcenter.Access, domain string) (Event, bool) {
 
 // WAFEvent turns an audit log transaction into an event.
 func WAFEvent(w security.Event, siteOf func(string) string) Event {
-	e := Event{Time: w.Time, IP: w.IP, Host: w.Host, Method: w.Method, URI: w.URI, Status: w.Status, Source: "waf", Messages: w.Messages, Action: "detected"}
+	e := Event{RequestID: w.RequestID, Category: "security", Time: w.Time, IP: w.IP, Host: w.Host, Method: w.Method, URI: w.URI, Status: w.Status, Source: "waf", Messages: w.Messages, Action: "detected"}
+	ip, ipErr := netip.ParseAddr(w.IP)
+	benignHealth := len(w.Messages) > 0
+	for _, message := range w.Messages {
+		if message.ID != "920350" {
+			benignHealth = false
+		}
+	}
+	// Classification only, never a WAF exemption. Require a successful direct
+	// loopback health transaction with no Edge-generated request identity.
+	if benignHealth && ipErr == nil && ip.Unmap().IsLoopback() && w.Host == "127.0.0.1:8080" && w.Method == "GET" && w.URI == "/healthz" && w.Status == 200 && !w.Blocked && w.RequestID == "" {
+		e.Category = "infrastructure"
+	}
 	if w.Blocked {
 		e.Action = "blocked"
 	}
@@ -245,8 +260,8 @@ func (sv *Service) store(ctx context.Context, evs []Event, cursors ...logCursor)
 		return err
 	}
 	defer tx.Rollback()
-	stmt, err := tx.PrepareContext(ctx, `INSERT INTO sec_events(time, ip, host, site, method, uri, ua, status, action, source, rule, message, severity, messages, ban_eligible)
-		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	stmt, err := tx.PrepareContext(ctx, `INSERT INTO sec_events(time, ip, host, site, method, uri, ua, status, action, source, rule, message, severity, messages, ban_eligible,request_id,category)
+		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,?,?)`)
 	if err != nil {
 		return err
 	}
@@ -255,13 +270,16 @@ func (sv *Service) store(ctx context.Context, evs []Event, cursors ...logCursor)
 		if today >= maxPerDay {
 			break
 		}
+		if e.Category == "" {
+			e.Category = "security"
+		}
 		msgs := ""
 		if len(e.Messages) > 0 {
 			b, _ := json.Marshal(e.Messages)
 			msgs = string(b)
 		}
 		if _, err := stmt.ExecContext(ctx, e.Time, e.IP, e.Host, e.Site, e.Method, clip(e.URI, 2000), clip(e.UA, 500), e.Status,
-			e.Action, e.Source, e.Rule, clip(e.Message, 500), e.Severity, msgs, banEligible(e)); err != nil {
+			e.Action, e.Source, e.Rule, clip(e.Message, 500), e.Severity, msgs, banEligible(e), e.RequestID, e.Category); err != nil {
 			return err
 		}
 		today++
@@ -288,14 +306,16 @@ func (sv *Service) prune(ctx context.Context) {
 // ---- query ----
 
 type Filter struct {
-	From, To int64 // unix seconds, To exclusive (0 = now)
-	Site     string
-	Source   string
-	Action   string
-	IP       string
-	Q        string
-	Limit    int
-	Offset   int
+	Category  string
+	RequestID string
+	From, To  int64 // unix seconds, To exclusive (0 = now)
+	Site      string
+	Source    string
+	Action    string
+	IP        string
+	Q         string
+	Limit     int
+	Offset    int
 }
 
 type Page struct {
@@ -321,6 +341,16 @@ func (f Filter) where() (string, []any) {
 	}
 	add := func(cond string, v any) {
 		w, args = append(w, cond), append(args, v)
+	}
+	if f.Category != "all" {
+		category := f.Category
+		if category == "" {
+			category = "security"
+		}
+		add("category = ?", category)
+	}
+	if f.RequestID != "" {
+		add("request_id = ?", f.RequestID)
 	}
 	if f.Site != "" {
 		add("site = ?", f.Site)
@@ -378,7 +408,7 @@ func (sv *Service) Query(ctx context.Context, f Filter) (Page, error) {
 		}
 		rows.Close()
 	}
-	rows, err := sv.st.DB.QueryContext(ctx, `SELECT id, time, ip, host, site, method, uri, ua, status, action, source, rule, message, severity, messages
+	rows, err := sv.st.DB.QueryContext(ctx, `SELECT id, time, ip, host, site, method, uri, ua, status, action, source, rule, message, severity, messages,request_id,category
 		FROM sec_events WHERE `+where+` ORDER BY time DESC, id DESC LIMIT ? OFFSET ?`, append(wargs, f.Limit, f.Offset)...)
 	if err != nil {
 		return p, err
@@ -387,7 +417,7 @@ func (sv *Service) Query(ctx context.Context, f Filter) (Page, error) {
 	for rows.Next() {
 		var e Event
 		var msgs string
-		if err := rows.Scan(&e.ID, &e.Time, &e.IP, &e.Host, &e.Site, &e.Method, &e.URI, &e.UA, &e.Status, &e.Action, &e.Source, &e.Rule, &e.Message, &e.Severity, &msgs); err != nil {
+		if err := rows.Scan(&e.ID, &e.Time, &e.IP, &e.Host, &e.Site, &e.Method, &e.URI, &e.UA, &e.Status, &e.Action, &e.Source, &e.Rule, &e.Message, &e.Severity, &msgs, &e.RequestID, &e.Category); err != nil {
 			return p, err
 		}
 		if msgs != "" {

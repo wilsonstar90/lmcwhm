@@ -382,3 +382,41 @@ func TestUnauthStatusHTTP2(t *testing.T) {
 		t.Fatalf("HTTP/2: got %s (%s) instead of an aborted stream", r.Status, r.Proto)
 	}
 }
+
+func TestUnifiedHTTPWhitelistStillRequiresAuthentication(t *testing.T) {
+	e := networkEnv(t)
+	ctx := context.Background()
+	if _, err := e.srv.Firewall.SaveCDN(ctx, firewall.CDNConfig{CloudflareTunnel: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.srv.Firewall.AddIP(ctx, "203.0.113.91", "block", 0, "manual", "test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.srv.Firewall.SavePattern(ctx, firewall.Pattern{Kind: "ua", List: "allow", Match: "contains", Value: "AllowedTestBot", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	headers := map[string]string{"CF-Connecting-IP": "203.0.113.91"}
+	if r, _ := e.do("GET", "/api/v1/public/meta", nil, headers); r.StatusCode != 404 {
+		t.Fatal("blacklist not enforced", r.StatusCode)
+	}
+	headers["User-Agent"] = "AllowedTestBot"
+	if r, _ := e.do("GET", "/api/v1/public/meta", nil, headers); r.StatusCode != 200 {
+		t.Fatal("UA allow failed", r.StatusCode)
+	}
+	if r, _ := e.do("GET", "/api/v1/auth/me", nil, headers); r.StatusCode != 401 {
+		t.Fatal("UA allow bypassed authentication", r.StatusCode)
+	}
+	_, secret, err := e.srv.Tokens.Create(ctx, apitoken.Input{Name: "restricted-test", Scope: "read", IPs: []string{"203.0.113.92"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	headers["Authorization"] = "Bearer " + secret
+	if r, _ := e.do("GET", "/api/v1/auth/me", nil, headers); r.StatusCode != 404 {
+		t.Fatal("UA allow bypassed token source restriction", r.StatusCode)
+	}
+	delete(headers, "CF-Connecting-IP")
+	headers["X-Forwarded-Proto"] = "https"
+	if r, _ := e.do("GET", "/api/v1/public/meta", nil, headers); r.StatusCode != 503 {
+		t.Fatal("UA allow bypassed real-IP validation", r.StatusCode)
+	}
+}
