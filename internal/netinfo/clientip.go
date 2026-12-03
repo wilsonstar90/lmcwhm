@@ -60,6 +60,30 @@ func inRanges(ip netip.Addr, ranges []string) bool {
 	return false
 }
 
+// visitorIP accepts the address forms used by HAProxy hdr_ip: bare IP,
+// bracketed IPv6, or IPv4 with a port. Ports never become part of the identity.
+func visitorIP(value string) (netip.Addr, bool) {
+	value = strings.TrimSpace(value)
+	ip, err := netip.ParseAddr(value)
+	if err != nil && strings.HasPrefix(value, "[") && strings.HasSuffix(value, "]") {
+		ip, err = netip.ParseAddr(value[1 : len(value)-1])
+		if err == nil && !ip.Is6() {
+			return netip.Addr{}, false
+		}
+	}
+	if err != nil {
+		ap, e := netip.ParseAddrPort(value)
+		if e != nil || !ap.Addr().Is4() {
+			return netip.Addr{}, false
+		}
+		ip = ap.Addr()
+	}
+	if ip.Zone() != "" {
+		return netip.Addr{}, false
+	}
+	return ip.Unmap(), true
+}
+
 // ResolveRequest trusts Cloudflare headers only from published Cloudflare
 // networks, or from a local cloudflared peer when Tunnel mode is enabled.
 func ResolveRequest(r *http.Request, cfg ProxyConfig) RequestAddress {
@@ -103,8 +127,8 @@ func ResolveRequest(r *http.Request, cfg ProxyConfig) RequestAddress {
 					continue
 				}
 				for i := len(fields) - 1; i >= 0; i-- {
-					hop, err := netip.ParseAddr(strings.TrimSpace(fields[i]))
-					if err != nil || hop.Zone() != "" {
+					hop, ok := visitorIP(fields[i])
+					if !ok {
 						break
 					}
 					hop = hop.Unmap()
@@ -114,7 +138,7 @@ func ResolveRequest(r *http.Request, cfg ProxyConfig) RequestAddress {
 					}
 				}
 			}
-			if ip, e := netip.ParseAddr(value); e == nil && ip.Zone() == "" {
+			if ip, ok := visitorIP(value); ok {
 				out.Client = ip.Unmap().String()
 				out.Known = true
 				out.Source = header
@@ -134,7 +158,7 @@ func ResolveRequest(r *http.Request, cfg ProxyConfig) RequestAddress {
 	out.Known = false
 	out.Client = ""
 	out.Source = "unresolved_proxy"
-	if ip, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("CF-Connecting-IP"))); err == nil && ip.Zone() == "" && len(r.Header.Values("CF-Connecting-IP")) == 1 {
+	if ip, ok := visitorIP(r.Header.Get("CF-Connecting-IP")); ok && len(r.Header.Values("CF-Connecting-IP")) == 1 {
 		out.Client = ip.Unmap().String()
 		out.Known = true
 		out.Source = "CF-Connecting-IP"
