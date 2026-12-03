@@ -38,6 +38,7 @@ wait_task() { # task_id
 site_id() { api GET /sites | python3 -c "import sys,json; print([s['id'] for s in json.load(sys.stdin)['items'] if s['domain']==sys.argv[1]][0])" "$1"; }
 get80()  { curl -s  --resolve "$1:80:127.0.0.1"  "http://$1${2:-/}"; }
 get443() { curl -sk --resolve "$1:443:127.0.0.1" "https://$1${2:-/}"; }
+code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 issuer() { openssl s_client -connect 127.0.0.1:443 -servername "$1" </dev/null 2>/dev/null | openssl x509 -noout -issuer -subject; }
 
 # ---------- login ----------
@@ -203,7 +204,6 @@ api POST /firewall/patterns '{"kind":"ua","list":"block","match":"contains","val
 api POST /firewall/patterns/import '{"kind":"url","list":"block","match":"prefix","values":["/blocked","#comment",""]}' | grep -q '"added":1' || fail "import URL block"
 api POST /firewall/patterns '{"kind":"url","list":"allow","match":"prefix","value":"/blocked/hook","enabled":true}' >/dev/null
 docker exec lmcwhm-haproxy haproxy -c -f /opt/lmcwhm/edge/haproxy.cfg 2>&1 | grep -i "warning\|alert" && fail "haproxy config has warnings (lists)"
-code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 [[ "$(code -A 'sqlmap/1.7' --resolve php.test:80:127.0.0.1 http://php.test/index.php)" == 403 ]] || fail "UA black list"
 [[ "$(code -kA 'SQLMap/1.7' --resolve php.test:443:127.0.0.1 https://php.test/index.php)" == 403 ]] || fail "UA black list (https, any case)"
 [[ "$(code --resolve php.test:80:127.0.0.1 http://php.test/blocked/x)" == 403 ]] || fail "URL black list"
