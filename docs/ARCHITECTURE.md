@@ -1,6 +1,6 @@
 # lmcwhm 架構與驗證
 
-本文描述 **`v0.29.2` 實際實作**，唔再將早期構想當成現狀。最後一節先係尚未完成嘅方向。
+本文描述 **`v0.29.5` 實際實作**，唔再將早期構想當成現狀。最後一節先係尚未完成嘅方向。
 
 ## 1. 核心決策
 
@@ -130,7 +130,7 @@ deploy/                 install、offline bundle、Linux E2E scripts
 - 面板終端機日誌：沿用 terminal.open 操作事件，新增認證拒絕、連線結束及啟動失敗事件；斷線後以獨立短時 context 保存結束事件。只記錄用戶、IP、目標及持續時間，唔記錄 shell 輸入輸出。日誌有獨立面板終端機分頁，`/logs/operation?category=terminal` 提供正確分類分頁；SSH 分頁有入口指引。
 - 監控詳情：路徑原始請求的 IP 亦納入清單狀態批次查詢，顯示同一套來源／+N 標籤；共用 IpGeo 讓完整 IPv6 及地理標籤在欄內換行，避免蓋到相鄰欄位。DateTime 元件供檔案、監控請求／IP 詳情及計劃任務下次／上次執行與歷史記錄共用，固定日期、時間兩行，上午／下午保留在時間行。HTTP 狀態、爬蟲及來源均可開請求／IP 明細，再進入 IP 詳情。狀態查詢的 `days` 係日期數目，安全總覽的 `day` 係往前日數，與 from/to 自訂範圍分開處理。原始請求每站最多讀最後 4 MiB，可能比彙總數據短；空結果會清楚解釋。來源以 hostname 比對，爬蟲沿用統計分類，保留網站權限範圍，請求按 method／status 分組。
 - 日期選擇：安全流量與網站監控共用 DatePeriodPicker，統一今日／昨日／自訂入口；安全保持單日查詢，網站監控保留 2／7／30 日與自訂範圍。PID 欄位預留七位數並保持單行。
-- 網站詳情：SSL 欄名固定單行，統計彈窗有獨立捲軸及固定標題。WordPress 備註集中於警告圖示點開查看；真正載入失敗顯示錯誤及重試按鈕。共用彈窗內容區使用 Naive UI 實際嘅 `.n-card-content` class 限制高度及捲動。
+- 網站詳情：手機設定分頁的 NSelect 由外層 padding 留間距，避免 100% 寬度再疊加 margin 溢出；選項清單高度上限跟隨可視高度並常顯捲軸，避免短視窗向上展開時越界；窄屏欄列方向跟隨同一個 media-query 狀態，旋轉保留分頁與草稿，卸載時移除監聽。SSL 欄名固定單行，統計彈窗有獨立捲軸及固定標題。WordPress 備註集中於警告圖示點開查看；真正載入失敗顯示錯誤及重試按鈕。共用彈窗內容區使用 Naive UI 實際嘅 `.n-card-content` class 限制高度及捲動。
 - PWA：inline 啟動畫面支援 reduced motion；safe-area、標準 viewport、16px 手機輸入字級及約 44px 觸控目標。重新整理只更新 Service Worker，保留 registration 及 Push subscription；首次控制頁面後補存已載入 app assets，API 永不緩存。Login 隨主 bundle 載入，離線重開仍可顯示登入及離線提示。通知／入口重新認證以 sessionStorage 保存安全嘅相對 return path。`sw.js` 使用 `no-cache`，hashed assets 保持 immutable；navigation 遇 5xx 可回到已保存 shell。
 - 面板設定集中系統、SSH、告警規則及通知渠道。`SettingsSystem`／`SettingsSSH` 共用原有 Toolbox API；告警中心與面板設定共用 `Alerts.vue`，設定分頁只隱藏歷史。工具箱保留進程、連線、磁碟及清理，舊 system／SSH 連結會轉到面板設定。
 - 時區警告按目前 UTC offset 比較，唔會將相同 offset 誤報為不一致；`Etc/GMT` 會額外提示 POSIX 符號係反向，例如 `Etc/GMT+8` 實際係 UTC−8。手機主題、語言及面板維護由頂欄帳戶側欄提供；更新／修復／重啟直接列出，確認框在側欄關閉後開啟，進度跨 breakpoint 保持掛載，消息 badge 會顯示運行中工作及未讀更新失敗；打開告警分頁後，同一次失敗會標記已讀。TaskModal 可縮小到消息盒子，背景工作唔會取消，並可由運行中列表重新開啟即時日誌；手機頂欄亦會顯示目前面板版本。

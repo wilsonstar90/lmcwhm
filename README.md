@@ -2,7 +2,7 @@
 
 自研單機 Linux 伺服器控制面板，定位接近 aaPanel／寶塔：**Go 單一 Binary + Vue 3 / Naive UI**，以網頁管理網站、資料庫、Docker、安全、備份及系統設定。
 
-目前文件對應 **`v0.29.2`**。實際架構、驗證範圍及後續路線見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；開發及 AI agent 工作守則見 [AGENTS.md](AGENTS.md)。
+目前文件對應 **`v0.29.5`**。實際架構、驗證範圍及後續路線見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；開發及 AI agent 工作守則見 [AGENTS.md](AGENTS.md)。
 
 ## 功能總覽
 
@@ -72,7 +72,7 @@ curl -fsSL https://raw.githubusercontent.com/wilsonstar90/lmcwhm/main/deploy/ins
 curl -fsSL https://raw.githubusercontent.com/wilsonstar90/lmcwhm/main/deploy/install.sh | sudo bash -s -- --port 8888 --entry /console --username admin
 ```
 
-其他選項包括 `--password`、`--version v0.29.2`、`--skip-docker`、`--binary ./lmcwhm-linux-amd64`、`--channel beta` 及 `--offline <包>`。`--repair-docker` 只應喺明確接受 Docker 及所有容器中斷時使用。
+其他選項包括 `--password`、`--version v0.29.5`、`--skip-docker`、`--binary ./lmcwhm-linux-amd64`、`--channel beta` 及 `--offline <包>`。`--repair-docker` 只應喺明確接受 Docker 及所有容器中斷時使用。
 
 新建立嘅備份會附 SHA256 及 `.manifest.json`；本地／雲端還原前會先驗證 archive，舊備份冇 checksum 時仍保持兼容。可喺告警中心啟用 App Push；亦可以喺備份頁啟用獨立 recovery key 加密及執行唔覆蓋正式資料嘅還原演練。Recovery key 必須另外離線保存。
 
@@ -132,7 +132,7 @@ npx playwright install chromium webkit
 npm run build && npm run test:ui
 ```
 
-側欄選單及網站統計彈窗有獨立捲軸；檔案日期與時間分行，備註提示及逐行操作常駐顯示，網站 SSL 欄名保持單行，WordPress 備註以警告圖示開啟。檔案編輯器整個視窗支援明亮／黑暗／跟隨面板；日期入口統一今日／昨日／自訂，監控保留多日範圍。網站監控爬蟲、來源及狀態碼可開請求／IP 詳情；監控路徑原始請求亦顯示 IP 狀態，完整 IPv6 與地理資料限制於欄內換行，監控與計劃任務日期／時間固定分行。IP 標籤顯示所屬封鎖／白名單，多個來源以 +N 展開。日誌另設面板終端機分頁。安全頁採分組導航，狀態卡集中總覽；帳戶側欄直接列出主題、語言及維護操作，更新彈窗、長文字詳情同消息盒子適應窄螢幕。手機檔案頁支援單擊開啟、逐項操作選單及多選；搜尋預設以放大鏡收起，點按先展開。網站列表移除分類篩選，網站及 Docker 容器搜尋改為點按圖示先展開；容器狀態篩選採可換行獨立按鈕。計劃任務及備份週期會以文字顯示每日／每週等時間；複雜自訂式保留原 Cron 供核對。上傳同編輯器支援窄螢幕及 safe area。PWA 重新整理保留 Push 訂閱，首次載入後會保存已用到嘅 app assets；離線重開顯示清楚提示，唔會緩存 API 資料。
+側欄選單及網站統計彈窗有獨立捲軸；檔案日期與時間分行，備註提示及逐行操作常駐顯示，網站設定手機分頁選單在彈窗內保留左右間距，旋轉時保留分頁及草稿；網站 SSL 欄名保持單行，WordPress 備註以警告圖示開啟。檔案編輯器整個視窗支援明亮／黑暗／跟隨面板；日期入口統一今日／昨日／自訂，監控保留多日範圍。網站監控爬蟲、來源及狀態碼可開請求／IP 詳情；監控路徑原始請求亦顯示 IP 狀態，完整 IPv6 與地理資料限制於欄內換行，監控與計劃任務日期／時間固定分行。IP 標籤顯示所屬封鎖／白名單，多個來源以 +N 展開。日誌另設面板終端機分頁。安全頁採分組導航，狀態卡集中總覽；帳戶側欄直接列出主題、語言及維護操作，更新彈窗、長文字詳情同消息盒子適應窄螢幕。手機檔案頁支援單擊開啟、逐項操作選單及多選；搜尋預設以放大鏡收起，點按先展開。網站列表移除分類篩選，網站及 Docker 容器搜尋改為點按圖示先展開；容器狀態篩選採可換行獨立按鈕。計劃任務及備份週期會以文字顯示每日／每週等時間；複雜自訂式保留原 Cron 供核對。上傳同編輯器支援窄螢幕及 safe area。PWA 重新整理保留 Push 訂閱，首次載入後會保存已用到嘅 app assets；離線重開顯示清楚提示，唔會緩存 API 資料。
 
 終端支援最多 12 個本機／遠端 SSH 分頁，切換保持連線，關閉分頁或離開頁面會斷線。SSH 由面板伺服器發起，先驗證面板密碼，再在終端輸入遠端認證及確認新主機指紋；不保存密碼。數量卡加入千位逗號，回應時間按大小自動選擇 ms／s／min／h／d。
 

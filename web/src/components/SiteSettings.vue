@@ -3,7 +3,7 @@
 // domains, subdirectory binding, directories, access, traffic, rewrite
 // rules, index files, nginx config, SSL, PHP, redirects, reverse proxies,
 // hotlink, tamper protection, security, logs, alerts and the rest.
-import { computed, h, ref, watch } from 'vue'
+import { computed, h, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAsk } from '../composables/ask'
 import { useRouter } from 'vue-router'
@@ -40,8 +40,11 @@ const sections = computed(() =>
   ].map(([key, label]) => ({ key, label })),
 )
 const sec = ref('domains')
-const narrow = ref(window.matchMedia('(max-width: 767px)').matches)
-window.matchMedia('(max-width: 767px)').addEventListener?.('change', (e) => (narrow.value = e.matches))
+const narrowQuery = window.matchMedia('(max-width: 767px)')
+const narrow = ref(narrowQuery.matches)
+const updateNarrow = (event: MediaQueryListEvent) => { narrow.value = event.matches }
+narrowQuery.addEventListener('change', updateNarrow)
+onBeforeUnmount(() => narrowQuery.removeEventListener('change', updateNarrow))
 
 // Draft of the advanced settings (saved as a whole by the sections that use it).
 const blankAdv = (): SiteAdvanced => ({
@@ -374,11 +377,11 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
 <template>
   <n-modal :show="!!site" @update:show="(v: boolean) => !v && emit('close')">
     <n-card v-if="site" class="win" :title="title" closable :bordered="false" size="small" content-style="padding: 0; display: flex; min-height: 0" @close="emit('close')">
-      <div class="body">
+      <div class="body" :class="{ narrow }">
         <nav v-if="!narrow" class="menu">
           <button v-for="x in sections" :key="x.key" type="button" :class="{ on: sec === x.key }" @click="sec = x.key">{{ x.label }}</button>
         </nav>
-        <n-select v-else v-model:value="sec" :options="sections.map((x) => ({ label: x.label, value: x.key }))" class="menu-select" />
+        <div v-else class="menu-select-wrap"><n-select v-model:value="sec" :options="sections.map((x) => ({ label: x.label, value: x.key }))" :aria-label="t('common.navigation')" :theme-overrides="{ peers: { InternalSelectMenu: { height: 'min(264px, calc(50dvh - 32px))' } } }" :scrollbar-props="{ trigger: 'none' }" class="menu-select" /></div>
         <section class="pane">
           <!-- 域名管理 -->
           <template v-if="sec === 'domains'">
@@ -775,15 +778,23 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
   color: var(--lm-primary);
   font-weight: 500;
 }
-.menu-select {
-  margin: 8px 12px 0;
+.menu-select-wrap {
+  flex: none;
+  min-width: 0;
+  padding: 8px 12px 0;
 }
-.body:has(.menu-select) {
+.menu-select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.body.narrow {
   flex-direction: column;
 }
 .pane {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow: auto;
   padding: 16px;
 }
