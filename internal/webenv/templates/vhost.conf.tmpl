@@ -21,6 +21,21 @@ geo ${{.IPZone}} {
 {{- end}}
 }
 {{- end}}
+{{- if .StopExceptions}}
+# Match the normalized visitor address supplied by the trusted edge, never a raw client header.
+geo ${{.StopZone}} {
+    default 1;
+{{- range .StopAllowIPs}}
+    {{.}} 0;
+{{- end}}
+}
+# Internal maintenance-page redirects must finish without re-entering the pause gate.
+map $uri ${{.StopZone}}_check {
+    volatile;
+    default ${{.StopZone}};
+    ~^/__lmcwhm_stop/ 0;
+}
+{{- end}}
 server {
 {{- if .GRPC}}
     listen 127.0.0.1:{{.GRPCPort}};
@@ -131,18 +146,26 @@ server {
     error_page 503 /__lmcwhm_stop/{{.StopPage}}.html;
     location ^~ /__lmcwhm_stop/ {
         internal;
-        ssi on;
+        ssi {{if .StopHTML}}off{{else}}on{{end}};
         auth_basic off;
         alias {{.ErrDir}}/;
     }
-    location / {
-        return 503;
-    }
-{{- else}}
-    location / {
-        return 404;
+{{- end}}
+{{- if .StopExceptions}}
+    # Only the pause is bypassed; edge/WAF and the site's access rules still apply.
+    proxy_hide_header Cache-Control;
+    fastcgi_hide_header Cache-Control;
+    add_header Cache-Control "private, no-store" always;
+    expires off;
+    if (${{.StopZone}}_check) {
+        return {{if .StopPage}}503{{else}}404{{end}};
     }
 {{- end}}
+{{end}}
+{{if .StopAll}}
+    location / {
+        return {{if .StopPage}}503{{else}}404{{end}};
+    }
 {{else if .Redirect}}
     location / {
         return {{.RedirectCode}} {{.Redirect}}{{if .RedirectPath}}$request_uri{{end}};
@@ -239,12 +262,12 @@ server {
         if ($invalid_referer) {
             return 403;
         }
-        expires 7d;
+        expires {{if .StopExceptions}}off{{else}}7d{{end}};
         access_log off;
     }
 {{- end}}
     location ~* \.(?:css|js|jpg|jpeg|gif|png|webp|svg|ico|woff2?)$ {
-        expires 7d;
+        expires {{if .StopExceptions}}off{{else}}7d{{end}};
         access_log off;
     }
 {{- end}}

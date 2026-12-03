@@ -9,7 +9,7 @@
 | 範圍 | 主要功能 |
 |---|---|
 | 面板核心 | 管理員及子用戶、模組／網站權限、bcrypt、TOTP 2FA、Session + CSRF、安全入口、授權 IP、綁定域名、BasicAuth、面板 SSL、操作日誌 |
-| 網站 | PHP、靜態、Node.js、Python、Java、反向代理、TLS 直通、別名、通配符、到期停用、偽靜態、gRPC、自訂錯誤頁 |
+| 網站 | PHP、靜態、Node.js、Python、Java、反向代理、TLS 直通、別名、通配符、到期停用、每站專屬暫停頁及真實 IP 例外、偽靜態、gRPC、自訂錯誤頁 |
 | Edge / SSL | HAProxy 80/443、IPv4/IPv6、SNI exact/wildcard routing、Nginx、HTTP-01 / DNS-01、Let's Encrypt、LiteSSL、自訂 ACME CA、自動續期 |
 | App Store | 多版本 PHP（Low／Busy 共享 pools、Auto 智能切換）、Node.js、Python、Java、MySQL、MariaDB、PostgreSQL、MongoDB、SQL Server、Redis、Memcached、WP-CLI、Adminer、phpMyAdmin；容器或 source compile、patch update、immutable project releases |
 | 資料庫 | 建庫及用戶、權限、設定、Redis keys、phpMyAdmin、備份／匯入、回收站、資料表 repair／optimize／engine／comment／structure tools |

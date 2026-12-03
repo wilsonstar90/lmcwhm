@@ -181,3 +181,5 @@ Cloudflare 規則必須指定 `provider=cloudflare`、`zone_id`，使用 `page/s
 | 還原上次網站設定 | `POST /protect/sites/rollback`；只還原上次修改批次嘅網站防護設定，按工作結果確認套用 |
 
 `ip_investigation` 另回匹配嘅 `exemptions`、`auto_decisions`、`decision_total`、`decision_limit=50` 及 `apply`；決策使用同一 offset 翻頁，與 events 分開計算上限。觀察決策及 expired 決策不等同目前封鎖；network policy 亦不代替 site scope 判定。新 mutation endpoints 需 operate／admin Token；read Token 只可 GET，連 POST preview 亦遵守原有 method-based 權限。全部 mutation 仍需遵循管理員 Token 嘅確認約定。
+
+網站暫停設定可經 `call_api` 的 `PATCH /sites/{id}` 儲存：`stop_mode` 為 `404`、`page` 或 `custom`，`stop_page` 為既有錯誤頁 ID，`stop_html` 為網站專屬 HTML（最多 64 KiB），`stop_allow_ips` 為 IP／CIDR 陣列（最多 256 項）。`POST /sites/batch`、`action: stop` 接受相同欄位；省略例外／HTML 時保留原設定，空陣列清除例外。例外只略過網站暫停，不略過其他安全規則；TLS passthrough 不支援。

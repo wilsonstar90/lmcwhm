@@ -475,6 +475,23 @@ PAGE="$(api GET /errpages | python3 -c "import sys,json; print([p['id'] for p in
 wait_task "$(api POST /sites/batch "{\"ids\":[$PID],\"action\":\"stop\",\"stop_mode\":\"page\",\"stop_page\":$PAGE}" | jget "['task_id']")"
 [[ "$(code --resolve php.test:80:127.0.0.1 http://php.test/)" == 503 ]] || fail "stopped site with a page not 503"
 get80 php.test / | grep -q "503" || fail "stop page not served: $(get80 php.test /)"
+# Per-site maintenance HTML and literal real-IP exceptions (this runner connects directly).
+wait_task "$(api PATCH "/sites/$PID" '{"stop_mode":"custom","stop_html":"<!doctype html><h1>site-specific-pause</h1>","stop_allow_ips":["198.51.100.77"]}' | jget "['task_id']")"
+get80 php.test / | grep -q site-specific-pause || fail "per-site pause HTML missing"
+[[ "$(code -H 'X-Forwarded-For: 198.51.100.77' -H 'CF-Connecting-IP: 198.51.100.77' --resolve php.test:80:127.0.0.1 http://php.test/index.php)" == 503 ]] || fail "untrusted address header bypassed pause"
+# Only a configured immediate proxy may supply the exception visitor address.
+api PUT /firewall/cdn '{"ranges":["127.0.0.1"],"headers":[{"name":"X-Pause-Client"}]}' >/dev/null
+[[ "$(curl -s -H 'X-Pause-Client: 198.51.100.77' --resolve php.test:80:127.0.0.1 http://php.test/)" == home-ok ]] || fail "trusted proxy visitor exception refused"
+[[ "$(code -H 'X-Pause-Client: 198.51.100.78' --resolve php.test:80:127.0.0.1 http://php.test/)" == 503 ]] || fail "non-exception proxy visitor bypassed pause"
+wait_task "$(api PATCH "/sites/$PID" "$(adv_with "a['deny_ips']=['198.51.100.77']")" | jget "['task_id']")"
+[[ "$(code -H 'X-Pause-Client: 198.51.100.77' --resolve php.test:80:127.0.0.1 http://php.test/)" == 403 ]] || fail "pause exception bypassed website access rules"
+wait_task "$(api PATCH "/sites/$PID" "$(adv_with "a['deny_ips']=[]")" | jget "['task_id']")"
+api PUT /firewall/cdn '{"ranges":[],"headers":[]}' >/dev/null
+wait_task "$(api PATCH "/sites/$PID" '{"stop_allow_ips":["127.0.0.1"]}' | jget "['task_id']")"
+[[ "$(get80 php.test /)" == home-ok ]] || fail "pause exception did not retain normal website"
+curl -sI --resolve php.test:80:127.0.0.1 http://php.test/ | grep -qi 'Cache-Control: private, no-store' || fail "pause exception content cacheable"
+wait_task "$(api PATCH "/sites/$PID" '{"stop_allow_ips":[]}' | jget "['task_id']")"
+[[ "$(code --resolve php.test:80:127.0.0.1 http://php.test/)" == 503 ]] || fail "cleared pause exception still active"
 wait_task "$(api POST /sites/batch "{\"ids\":[$PID],\"action\":\"start\"}" | jget "['task_id']")"
 [[ "$(get80 php.test /)" == home-ok ]] || fail "started again"
 # Expiry: the daily task stops an expired site.

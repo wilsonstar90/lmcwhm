@@ -248,3 +248,5 @@ E2E scripts 會安裝套件、操作 Docker、nftables 及 systemd，只可以�
 - 任務模型可進一步保存 owner／module，取代單靠隨機 task ID capability 嘅查詢方式。
 
 早期設計中嘅完整 Runtime API 路由管理、rclone、Monaco、uPlot、sqlc／goose、官方 MCP SDK、Git/HTTP App Store repository、插件 gRPC 及事件總線，唔係目前實作，不應再當成已完成架構。
+
+- 網站暫停：Migration 038 保存每站 `stop_allow_ips` 與 `stop_html`。`stop_mode` 支援 `404`／`page`／`custom`；最多 256 個 IPv4／IPv6／CIDR，拒絕 /0，HTML 上限 64 KiB。Nginx geo 以可信 edge 已正規化的 `$remote_addr` 比對，只略過暫停 gate，WAF、名單及網站存取限制照常套用；有例外時保留正常 PHP／靜態／代理／gRPC 路由，停用 Varnish 並回應 private/no-store。專屬 HTML 分檔且 SSI 關閉，既有共用錯誤頁仍可選用。綁定域名與內容站均暫停時採兩者例外交集；有例外的 runtime 須保持運行。TLS passthrough 不接受此 HTTP 層功能。網站設定可獨立編輯暫停設定；批次暫停可明確取代例外清單，省略欄位則保留。

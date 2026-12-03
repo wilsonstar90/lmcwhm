@@ -15,6 +15,8 @@ import { get, patch, post, put, ApiError } from '../api/client'
 import type { FileEntry, InstalledApp, PathProxy, Site, SiteAdvanced } from '../api/types'
 import { datetime } from '../format'
 import { CodeEditor } from './code-editor'
+import SiteStopForm from './SiteStopForm.vue'
+import { stopDraft, stopInput, validStopDraft } from './site-stop'
 import DomainEditor from './DomainEditor.vue'
 import SiteWordPress from './SiteWordPress.vue'
 import SecEvents from './SecEvents.vue'
@@ -36,7 +38,7 @@ const sections = computed(() =>
     ['rewrite', t('ss.rewrite')], ['index', t('ss.index')], ['config', t('ss.config')], ['ssl', 'SSL'],
     ...(isPHP.value ? [['php', 'PHP']] : []), ...(isProject.value ? [['project', t('site.tab_project')]] : []),
     ['redirect', t('ss.redirect')], ['proxy', t('ss.proxy')], ['hotlink', t('ss.hotlink')], ['tamper', t('fm.tamper')],
-    ['security', t('ss.security')], ['logs', t('ss.logs')], ['alert', t('ss.alert')], ['other', t('ss.other')],
+    ['pause', t('ws.stop_settings')], ['security', t('ss.security')], ['logs', t('ss.logs')], ['alert', t('ss.alert')], ['other', t('ss.other')],
   ].map(([key, label]) => ({ key, label })),
 )
 const sec = ref('domains')
@@ -57,6 +59,7 @@ const a = ref<SiteAdvanced>(blankAdv())
 const rewrite = ref('')
 const indexText = ref('')
 const custom = ref('')
+const pauseSettings = ref(stopDraft())
 const vhost = ref('')
 const runDir = ref('')
 const php = ref('')
@@ -75,6 +78,7 @@ watch(() => props.site, (site, old) => {
   rewrite.value = site.rewrite ?? ''
   indexText.value = (site.index_files?.length ? site.index_files : ['index.php', 'index.html', 'index.htm', 'default.php', 'default.htm', 'default.html']).join('\n')
   custom.value = site.custom_conf ?? ''
+  pauseSettings.value = stopDraft(site)
   runDir.value = site.run_dir || '/'
   php.value = site.php_version
   loadVhost()
@@ -446,6 +450,13 @@ const title = computed(() => (props.site ? `${t('ss.title', { domain: s.value.do
                 </n-space>
               </n-form-item>
             </n-form>
+          </template>
+
+          <!-- 暫停設定 -->
+          <template v-else-if="sec === 'pause'">
+            <p class="hint">{{ t('ws.stop_settings_hint') }}</p>
+            <SiteStopForm v-model="pauseSettings" />
+            <n-button type="primary" :disabled="!validStopDraft(pauseSettings)" @click="save(stopInput(pauseSettings), t('ws.stop_settings'))">{{ t('common.save') }}</n-button>
           </template>
 
           <!-- 訪問限制 -->

@@ -93,7 +93,9 @@ type Site struct {
 	Advanced     Advanced
 	// StopPage is the error page (file name, without ".html") a stopped
 	// site answers with (503); "" answers 404.
-	StopPage string
+	StopPage     string
+	StopAllowIPs []string
+	StopHTML     string
 	// Index files, rewrite rules (偽靜態) replacing the default "location /",
 	// and directives added to the server block.
 	Index   []string
@@ -113,7 +115,9 @@ func IsGRPC(upstream string) bool {
 }
 
 // grpc: the site proxies gRPC (end-to-end HTTP/2), when the panel allows it.
-func (s Site) grpc(on bool) bool { return on && !s.Passthrough && !s.Stopped && IsGRPC(s.Upstream) }
+func (s Site) grpc(on bool) bool {
+	return on && !s.Passthrough && (!s.Stopped || len(s.StopAllowIPs) > 0) && IsGRPC(s.Upstream)
+}
 
 func (e *Env) grpcOn() bool { return e.GRPC != nil && e.GRPC() }
 
@@ -598,8 +602,8 @@ func (e *Env) edgeFiles(sites []Site, pass []Passthrough) (map[string][]byte, er
 			cache[h] = flag(s.cached() && !g)
 			grpc[h] = flag(g)
 			// Passthrough hosts terminate TLS at their backend, so plain HTTP always redirects.
-			fh[h] = flag(!s.Stopped && (s.Passthrough || (s.ForceHTTPS && s.HasCert)))
-			hsts[h] = flag(!s.Stopped && s.HSTS && s.HasCert)
+			fh[h] = flag((!s.Stopped || len(s.StopAllowIPs) > 0) && (s.Passthrough || (s.ForceHTTPS && s.HasCert)))
+			hsts[h] = flag((!s.Stopped || len(s.StopAllowIPs) > 0) && s.HSTS && s.HasCert)
 		}
 		if s.Passthrough && !s.Stopped {
 			for _, h := range s.Hosts() {
@@ -741,6 +745,10 @@ func (e *Env) nginxFiles(sites []Site) (map[string][]byte, error) {
 		if ep.Pages[stopPage] == nil {
 			stopPage = ""
 		}
+		if s.Stopped && s.StopHTML != "" {
+			stopPage = zone("stop", s.Domain)
+			files["errors/"+stopPage+".html"] = []byte(s.StopHTML)
+		}
 		if u := s.Advanced.BasicAuth; u != nil {
 			files[filepath.Join("auth", s.Domain+".htpasswd")] = []byte(u.User + ":" + u.Hash + "\n")
 		}
@@ -748,6 +756,8 @@ func (e *Env) nginxFiles(sites []Site) (map[string][]byte, error) {
 			files[filepath.Join("auth", fmt.Sprintf("%s.%d.htpasswd", s.Domain, i))] = []byte(d.User + ":" + d.Hash + "\n")
 		}
 		g := s.grpc(grpcOn)
+		stopped := s.Stopped || (IsGRPC(s.Upstream) && !g)
+		stopExceptions := s.Stopped && len(s.StopAllowIPs) > 0 && (!IsGRPC(s.Upstream) || g)
 		errPages := errorLines(ep, s.Domain, s.Advanced.ErrorPages)
 		if g {
 			errPages = nil // gRPC clients read grpc-status, not HTML
@@ -755,10 +765,10 @@ func (e *Env) nginxFiles(sites []Site) (map[string][]byte, error) {
 		v, err := render("vhost.conf.tmpl", map[string]any{
 			"GRPC": g, "GRPCPort": GRPCPort, "WAF": w.Enabled,
 			"Index": strings.Join(index, " "), "Rewrite": indent(s.Rewrite), "Custom": indent(s.Custom), "Proxies": proxies,
-			"StopPage": stopPage, "AuthDir": authDir, "SrvZone": zone("srv", s.Domain), "HotlinkExt": s.Advanced.hotlinkExt(),
+			"StopPage": stopPage, "StopHTML": s.StopHTML != "", "StopAllowIPs": s.StopAllowIPs, "StopExceptions": stopExceptions, "StopAll": stopped && !stopExceptions, "StopZone": zone("stop_ip", s.Domain), "AuthDir": authDir, "SrvZone": zone("srv", s.Domain), "HotlinkExt": s.Advanced.hotlinkExt(),
 			"Domain": s.Domain, "ServerNames": strings.Join(s.Hosts(), " "), "Root": s.Root,
 			// A gRPC site while gRPC is off cannot be proxied (proxy_pass has no grpc://).
-			"LogDir": e.WWWLogs, "NginxPort": NginxPort, "PHPUpstream": phpUpstream, "Stopped": s.Stopped || (IsGRPC(s.Upstream) && !g),
+			"LogDir": e.WWWLogs, "NginxPort": NginxPort, "PHPUpstream": phpUpstream, "Stopped": stopped,
 			"Observe": protection.Sites[s.Domain].Observe, "Upstream": s.Upstream, "WAFOff": w.Enabled && s.WAFOff, "WAFExclude": wafExclusions(w.Enabled, s.WAFExclude),
 			"Adv": s.Advanced, "ReqZone": zone("req", s.Domain), "ConnZone": zone("conn", s.Domain), "IPZone": zone("ip", s.Domain), "DenyUA": uaRegex(s.Advanced.DenyUA),
 			"Redirect": s.Redirect, "RedirectCode": redirectCode(s.RedirectCode), "RedirectPath": s.RedirectPath,

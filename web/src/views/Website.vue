@@ -6,13 +6,15 @@ import { computed, h, nextTick, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import {
-  NAlert, NButton, NCard, NCheckbox, NDataTable, NInput, NModal, NScrollbar, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NTabPane, NTabs, NTag,
+  NAlert, NButton, NCard, NCheckbox, NDataTable, NInput, NModal, NScrollbar, NPopconfirm, NSelect, NSpace, NTabPane, NTabs, NTag,
   useMessage, type DataTableColumns,
 } from 'naive-ui'
 import { get, patch, post, ApiError } from '../api/client'
 import type { Site, WebConfig, WebStatus } from '../api/types'
 import { bytes, datetime } from '../format'
 import SiteCreate from '../components/SiteCreate.vue'
+import SiteStopForm from '../components/SiteStopForm.vue'
+import { stopDraft, stopInput, validStopDraft, type SiteStopDraft } from '../components/site-stop'
 import SiteSettings from '../components/SiteSettings.vue'
 import SiteBackups from '../components/SiteBackups.vue'
 import SiteStats from '../components/SiteStats.vue'
@@ -80,17 +82,14 @@ const filtered = computed(() => {
 })
 
 // ---- status: stop shows 404 or a chosen error page ----
-const stopDlg = ref<{ ids: number[]; mode: '404' | 'page'; page: number | null } | null>(null)
-const pages = ref<{ id: number; code: string; name: string }[]>([])
-async function askStop(ids: number[]) {
-  const first = sites.value.find((x) => x.id === ids[0])
-  stopDlg.value = { ids, mode: first?.stop_mode ?? '404', page: first?.stop_page || null }
-  if (!pages.value.length) pages.value = (await get<{ pages: typeof pages.value }>('/errpages').catch(() => ({ pages: [] }))).pages
+const stopDlg = ref<{ ids: number[]; settings: SiteStopDraft; keep: boolean } | null>(null)
+function askStop(ids: number[]) {
+  stopDlg.value = { ids, settings: stopDraft(sites.value.find(x => x.id === ids[0])), keep: ids.length > 1 }
 }
 async function stopNow() {
   const d = stopDlg.value!
   try {
-    const r = await post<{ task_id: string }>('/sites/batch', { ids: d.ids, action: 'stop', stop_mode: d.mode, stop_page: d.mode === 'page' ? d.page ?? 0 : 0 })
+    const r = await post<{ task_id: string }>('/sites/batch', { ids: d.ids, action: 'stop', ...(d.keep ? {} : stopInput(d.settings)) })
     openTask(r.task_id, t('site.stop'))
     stopDlg.value = null
   } catch (e) {
@@ -105,7 +104,6 @@ async function start(ids: number[]) {
     fail(e)
   }
 }
-const pageName = (p: { code: string; name: string }) => (p.code ? t(`ep.builtin.${p.code}`) : p.name)
 
 // ---- delete ----
 const delDlg = ref<{ sites: Site[]; files: boolean; dns: boolean } | null>(null)
@@ -322,23 +320,13 @@ const batchOptions = computed(() =>
   </n-modal>
 
   <n-modal :show="!!stopDlg" @update:show="(v: boolean) => !v && (stopDlg = null)">
-    <n-card v-if="stopDlg" :title="t('ws.stop_title', { n: stopDlg.ids.length })" style="width: min(480px, calc(100vw - 32px))" closable @close="stopDlg = null">
-      <p class="hint">{{ t('ws.stop_hint') }}</p>
-      <n-radio-group v-model:value="stopDlg.mode">
-        <n-space vertical>
-          <n-radio value="404">{{ t('ws.stop_404') }}</n-radio>
-          <n-radio value="page">{{ t('ws.stop_page') }}</n-radio>
-        </n-space>
-      </n-radio-group>
-      <n-select
-        v-if="stopDlg.mode === 'page'" v-model:value="stopDlg.page" :options="pages.map((p) => ({ label: pageName(p), value: p.id }))"
-        :placeholder="t('ws.pick_page')" style="margin-top: 10px"
-      />
-      <p v-if="stopDlg.mode === 'page'" class="hint">{{ t('ws.stop_page_hint') }} <a class="ok" @click="router.push('/security?tab=waf&sub=pages')">{{ t('ws.edit_pages') }}</a></p>
+    <n-card v-if="stopDlg" :title="t('ws.stop_title', { n: stopDlg.ids.length })" style="width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto" closable @close="stopDlg = null">
+      <n-checkbox v-if="stopDlg.ids.length > 1" v-model:checked="stopDlg.keep" style="margin-bottom: 16px">{{ t('ws.stop_keep_settings') }}</n-checkbox>
+      <SiteStopForm v-if="!stopDlg.keep" v-model="stopDlg.settings" />
       <template #footer>
         <n-space justify="end">
           <n-button @click="stopDlg = null">{{ t('common.cancel') }}</n-button>
-          <n-button type="warning" :disabled="stopDlg.mode === 'page' && !stopDlg.page" @click="stopNow">{{ t('site.stop') }}</n-button>
+          <n-button type="warning" :disabled="!stopDlg.keep && !validStopDraft(stopDlg.settings)" @click="stopNow">{{ t('site.stop') }}</n-button>
         </n-space>
       </template>
     </n-card>

@@ -111,8 +111,10 @@ export interface Site {
   redirect_code: number
   redirect_path: boolean
   target_subdir?: string
-  stop_mode?: '404' | 'page'
+  stop_mode?: '404' | 'page' | 'custom'
   stop_page?: number
+  stop_allow_ips?: string[]
+  stop_html?: string
   expires_at?: number
   category?: string
   run_dir?: string

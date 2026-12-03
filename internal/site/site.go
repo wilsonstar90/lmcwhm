@@ -76,9 +76,11 @@ type Site struct {
 	RedirectPath bool   `json:"redirect_path"`
 	// TargetSubdir is the directory of the linked website a bound domain serves (子目錄綁定).
 	TargetSubdir string `json:"target_subdir"`
-	// What a stopped site answers: "404", or "page" (error page StopPage, status 503).
-	StopMode string `json:"stop_mode"`
-	StopPage int64  `json:"stop_page"`
+	// A pause answers 404, a shared error page, or this site's custom HTML (503).
+	StopMode     string   `json:"stop_mode"`
+	StopPage     int64    `json:"stop_page"`
+	StopAllowIPs []string `json:"stop_allow_ips"`
+	StopHTML     string   `json:"stop_html"`
 	// ExpiresAt stops the site on that day (0 = never).
 	ExpiresAt int64  `json:"expires_at"`
 	Category  string `json:"category"`
@@ -174,20 +176,21 @@ const cols = `id, domain, aliases, type, php_version, root, stopped, force_https
 	ssl_wildcard, cert_issuer, cert_not_after, cert_error, dns_managed, dns_proxied, remark, created_at, updated_at,
 	runtime_version, command, app_port, proxy_target, passthrough, waf_off, waf_exclude, advanced,
 	target, target_site, container, redirect, redirect_code, redirect_path,
-	target_subdir, stop_mode, stop_page, expires_at, category, run_dir, rewrite, index_files, custom_conf`
+	target_subdir, stop_mode, stop_page, expires_at, category, run_dir, rewrite, index_files, custom_conf, stop_allow_ips, stop_html`
 
 func scan(row interface{ Scan(...any) error }) (Site, error) {
 	var s Site
-	var aliases, wafEx, adv, index string
+	var aliases, wafEx, adv, index, stopIPs string
 	err := row.Scan(&s.ID, &s.Domain, &aliases, &s.Type, &s.PHPVersion, &s.Root, &s.Stopped, &s.ForceHTTPS, &s.HSTS,
 		&s.SSLMode, &s.SSLChallenge, &s.SSLWildcard, &s.CertIssuer, &s.CertNotAfter, &s.CertError,
 		&s.DNSManaged, &s.DNSProxied, &s.Remark, &s.CreatedAt, &s.UpdatedAt,
 		&s.RuntimeVersion, &s.Command, &s.AppPort, &s.ProxyTarget, &s.Passthrough, &s.WAFOff, &wafEx, &adv,
 		&s.Target, &s.TargetSite, &s.Container, &s.Redirect, &s.RedirectCode, &s.RedirectPath,
-		&s.TargetSubdir, &s.StopMode, &s.StopPage, &s.ExpiresAt, &s.Category, &s.RunDir, &s.Rewrite, &index, &s.CustomConf)
+		&s.TargetSubdir, &s.StopMode, &s.StopPage, &s.ExpiresAt, &s.Category, &s.RunDir, &s.Rewrite, &index, &s.CustomConf, &stopIPs, &s.StopHTML)
 	if err != nil {
 		return s, err
 	}
+	s.StopAllowIPs = strings.Fields(stopIPs)
 	json.Unmarshal([]byte(adv), &s.Advanced)
 	s.Advanced.Normalize()
 	s.WAFExclude = strings.Fields(wafEx)
@@ -234,13 +237,13 @@ func (sv *Service) save(ctx context.Context, s *Site) error {
 			ssl_mode, ssl_challenge, ssl_wildcard, cert_issuer, cert_not_after, cert_error, dns_managed, dns_proxied, remark, created_at, updated_at,
 			runtime_version, command, app_port, proxy_target, passthrough, waf_off, waf_exclude, advanced,
 			target, target_site, container, redirect, redirect_code, redirect_path,
-			target_subdir, stop_mode, stop_page, expires_at, category, run_dir, rewrite, index_files, custom_conf)
-			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			target_subdir, stop_mode, stop_page, expires_at, category, run_dir, rewrite, index_files, custom_conf, stop_allow_ips, stop_html)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			s.Domain, string(aliases), s.Type, s.PHPVersion, s.Root, s.Stopped, s.ForceHTTPS, s.HSTS, s.SSLMode, s.SSLChallenge,
 			s.SSLWildcard, s.CertIssuer, s.CertNotAfter, s.CertError, s.DNSManaged, s.DNSProxied, s.Remark, s.CreatedAt, s.UpdatedAt,
 			s.RuntimeVersion, s.Command, s.AppPort, s.ProxyTarget, s.Passthrough, s.WAFOff, strings.Join(s.WAFExclude, " "), advJSON(s.Advanced),
 			s.Target, s.TargetSite, s.Container, s.Redirect, s.RedirectCode, s.RedirectPath,
-			s.TargetSubdir, stopMode(s.StopMode), s.StopPage, s.ExpiresAt, s.Category, s.RunDir, s.Rewrite, strings.Join(s.IndexFiles, " "), s.CustomConf)
+			s.TargetSubdir, stopMode(s.StopMode), s.StopPage, s.ExpiresAt, s.Category, s.RunDir, s.Rewrite, strings.Join(s.IndexFiles, " "), s.CustomConf, strings.Join(s.StopAllowIPs, " "), s.StopHTML)
 		if err != nil {
 			return err
 		}
@@ -251,17 +254,17 @@ func (sv *Service) save(ctx context.Context, s *Site) error {
 		ssl_mode=?, ssl_challenge=?, ssl_wildcard=?, cert_issuer=?, cert_not_after=?, cert_error=?, dns_managed=?, dns_proxied=?,
 		remark=?, updated_at=?, runtime_version=?, command=?, app_port=?, proxy_target=?, passthrough=?, waf_off=?, waf_exclude=?, advanced=?,
 		target=?, target_site=?, container=?, redirect=?, redirect_code=?, redirect_path=?,
-		target_subdir=?, stop_mode=?, stop_page=?, expires_at=?, category=?, run_dir=?, rewrite=?, index_files=?, custom_conf=? WHERE id=?`,
+		target_subdir=?, stop_mode=?, stop_page=?, expires_at=?, category=?, run_dir=?, rewrite=?, index_files=?, custom_conf=?, stop_allow_ips=?, stop_html=? WHERE id=?`,
 		string(aliases), s.Type, s.PHPVersion, s.Root, s.Stopped, s.ForceHTTPS, s.HSTS, s.SSLMode, s.SSLChallenge, s.SSLWildcard,
 		s.CertIssuer, s.CertNotAfter, s.CertError, s.DNSManaged, s.DNSProxied, s.Remark, s.UpdatedAt,
 		s.RuntimeVersion, s.Command, s.AppPort, s.ProxyTarget, s.Passthrough, s.WAFOff, strings.Join(s.WAFExclude, " "), advJSON(s.Advanced),
 		s.Target, s.TargetSite, s.Container, s.Redirect, s.RedirectCode, s.RedirectPath,
-		s.TargetSubdir, stopMode(s.StopMode), s.StopPage, s.ExpiresAt, s.Category, s.RunDir, s.Rewrite, strings.Join(s.IndexFiles, " "), s.CustomConf, s.ID)
+		s.TargetSubdir, stopMode(s.StopMode), s.StopPage, s.ExpiresAt, s.Category, s.RunDir, s.Rewrite, strings.Join(s.IndexFiles, " "), s.CustomConf, strings.Join(s.StopAllowIPs, " "), s.StopHTML, s.ID)
 	return err
 }
 
 func stopMode(m string) string {
-	if m == "page" {
+	if m == "page" || m == "custom" {
 		return m
 	}
 	return "404"
@@ -396,7 +399,10 @@ func (sv *Service) specOf(s Site, byID map[int64]Site) webenv.Site {
 	}
 	ws := webenv.Site{
 		Domain: s.Domain, Aliases: s.Aliases, Stopped: s.Stopped, ForceHTTPS: s.ForceHTTPS, HSTS: s.HSTS, HasCert: has,
-		Root: s.Root, // nginx needs one even when it only proxies or redirects
+		Root: s.Root, StopAllowIPs: s.StopAllowIPs, // nginx needs a root even when it only proxies or redirects
+	}
+	if s.Stopped && s.StopMode == "custom" {
+		ws.StopHTML = s.StopHTML
 	}
 	if s.Stopped && s.StopMode == "page" && s.StopPage > 0 {
 		ws.StopPage = "p" + strconv.FormatInt(s.StopPage, 10) // errpages file name
@@ -412,11 +418,24 @@ func (sv *Service) specOf(s Site, byID map[int64]Site) webenv.Site {
 			t, ok = sv.lookup(s.TargetSite)
 		}
 		if !ok || !t.HasContent() {
-			ws.Type, ws.Stopped = "static", true // the website is gone: 503
+			ws.Type, ws.Stopped, ws.StopAllowIPs = "static", true, nil // a missing target is never bypassed
 			return ws
 		}
 		content = t
 		ws.Stopped = s.Stopped || t.Stopped
+		if t.Stopped {
+			if s.Stopped {
+				ws.StopAllowIPs = intersectStopIPs(s.StopAllowIPs, t.StopAllowIPs)
+			} else {
+				ws.StopAllowIPs = t.StopAllowIPs
+				if t.StopMode == "custom" {
+					ws.StopHTML = t.StopHTML
+				}
+				if t.StopMode == "page" && t.StopPage > 0 {
+					ws.StopPage = "p" + strconv.FormatInt(t.StopPage, 10)
+				}
+			}
+		}
 	case TargetDocker, TargetURL:
 		ws.Type, ws.Upstream = "proxy", s.ProxyTarget
 		ws.WAFOff, ws.WAFExclude, ws.Advanced = s.WAFOff, s.WAFExclude, s.Advanced
@@ -531,7 +550,7 @@ func (sv *Service) RecreateProjects(ctx context.Context, typ, version string, lo
 // whose code is not deployed yet may crash-loop; that is not an error here.
 func (sv *Service) ensureProject(ctx context.Context, s Site, log tasks.Logf) error {
 	name := ProjectContainer(s.Domain)
-	if s.Stopped {
+	if projectStopped(s) {
 		if dockerx.State(ctx, name) == "running" {
 			log("stopping %s", name)
 			_, err := dockerx.Run(ctx, "stop", name)
@@ -1090,14 +1109,16 @@ type UpdateInput struct {
 	// Advanced nginx settings (replaced as a whole).
 	Advanced *webenv.Advanced `json:"advanced"`
 	// aaPanel-style website settings.
-	StopMode   *string   `json:"stop_mode"`
-	StopPage   *int64    `json:"stop_page"`
-	ExpiresAt  *int64    `json:"expires_at"`
-	Category   *string   `json:"category"`
-	RunDir     *string   `json:"run_dir"`
-	Rewrite    *string   `json:"rewrite"`
-	IndexFiles *[]string `json:"index_files"`
-	CustomConf *string   `json:"custom_conf"`
+	StopMode     *string   `json:"stop_mode"`
+	StopPage     *int64    `json:"stop_page"`
+	StopAllowIPs *[]string `json:"stop_allow_ips"`
+	StopHTML     *string   `json:"stop_html"`
+	ExpiresAt    *int64    `json:"expires_at"`
+	Category     *string   `json:"category"`
+	RunDir       *string   `json:"run_dir"`
+	Rewrite      *string   `json:"rewrite"`
+	IndexFiles   *[]string `json:"index_files"`
+	CustomConf   *string   `json:"custom_conf"`
 }
 
 var (
@@ -1123,8 +1144,11 @@ func cleanSubdir(d string) (string, error) {
 
 // applySettings validates the aaPanel-style settings of in and sets them on s.
 func applySettings(s *Site, in UpdateInput) error {
+	if err := applyStopSettings(s, in); err != nil {
+		return err
+	}
 	if in.StopMode != nil {
-		if *in.StopMode != "404" && *in.StopMode != "page" {
+		if *in.StopMode != "404" && *in.StopMode != "page" && *in.StopMode != "custom" {
 			return ErrBadStop
 		}
 		s.StopMode = *in.StopMode
@@ -1403,7 +1427,7 @@ func (sv *Service) RestartProject(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	if s.Stopped {
+	if projectStopped(s) {
 		return nil
 	}
 	return sv.tasks.RunSync(ctx, func(ctx context.Context) error {
@@ -1510,12 +1534,14 @@ func (sv *Service) ExpireDue(ctx context.Context, out io.Writer) ([]Site, error)
 
 // BatchInput applies one change to several websites.
 type BatchInput struct {
-	IDs       []int64 `json:"ids"`
-	Action    string  `json:"action"` // start | stop | expiry | category
-	ExpiresAt int64   `json:"expires_at"`
-	Category  string  `json:"category"`
-	StopMode  string  `json:"stop_mode"`
-	StopPage  int64   `json:"stop_page"`
+	IDs          []int64   `json:"ids"`
+	Action       string    `json:"action"` // start | stop | expiry | category
+	ExpiresAt    int64     `json:"expires_at"`
+	Category     string    `json:"category"`
+	StopMode     string    `json:"stop_mode"`
+	StopPage     int64     `json:"stop_page"`
+	StopAllowIPs *[]string `json:"stop_allow_ips"`
+	StopHTML     *string   `json:"stop_html"`
 }
 
 var ErrBadBatch = errors.New("site.invalid_batch")
@@ -1539,6 +1565,9 @@ func (sv *Service) Batch(ctx context.Context, in BatchInput) (string, error) {
 			if stop && in.StopMode != "" {
 				up.StopMode, up.StopPage = &in.StopMode, &in.StopPage
 			}
+			if stop {
+				up.StopAllowIPs, up.StopHTML = in.StopAllowIPs, in.StopHTML
+			}
 			if !stop && s.ExpiresAt > 0 && s.ExpiresAt <= time.Now().Unix() {
 				s.ExpiresAt = 0
 			}
@@ -1559,6 +1588,11 @@ func (sv *Service) Batch(ctx context.Context, in BatchInput) (string, error) {
 			log("%s: %s", list[i].Domain, in.Action)
 			if err := sv.save(ctx, &list[i]); err != nil {
 				return err
+			}
+			if (in.Action == "start" || in.Action == "stop") && IsProject(list[i].Type) {
+				if err := sv.ensureProject(ctx, list[i], log); err != nil {
+					return err
+				}
 			}
 		}
 		return sv.Apply(ctx)
