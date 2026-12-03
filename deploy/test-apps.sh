@@ -716,7 +716,12 @@ code="$(curl -s -o /dev/null -w '%{http_code}' --resolve db.test:80:127.0.0.1 "h
 task PATCH "/sites/$DBSITE" '{"waf_off":false}'
 # The CRS rule list, the merged blocked log, and switching the rules that fired off for every site.
 api GET /waf/crs | python3 -c "import sys,json; d=json.load(sys.stdin); assert d['available'], d; c=[x for x in d['categories'] if x['code']=='942'][0]; assert any(r['level']>1 for r in c['rules']) and any(r['hits']>0 for r in c['rules']), c['rules'][:3]" || fail "CRS rule list: $(api GET /waf/crs | head -c 300)"
-api GET '/security/events?source=waf&site=db.test' | python3 -c "import sys,json; e=json.load(sys.stdin)['items']; assert e and e[0]['source']=='waf' and e[0]['site']=='db.test' and e[0]['rule'].startswith('9'), e[:1]" || fail "WAF event not in the merged log"
+# GET is read-only: allow the ten-second background collector to ingest the audit log.
+for _ in $(seq 1 30); do
+  api GET '/security/events?source=waf&site=db.test' | python3 -c "import sys,json; e=json.load(sys.stdin)['items']; sys.exit(0 if any(x['source']=='waf' and x['site']=='db.test' and x['rule'].startswith('9') for x in e) else 1)" && break
+  sleep 1
+done
+api GET '/security/events?source=waf&site=db.test' | python3 -c "import sys,json; e=json.load(sys.stdin)['items']; assert any(x['source']=='waf' and x['site']=='db.test' and x['rule'].startswith('9') for x in e), e[:1]" || fail "WAF event not in the merged log"
 FIRED="$(api GET '/waf/events?lines=50' | python3 -c "import sys,json; e=[x for x in json.load(sys.stdin)['items'] if x['blocked']][0]; print(json.dumps([m['id'] for m in e['messages']]))")"
 task PUT /waf/crs/disabled "{\"ids\":$FIRED}"
 grep -q "SecRuleRemoveById" /opt/lmcwhm/web/nginx/nginx.conf || fail "disabled rules not in nginx.conf"
