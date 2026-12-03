@@ -39,6 +39,15 @@ func TestRealIPConfig(t *testing.T) {
 			t.Errorf("haproxy.cfg missing %q", want)
 		}
 	}
+	// Both HTTP frontends must replace the incoming chain after resolving trusted
+	// CDN headers. In particular, a loopback visitor must not let nginx recurse
+	// into a client-supplied address appended before the real peer.
+	if strings.Contains(cfg, "option forwardfor") || strings.Count(cfg, "http-request set-header X-Forwarded-For %[src]") != 2 {
+		t.Fatal("edge must replace, rather than append to, incoming X-Forwarded-For")
+	}
+	if strings.Index(cfg, "set-src var(txn.cip)") > strings.Index(cfg, "set-header X-Forwarded-For %[src]") {
+		t.Fatal("forwarded address was set before trusted CDN resolution")
+	}
 	// set-src must come before the blocks, which must come before routing.
 	if i, j, k := strings.Index(cfg, "set-src"), strings.Index(cfg, "str(403:ip)"), strings.Index(cfg, "use_backend be_acme"); !(i < j && j < k) {
 		t.Error("real-ip / deny / routing out of order")

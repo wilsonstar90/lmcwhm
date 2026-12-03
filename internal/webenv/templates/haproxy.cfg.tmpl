@@ -46,7 +46,6 @@ backend {{.Backend}}
 frontend fe_https
     mode http
     bind abns@lmcwhm_https accept-proxy ssl crt-list {{.Dir}}/crt-list.txt alpn h2,http/1.1
-    option forwardfor
 {{- template "guard" .}}
     http-request set-header X-Forwarded-Proto https
     http-request set-header X-Forwarded-Port 443
@@ -71,7 +70,6 @@ frontend fe_http
 {{- if .IPv6}}
     bind :::80 v6only
 {{- end}}
-    option forwardfor
     http-request set-header X-Forwarded-Proto http
     http-request set-header X-Forwarded-Port 80
 {{- template "guard" .}}
@@ -160,6 +158,9 @@ backend st_cc
     http-request set-src var(txn.rip) if { var(txn.rip) -m found }
 {{- end}}
     http-request del-header CF-Connecting-IP if !{ var(txn.via_cf) -m bool }
+    # Forward exactly the resolved visitor, never an incoming XFF chain. Appending
+    # loopback here would make nginx walk back into a forged client header.
+    http-request set-header X-Forwarded-For %[src]
     # From here src is the visitor. A block only names its reason (txn.block):
     # nginx refuses the request and logs why, so it is counted per site.
     # Manual lists come first (the narrower entry wins where a block and an
