@@ -551,9 +551,20 @@ sleep 1
 [[ "$(probe 18190)" == *"Directory listing"* ]] || fail "test service not reachable from a container: $(probe 18190)"
 BID="$(api POST /firewall/ips '{"ip":"172.17.0.0/16","list":"block"}' | jget "['id']")"
 [[ "$(probe 18190)" != *"Directory listing"* ]] || fail "blocked range still reaches the host"
-[[ "$(probe 80)" != *"404"* ]] || fail "blocked range reaches the web edge"
+# HTTP reaches the edge to inspect UA; allow its debounced list update to finish.
+for _ in $(seq 1 10); do
+  response="$(probe 80)"
+  [[ "$response" == *"403"* ]] && break
+  sleep 1
+done
+[[ "$response" == *"403"* ]] || fail "blocked range not refused by HTTP policy: $response"
 api POST "/firewall/ips/$BID/delete" >/dev/null
 [[ "$(probe 18190)" == *"Directory listing"* ]] || fail "unblocked range cannot reach the host"
+for _ in $(seq 1 10); do
+  [[ "$(probe 80)" == *"404"* ]] && break
+  sleep 1
+done
+[[ "$(probe 80)" == *"404"* ]] || fail "removed range still refused by HTTP policy"
 code="$(api POST /firewall/ips '{"ip":"127.0.0.1","list":"block"}' | jget "['code']")"
 [[ "$code" == fw.self_block ]] || fail "own address could be blocked: $code"
 RLID="$(api POST /firewall/rules '{"action":"drop","proto":"tcp","ports":"18190","enabled":true}' | jget "['rule']['id']")"

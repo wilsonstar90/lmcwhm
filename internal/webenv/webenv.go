@@ -717,7 +717,7 @@ func (e *Env) nginxFiles(sites []Site) (map[string][]byte, error) {
 		}
 	}
 	main, err := render("nginx.conf.tmpl", map[string]any{"NginxPort": NginxPort, "GRPCPort": GRPCPort, "GRPC": anyGRPC, "WAF": w.Enabled, "ConfDir": nginxConfDir,
-		"PHPUpstreams": upstreams, "ErrorPages": errorLines(ep, "", false), "ErrDir": errDir, "WAFDisabled": wafExclusions(w.Enabled, w.Disabled)})
+		"PHPUpstreams": upstreams, "ErrorPages": errorLines(ep, "", false), "ErrDir": errDir, "WAFDisabled": wafExclusions(w.Enabled, w.Disabled), "BlockStatuses": BlockStatuses})
 	if err != nil {
 		return nil, err
 	}

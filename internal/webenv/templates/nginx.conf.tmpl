@@ -91,6 +91,16 @@ http {
             alias {{.ErrDir}}/;
         }
 {{- end}}
+        # Unknown hosts must honour the same edge decision as named sites.
+        # Internal error pages must not re-enter the refusal on redirect.
+        if ($uri ~ ^/__lmcwhm_err/) {
+            break;
+        }
+{{- range .BlockStatuses}}
+        if ($lmcwhm_block_status = {{.}}) {
+            return {{.}};
+        }
+{{- end}}
         location = /healthz {
             access_log off;
             return 200 "ok\n";

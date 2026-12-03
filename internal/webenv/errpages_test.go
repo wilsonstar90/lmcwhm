@@ -71,13 +71,18 @@ func TestSelectableBlockResponsesKeepCustomPages(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			cfg := string(ng["conf.d/a.com.conf"])
-			if !strings.Contains(cfg, fmt.Sprintf("return %d;", status)) {
-				t.Fatal("lost refusal handler")
-			}
-			// 444 deliberately closes the connection and has no response body.
-			if status != 444 && !strings.Contains(cfg, fmt.Sprintf("error_page %d /__lmcwhm_err/custom.html;", status)) {
-				t.Fatal("lost custom page")
+			for _, name := range []string{"nginx.conf", "conf.d/a.com.conf"} {
+				cfg := string(ng[name])
+				if !strings.Contains(cfg, fmt.Sprintf("if ($lmcwhm_block_status = %d)", status)) || !strings.Contains(cfg, fmt.Sprintf("return %d;", status)) {
+					t.Fatal(name, "lost refusal handler")
+				}
+				// 444 deliberately closes the connection and has no response body.
+				if status != 444 && !strings.Contains(cfg, fmt.Sprintf("error_page %d /__lmcwhm_err/custom.html;", status)) {
+					t.Fatal(name, "lost custom page")
+				}
+				if strings.Index(cfg, "if ($uri ~ ^/__lmcwhm_err/)") > strings.Index(cfg, "if ($lmcwhm_block_status =") {
+					t.Fatal(name, "error-page redirect re-enters block")
+				}
 			}
 		})
 	}
