@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -275,6 +276,15 @@ func (s *Server) buildMCP() *mcp.Server {
 					return nil, err
 				}
 				return mcpAction(s, ctx, "firewall.ban", "security", func(ctx context.Context) (any, error) {
+					prefix, _, err := firewall.NormIP(a.IP)
+					if err != nil {
+						return nil, err
+					}
+					if caller, ok := mcp.CallerFrom(ctx); ok {
+						if self, err := netip.ParseAddr(caller.IP); err == nil && prefix.Contains(self.Unmap()) {
+							return nil, firewall.ErrSelf
+						}
+					}
 					return s.Firewall.AddIP(ctx, a.IP, "block", time.Duration(a.Minutes)*time.Minute, "manual", a.Reason)
 				})
 			})

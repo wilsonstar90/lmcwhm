@@ -286,7 +286,11 @@ done
 api PUT /security/autoban '{"enabled":false,"scope":"site","mode":"observe","sites":{},"window":5,"threshold":10,"ban_minutes":60,"sources":["waf","rule"]}' >/dev/null
 api PUT /protect/sites '{"items":{"php.test":{"on":true,"observe":true}}}' >/dev/null
 [[ "$(code --resolve php.test:80:127.0.0.1 http://php.test/xmlrpc.php)" != 403 ]] || fail "site observation still blocked"
-api POST /protect/sites/rollback >/dev/null
+[[ "$(api POST /protect/sites/rollback | jget "['code']")" == protect.rollback_preview_required ]] || fail "blind policy rollback still accepted"
+restore="$(api GET /protect/sites/history | python3 -c "import sys,json; print(json.dumps({'items':json.load(sys.stdin)['items'][0]['before']}))")"
+preview="$(api POST /protect/sites/preview "$restore")"
+restore="$(python3 -c "import sys,json; b=json.loads(sys.argv[1]); b['version']=json.loads(sys.argv[2])['version']; print(json.dumps(b))" "$restore" "$preview")"
+api PUT /protect/sites "$restore" | grep -q '"ok":true' || fail "versioned policy restore rejected"
 [[ "$(code --resolve php.test:80:127.0.0.1 http://php.test/xmlrpc.php)" == 403 ]] || fail "site rollback did not restore enforcement"
 api PUT /firewall/cdn '{"ranges":[],"headers":[]}' >/dev/null
 pass "block log by day; global and site auto-ban; observation and rollback"

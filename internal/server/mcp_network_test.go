@@ -229,3 +229,20 @@ func TestMCPScopedPolicyWriteAuthorization(t *testing.T) {
 	}
 
 }
+
+func TestMCPManualBanPreservesCallerSourceGuard(t *testing.T) {
+	e := networkEnv(t)
+	ctx := context.Background()
+	_, token, err := e.srv.Tokens.Create(ctx, apitoken.Input{Name: "self-guard", Scope: "operate"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := e.mcpTool(token, "ban_ip", map[string]any{"ip": "127.0.0.0/8"})
+	if result["isError"] != true || !strings.Contains(mustMarshal(result), "fw.self_block") {
+		t.Fatal(result)
+	}
+	var n int
+	if err = e.srv.Store.DB.QueryRow(`SELECT COUNT(*) FROM fw_ips WHERE list='block' AND source='manual'`).Scan(&n); err != nil || n != 0 {
+		t.Fatal(n, err)
+	}
+}
