@@ -139,7 +139,8 @@ pass "visitor address from a trusted CDN header only"
 # The site's headers are believed only from a configured CDN peer, in order;
 # X-Forwarded-For skips trusted hops from the right. Sites without the switch ignore them.
 [[ "$(curl -s -H 'X-Real-IP: 203.0.113.7' --resolve php.test:80:127.0.0.1 http://php.test/index.php)" == *"ip=127.0.0.1"* ]] || fail "X-Real-IP believed before CDN is on"
-api PUT /protect/sites '{"items":{"php.test":{"on":true,"cdn":true}}}' | grep -q '"ok":true' || fail "turn CDN on"
+response="$(api PUT /protect/sites '{"items":{"php.test":{"on":true,"cdn":true}}}')"
+grep -q '"ok":true' <<<"$response" || fail "turn CDN on: $response"
 api PUT /firewall/cdn '{"ranges":["127.0.0.1"],"headers":[{"name":"X-Real-IP"}]}' >/dev/null
 docker exec lmcwhm-haproxy haproxy -c -f /opt/lmcwhm/edge/haproxy.cfg 2>&1 | grep -i "warning\|alert" && fail "haproxy config has warnings (site CDN)"
 out="$(curl -s -H 'X-Real-IP: 203.0.113.7' --resolve php.test:80:127.0.0.1 http://php.test/index.php)"
