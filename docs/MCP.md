@@ -168,3 +168,16 @@ MCP 專用唯讀入口與既有 JSON API 共用資料與權限；未有專用寫
 Cloudflare 規則必須指定 `provider=cloudflare`、`zone_id`，使用 `page/size`，持續跟隨 `next_page` 至 0；這個入口讀 zone IP Access Rules，並不聲稱覆蓋所有 Cloudflare WAF／Rulesets／Access 產品。Linode 使用 `provider=linode`，可指定 `firewall_id`，否則讀面板已設定的 firewall。上游 API 或權限失敗會保留失敗狀態，不回傳假空規則。
 
 `ban_ip` 建立的來源為 MCP，只在本機生效；目前雲端同步只推送永久的手動黑白名單，並非所有自動封鎖。
+
+防火牆分範圍策略與分階段啟用亦經 `call_api` 使用真實 REST handler：
+
+| 功能 | 端點及內容 |
+| --- | --- |
+| 豁免、決策、套用狀態 | `GET /firewall/policy?offset=0`；decisions 每頁 50 筆，以 `total` 翻頁；exemptions 含 autoban／web／waf |
+| 新增／修改豁免 | `POST /firewall/exemptions`：`ip`、`scope`、`remark`、Unix `expires_at`（0 為永久）；同 IP／scope 更新同一項目 |
+| 刪除豁免／自動決策 | `POST /firewall/exemptions/{id}/delete`、`POST /firewall/decisions/{id}/delete`；不刪其他來源 |
+| Auto-ban 策略 | `GET/PUT /security/autoban`：保留現值，編輯 `scope`、`mode`、`sites` 及門檻；site 僅接受已存在且非 passthrough 的主域名 |
+| 網站防護觀察／套用 | `POST /protect/sites/preview`，body `items`；回 `changes/version/applied:false`。以相同 `items` 及 `version` 呼叫 `PUT /protect/sites`，衝突回 409 |
+| 還原上次網站設定 | `POST /protect/sites/rollback`；只還原上次修改批次嘅網站防護設定，按工作結果確認套用 |
+
+`ip_investigation` 另回匹配嘅 `exemptions`、`auto_decisions`、`decision_total`、`decision_limit=50` 及 `apply`；決策使用同一 offset 翻頁，與 events 分開計算上限。觀察決策及 expired 決策不等同目前封鎖；network policy 亦不代替 site scope 判定。新 mutation endpoints 需 operate／admin Token；read Token 只可 GET，連 POST preview 亦遵守原有 method-based 權限。全部 mutation 仍需遵循管理員 Token 嘅確認約定。

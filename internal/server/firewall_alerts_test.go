@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -42,7 +43,7 @@ func TestWAFBlockAlertDelivery(t *testing.T) {
 		t.Fatal("firewall alert hook was not wired")
 	}
 	for i := 0; i < 2; i++ {
-		if _, err := fw.AddWAFBan(ctx, "198.51.100.31", time.Hour, "test reason"); err != nil {
+		if _, err := fw.AddWAFBan(ctx, "198.51.100.31", time.Hour, "test reason"); (i == 0 && err != nil) || (i == 1 && !errors.Is(err, firewall.ErrAlreadyBlocked)) {
 			t.Fatal(err)
 		}
 	}

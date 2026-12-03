@@ -21,6 +21,8 @@ export interface PanelSettings {
   bind_domain: string
   allowed_ips: string[] | null
   session_timeout: number
+  login_scope: 'ip' | 'account_ip'
+  login_ip_max_fails: number
   login_max_fails: number
   login_lock_mins: number
   basic_auth_user: string
@@ -468,6 +470,7 @@ export interface FirewallIP {
 }
 
 export interface SyncReport {
+  verified?: boolean
   at: number
   cloudflare?: string[]
   linode?: string

@@ -3,7 +3,6 @@ package webenv
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -82,7 +81,7 @@ func (e *Env) syncRuntimeMaps(ctx context.Context, before, after map[string][]by
 		if strings.HasSuffix(path, ".map") {
 			err = e.pushMap(ctx, path, parseRuntimeMap(before[path]), parseRuntimeMap(after[path]))
 		} else {
-			err = e.pushList(ctx, path, runtimeList(before[path]), runtimeLines(after[path]))
+			err = e.pushList(ctx, path, runtimeLines(after[path]))
 		}
 		if err != nil {
 			return true, err
@@ -111,14 +110,6 @@ func runtimeLines(body []byte) []string {
 	return out
 }
 
-func runtimeList(body []byte) map[string]bool {
-	out := map[string]bool{}
-	for _, line := range runtimeLines(body) {
-		out[line] = true
-	}
-	return out
-}
-
 func parseRuntimeMap(body []byte) map[string]string {
 	out := map[string]string{}
 	for _, line := range strings.Split(string(body), "\n") {
@@ -134,56 +125,8 @@ func parseRuntimeMap(body []byte) map[string]string {
 	return out
 }
 
+// Always stage a complete map: prepare creates an empty version, and set
+// cannot add missing keys. A partial delta could lose untouched policy rows.
 func (e *Env) pushMap(ctx context.Context, path string, old, next map[string]string) error {
-	set, del := []string{}, []string{}
-	for key, value := range next {
-		if old[key] != value {
-			set = append(set, key+" "+value)
-		}
-	}
-	for key := range old {
-		if _, ok := next[key]; !ok {
-			del = append(del, key)
-		}
-	}
-	if len(set)+len(del) == 0 {
-		return nil
-	}
-	sort.Strings(set)
-	sort.Strings(del)
-	if len(set)+len(del) <= 500 {
-		cmds := []string{}
-		for _, entry := range set {
-			cmds = append(cmds, "set map "+path+" "+entry)
-		}
-		for _, key := range del {
-			cmds = append(cmds, "del map "+path+" "+key)
-		}
-		_, err := e.runtime(ctx, cmds)
-		return err
-	}
-	out, err := e.runtime(ctx, []string{"prepare map " + path})
-	if err != nil {
-		return err
-	}
-	version := ""
-	for _, answer := range out {
-		answer = strings.TrimSpace(answer)
-		if strings.HasPrefix(answer, "New version created:") {
-			version = strings.TrimSpace(strings.TrimPrefix(answer, "New version created:"))
-		}
-	}
-	if version == "" || strings.ContainsAny(version, " \t") {
-		return fmt.Errorf("prepare map: %q", out)
-	}
-	cmds := []string{}
-	for _, entry := range set {
-		cmds = append(cmds, "add map @"+version+" "+path+" "+entry)
-	}
-	for _, key := range del {
-		cmds = append(cmds, "del map @"+version+" "+path+" "+key)
-	}
-	cmds = append(cmds, "commit map @"+version+" "+path)
-	_, err = e.runtime(ctx, cmds)
-	return err
+	return e.pushMapSnapshot(ctx, path, next)
 }

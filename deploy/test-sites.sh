@@ -105,7 +105,7 @@ if command -v nft >/dev/null; then
   pass "blocked by the real visitor address at the edge"
 
   # Precedence: manual entries first, the narrower one wins where they overlap;
-  # an allowed address skips the UA / URL lists too.
+  # network allows do not imply HTTP/WAF exemptions.
   rcode() { curl -s -o /dev/null -w '%{http_code}' -H "X-Real-IP: $1" "${@:2}" --resolve php.test:80:127.0.0.1 http://php.test/index.php; }
   api POST /firewall/ips '{"ip":"203.0.113.0/24","list":"allow"}' | grep -q '"id"' || fail "add allow range"
   api POST /firewall/ips '{"ip":"203.0.113.20","list":"block"}' | grep -q '"id"' || fail "add a block inside the allow range"
@@ -114,7 +114,12 @@ if command -v nft >/dev/null; then
   sleep 4
   [[ "$(rcode 203.0.113.20)" == 403 ]] || fail "a manual block inside an allowed range is let in"
   [[ "$(rcode 203.0.113.21)" == 200 ]] || fail "allowed address refused"
-  [[ "$(rcode 203.0.113.21 -A sqlmap/1.7)" == 200 ]] || fail "allowed address refused by the UA black list"
+  [[ "$(rcode 203.0.113.21 -A sqlmap/1.7)" == 403 ]] || fail "network allow bypassed HTTP protection"
+  EXEMPT="$(api POST /firewall/exemptions '{"ip":"203.0.113.0/24","scope":"web"}' | jget "['id']")"
+  sleep 4
+  [[ "$(rcode 203.0.113.21 -A sqlmap/1.7)" == 200 ]] || fail "scoped HTTP exemption was not applied"
+  [[ "$(rcode 203.0.113.20 -A sqlmap/1.7)" == 403 ]] || fail "HTTP exemption bypassed explicit IP block"
+  api POST "/firewall/exemptions/$EXEMPT/delete" >/dev/null
   [[ "$(rcode 198.51.100.50 -A sqlmap/1.7)" == 403 ]] || fail "UA black list no longer applies to others"
   nft list set inet lmcwhm over4 | grep -q 203.0.113.20 || fail "narrower block not in the nftables override set"
   nft list chain inet lmcwhm input | awk '/@over4 counter/{o=NR} /@allow4 accept/{a=NR} /@mblock4 counter/{m=NR} /@ban4 ip saddr != @trust4 ip saddr != @self4 counter/{b=NR} END{exit !(o<a && a<m && m<b)}' || fail "nftables order: override, allow, manual block, automatic: $(nft list chain inet lmcwhm input)"
@@ -220,6 +225,11 @@ docker exec lmcwhm-haproxy haproxy -c -f /opt/lmcwhm/edge/haproxy.cfg 2>&1 | gre
 api POST /protect/rules '{"name":"test rule","enabled":true,"match_all":true,"conditions":[{"field":"query","op":"contains","values":["evil=1"]},{"field":"method","op":"equals","values":["GET"]}]}' | grep -q '"code":"c' || fail "add custom rule"
 [[ "$(code --resolve php.test:80:127.0.0.1 'http://php.test/index.php?evil=1')" == 403 ]] || fail "custom rule"
 [[ "$(code -X POST --resolve php.test:80:127.0.0.1 'http://php.test/index.php?evil=1')" != 403 ]] || fail "custom rule ignores its method condition"
+# GET is read-only; wait for the background collector instead of triggering it.
+for _ in $(seq 1 20); do
+  api GET '/security/events?site=php.test' | grep -q '"rule":"wp-1002"' && break
+  sleep 2
+done
 api GET '/security/events?site=php.test' | grep -q '"rule":"wp-1002"' || fail "blocked log without the rule: $(api GET '/security/events?site=php.test' | head -c 400)"
 # The block log is kept by day: today has it, yesterday does not, the last 7 days do.
 [[ "$(api GET '/security/events?site=php.test&back=1' | jget "['total']")" == 0 ]] || fail "yesterday's block log is not empty"
@@ -248,8 +258,32 @@ for id in $(python3 -c "import sys,json; print(' '.join(str(i['id']) for i in js
   api POST "/firewall/ips/$id/delete" >/dev/null
 done
 api PUT /security/autoban '{"enabled":false,"window":5,"threshold":10,"ban_minutes":60,"sources":["waf","rule","protection","list","cc"]}' >/dev/null
+# Site-scoped rollout: observation records, enforcement affects aliases too,
+# and neither mode puts the address in a kernel-wide IP list.
+for mode in observe enforce; do
+  api PUT /security/autoban "{\"enabled\":true,\"scope\":\"site\",\"mode\":\"$mode\",\"sites\":{},\"window\":5,\"threshold\":3,\"ban_minutes\":30,\"sources\":[\"rule\"]}" >/dev/null
+  for _ in 1 2 3 4; do code -H 'X-Real-IP: 198.51.100.88' --resolve php.test:80:127.0.0.1 http://php.test/xmlrpc.php >/dev/null; done
+  DECISION=""
+  for _ in $(seq 1 20); do
+    DECISION="$(api GET /firewall/policy | python3 -c "import sys,json; a=[x['id'] for x in json.load(sys.stdin)['decisions'] if x['ip']=='198.51.100.88' and x['mode']=='$mode' and x['site']=='php.test']; print(a[0] if a else '')")"
+    [[ -n "$DECISION" ]] && break
+    sleep 2
+  done
+  [[ -n "$DECISION" ]] || fail "site $mode decision missing"
+  sleep 4
+  expected=200; [[ "$mode" == enforce ]] && expected=403
+  [[ "$(code -H 'X-Real-IP: 198.51.100.88' --resolve www.php.test:80:127.0.0.1 http://www.php.test/index.php)" == "$expected" ]] || fail "site $mode decision did not apply to alias"
+  api GET '/firewall/ips/auto?source=autoban' | grep -q '198.51.100.88' && fail "site decision leaked to kernel list"
+  api POST "/firewall/decisions/$DECISION/delete" >/dev/null
+  sleep 4
+done
+api PUT /security/autoban '{"enabled":false,"scope":"site","mode":"observe","sites":{},"window":5,"threshold":10,"ban_minutes":60,"sources":["waf","rule"]}' >/dev/null
+api PUT /protect/sites '{"items":{"php.test":{"on":true,"observe":true}}}' >/dev/null
+[[ "$(code --resolve php.test:80:127.0.0.1 http://php.test/xmlrpc.php)" != 403 ]] || fail "site observation still blocked"
+api POST /protect/sites/rollback >/dev/null
+[[ "$(code --resolve php.test:80:127.0.0.1 http://php.test/xmlrpc.php)" == 403 ]] || fail "site rollback did not restore enforcement"
 api PUT /firewall/cdn '{"ranges":[],"headers":[]}' >/dev/null
-pass "block log by day; auto-ban"
+pass "block log by day; global and site auto-ban; observation and rollback"
 # Scrapers and CC on php.test only.
 api PUT /protect/sites '{"items":{"php.test":{"on":true,"crawler":true,"cc":5}}}' | grep -q '"ok":true' || fail "save site protection"
 [[ "$(code -A 'python-requests/2.31' --resolve php.test:80:127.0.0.1 http://php.test/index.php)" == 403 ]] || fail "scraper User-Agent"
@@ -300,6 +334,10 @@ done
 [[ "$lvl_code" == 410 ]] || fail "level 2 rule (status 410) did not run at paranoia level 2: $lvl_code"
 [[ "$(code -A 'probe-detect/1' --resolve php.test:80:127.0.0.1 http://php.test/index.php)" == 200 ]] || fail "detect-only rule blocked"
 sleep 1
+for _ in $(seq 1 20); do
+  api GET '/security/events?site=php.test&action=detected' | grep -q "\"rule\":\"$DET\"" && break
+  sleep 2
+done
 api GET '/security/events?site=php.test&action=detected' | grep -q "\"rule\":\"$DET\"" || fail "detection not in the log: $(api GET '/security/events?site=php.test' | head -c 400)"
 api GET '/security/events?site=php.test&source=rule' | grep -q '"status":410' || fail "blocked event with status 410 missing"
 # A custom 403 page with SSI placeholders answers edge refusals.

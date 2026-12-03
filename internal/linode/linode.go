@@ -11,8 +11,11 @@ import (
 	"io"
 	"net/http"
 	"net/netip"
+	"sort"
 	"strings"
 	"time"
+
+	"github.com/wilsonstar90/lmcwhm/internal/netinfo"
 )
 
 var BaseURL = "https://api.linode.com/v4"
@@ -237,6 +240,9 @@ func split(ips []string) Addresses {
 	return a
 }
 
+// ErrTooManyAddresses refuses truncation that would change policy.
+var ErrTooManyAddresses = errors.New("linode: policy exceeds the per-rule address limit; existing cloud rules were retained")
+
 // ErrTooManyRules: lmcwhm's rules and the firewall's own exceed MaxRules.
 var ErrTooManyRules = errors.New("linode: the firewall would have more than 25 inbound rules; remove some of its other rules")
 
@@ -253,8 +259,44 @@ func managed(label string) bool {
 // in the server's order: ACCEPT rules (all ports, TCP and UDP) for allowed
 // addresses, DROP rules for blocked ones, then an optional ACCEPT rule for
 // the system ports. An address on both lists is allowed, as on the server.
-// Addresses beyond Linode's per-rule limit are returned as overflow.
+// Policies beyond Linode's per-rule limit return overflow and an error;
+// callers must retain the existing cloud rules.
 func ApplyManaged(r Rules, blocked, allowed []string, ports string) (Rules, []string, error) {
+	// Trim each allow around narrower blocks; more-specific allow entries
+	// remain independent exceptions. This preserves longest-prefix policy.
+	var effective []string
+	for _, a := range allowed {
+		p, err := netip.ParsePrefix(a)
+		if err != nil {
+			if addr, e := netip.ParseAddr(a); e == nil {
+				p = netip.PrefixFrom(addr, addr.BitLen())
+			} else {
+				continue
+			}
+		}
+		var exceptions []netip.Prefix
+		for _, b := range blocked {
+			q, err := netip.ParsePrefix(b)
+			if err != nil {
+				if addr, e := netip.ParseAddr(b); e == nil {
+					q = netip.PrefixFrom(addr, addr.BitLen())
+				} else {
+					continue
+				}
+			}
+			if p.Overlaps(q) && q.Bits() > p.Bits() {
+				exceptions = append(exceptions, q)
+			}
+		}
+		for _, part := range netinfo.ExcludePrefixes(p, exceptions) {
+			if part.IsSingleIP() {
+				effective = append(effective, part.Addr().String())
+			} else {
+				effective = append(effective, part.String())
+			}
+		}
+	}
+	allowed = effective
 	allowSet := map[string]bool{}
 	for _, a := range allowed {
 		allowSet[a] = true
@@ -273,6 +315,9 @@ func ApplyManaged(r Rules, blocked, allowed []string, ports string) (Rules, []st
 	if len(allowed) > MaxAddresses {
 		overflow = append(overflow, allowed[MaxAddresses:]...)
 		allowed = allowed[:MaxAddresses]
+	}
+	if len(overflow) > 0 {
+		return r, overflow, ErrTooManyAddresses
 	}
 	var kept []Rule
 	for _, x := range r.Inbound {
@@ -304,4 +349,28 @@ func ApplyManaged(r Rules, blocked, allowed []string, ports string) (Rules, []st
 		r.OutboundPolicy = "ACCEPT"
 	}
 	return r, overflow, nil
+}
+
+// ManagedEqual compares read-back policy semantics, preserving rule order.
+func ManagedEqual(have, want Rules) bool {
+	canonical := func(r Rules) string {
+		own := []Rule{}
+		for _, x := range r.Inbound {
+			if !managed(x.Label) {
+				continue
+			}
+			x.Description = ""
+			x.Addresses = split(append(append([]string{}, x.Addresses.IPv4...), x.Addresses.IPv6...))
+			sort.Strings(x.Addresses.IPv4)
+			sort.Strings(x.Addresses.IPv6)
+			x.Ports = strings.ReplaceAll(x.Ports, " ", "")
+			own = append(own, x)
+		}
+		b, _ := json.Marshal(struct {
+			Inbound []Rule
+			In, Out string
+		}{own, r.InboundPolicy, r.OutboundPolicy})
+		return string(b)
+	}
+	return canonical(have) == canonical(want)
 }

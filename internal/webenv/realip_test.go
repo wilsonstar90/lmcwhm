@@ -30,7 +30,7 @@ func TestRealIPConfig(t *testing.T) {
 		"http-request set-var(txn.cip) req.hdr_ip(X-Real-IP,-1) if { var(txn.via_cdn) -m bool } !{ var(txn.cip) -m found }",
 		"http-request set-var(txn.cip) req.hdr_ip(True-Client-IP,-1) if { var(txn.via_cdn) -m bool } !{ var(txn.cip) -m found }",
 		"http-request set-src var(txn.cip) if { var(txn.cip) -m found }",
-		"http-request set-var(txn.block) str(403:ip) if !blocked { src -f " + e.EdgeDir() + "/lists/block.lst } !ip_allow !ip_self !acme",
+		"http-request set-var(txn.block) str(403:ip) if !blocked { src -f " + e.EdgeDir() + "/lists/block.lst } !trusted !ip_allow !ip_self !acme",
 		"http-request set-var(txn.block) str(403:ip) if ip_over !acme",
 		"http-request set-var(txn.block) str(403:ip) if !blocked { src -f " + e.EdgeDir() + "/lists/mblock.lst } !ip_allow !acme",
 		"http-request set-var(txn.allow) bool(true) if { src -f " + e.EdgeDir() + "/lists/allow.lst } !ip_over",
@@ -136,7 +136,7 @@ func fakeHAProxy(t *testing.T, sock string) *fakeCommands {
 					continue
 				case cmd == "quit":
 					c.Close()
-				case strings.HasPrefix(cmd, "prepare acl"):
+				case strings.HasPrefix(cmd, "prepare acl") || strings.HasPrefix(cmd, "prepare map"):
 					c.Write([]byte("New version created: 7\n\n> "))
 				case strings.Contains(cmd, "bogus"):
 					c.Write([]byte("'add acl' expects two parameters\n\n> "))
@@ -168,8 +168,8 @@ func TestSetLists(t *testing.T) {
 	if err := e.SetLists(ctx, EdgeIPs{Block: []string{"192.0.2.2", "2001:db8::/48"}, Allow: []string{"198.51.100.0/24"}}); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"add acl " + block + " 192.0.2.2", "add acl " + block + " 2001:db8::/48", "del acl " + block + " 192.0.2.1",
-		"add acl " + filepath.Join(e.listsDir(), allowList) + " 198.51.100.0/24"} {
+	for _, want := range []string{"add acl @7 " + block + " 192.0.2.2", "add acl @7 " + block + " 2001:db8::/48", "commit acl @7 " + block,
+		"add acl @7 " + filepath.Join(e.listsDir(), allowList) + " 198.51.100.0/24"} {
 		if !got.Contains(want) {
 			t.Errorf("missing %q in %q", want, got.Snapshot())
 		}
@@ -186,7 +186,7 @@ func TestSetLists(t *testing.T) {
 	if err := e.SetLists(ctx, EdgeIPs{Block: many, Allow: []string{"198.51.100.0/24"}}); err != nil {
 		t.Fatal(err)
 	}
-	if !got.Contains("prepare acl "+block) || !got.Contains("add acl @7 "+block+" 10.0.2.99") || got.Last() != "commit acl @7 "+block {
+	if !got.Contains("prepare acl "+block) || !got.Contains("add acl @7 "+block+" 10.0.2.99") || !got.Contains("commit acl @7 "+block) {
 		t.Errorf("versioned update: %q", got.Snapshot()[max(0, got.Len()-3):])
 	}
 	// HAProxy errors are reported.
@@ -215,8 +215,8 @@ func TestPatternLists(t *testing.T) {
 	for _, want := range []string{
 		"acl list_block req.hdr(user-agent) -m sub -i -f " + e.EdgeDir() + "/maps/ua_block_contains.lst",
 		"acl list_pass path -m beg -i -f " + e.EdgeDir() + "/maps/url_allow_prefix.lst",
-		"http-request set-var(txn.block) str(403:list) if !blocked list_block !list_pass !ip_allow !acme",
-		"http-request del-header X-Lmcwhm-Pass", "http-request set-header X-Lmcwhm-Pass 1 if list_pass || ip_allow", "http-request set-header X-Lmcwhm-Allow 1 if ip_allow",
+		"http-request set-var(txn.block) str(403:list) if !blocked list_block !list_pass !web_allow !acme",
+		"http-request del-header X-Lmcwhm-Pass", "http-request set-header X-Lmcwhm-Pass 1 if list_pass || waf_allow", "http-request set-header X-Lmcwhm-Allow 1 if web_allow",
 	} {
 		if !strings.Contains(cfg, want) {
 			t.Errorf("haproxy.cfg missing %q", want)
@@ -224,5 +224,58 @@ func TestPatternLists(t *testing.T) {
 	}
 	if strings.Count(cfg, "acl list_block") != 12 { // 6 per frontend
 		t.Errorf("list acls in both frontends: %d", strings.Count(cfg, "acl list_block"))
+	}
+}
+
+func TestSetListsRetriesAfterRuntimeFailure(t *testing.T) {
+	home, err := os.MkdirTemp("/tmp", "lw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(home)
+	e := &Env{Home: home}
+	ctx := context.Background()
+	os.MkdirAll(filepath.Dir(e.adminSock()), 0700)
+	os.WriteFile(e.adminSock(), nil, 0600)
+	x := EdgeIPs{Block: []string{"192.0.2.30"}}
+	if err := e.SetLists(ctx, x); err == nil {
+		t.Fatal("expected failed socket connection")
+	}
+	os.Remove(e.adminSock())
+	got := fakeHAProxy(t, e.adminSock())
+	if err := e.SetLists(ctx, x); err != nil {
+		t.Fatal(err)
+	}
+	block := filepath.Join(e.listsDir(), blockList)
+	if !got.Contains("add acl @7 "+block+" 192.0.2.30") || !got.Contains("commit acl @7 "+block) {
+		t.Fatal("retry did not reconcile runtime")
+	}
+	// Disk may already match while a restarted runtime does not.
+	got.Reset()
+	if err := e.SetLists(ctx, x); err != nil {
+		t.Fatal(err)
+	}
+	if !got.Contains("commit acl @7 " + block) {
+		t.Fatal("disk incorrectly used as runtime acknowledgement")
+	}
+}
+
+func TestFailedACLStageNeverCommits(t *testing.T) {
+	home, err := os.MkdirTemp("/tmp", "lw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(home) })
+	e := &Env{Home: home}
+	if err := os.MkdirAll(filepath.Dir(e.adminSock()), 0755); err != nil {
+		t.Fatal(err)
+	}
+	got := fakeHAProxy(t, e.adminSock())
+	path := filepath.Join(e.listsDir(), blockList)
+	if err := e.pushList(context.Background(), path, []string{"bogus"}); err == nil {
+		t.Fatal("accepted rejected entry")
+	}
+	if got.Contains("commit acl @7 " + path) {
+		t.Fatal("committed partial ACL after failed staging")
 	}
 }

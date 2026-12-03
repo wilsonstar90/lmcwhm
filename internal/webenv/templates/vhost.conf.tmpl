@@ -70,8 +70,13 @@ server {
     # cannot read protobuf; the edge rules (lists, custom rules, CC) still apply.
 {{- end}}
     modsecurity off;
-{{- else if .WAFExclude}}
+{{- else}}
+{{- if and .WAF .Observe}}
+    modsecurity_rules 'SecRuleEngine DetectionOnly';
+{{- end}}
+{{- if .WAFExclude}}
     modsecurity_rules 'SecRuleRemoveById {{.WAFExclude}}';
+{{- end}}
 {{- end}}
 {{- if .Adv.MaxBodyMB}}
     client_max_body_size {{.Adv.MaxBodyMB}}m;

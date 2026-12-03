@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 )
@@ -105,5 +106,32 @@ func TestScopeHint(t *testing.T) {
 	_, err = New("tok").InstanceByIP(context.Background(), "192.0.2.1")
 	if err == nil || !strings.Contains(err.Error(), `"Linodes: Read/Write"`) {
 		t.Fatalf("instances: %v", err)
+	}
+}
+
+func TestManagedNestedCIDRPolicy(t *testing.T) {
+	out, _, err := ApplyManaged(Rules{}, []string{"192.0.2.0/25", "192.0.2.17"}, []string{"192.0.2.0/24", "192.0.2.16/28"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ip, want := range map[string]string{"192.0.2.1": "DROP", "192.0.2.16": "ACCEPT", "192.0.2.17": "DROP", "192.0.2.128": "ACCEPT"} {
+		got := ""
+		for _, r := range out.Inbound {
+			if r.Protocol != "TCP" {
+				continue
+			}
+			for _, v := range r.Addresses.IPv4 {
+				if netip.MustParsePrefix(v).Contains(netip.MustParseAddr(ip)) {
+					got = r.Action
+					break
+				}
+			}
+			if got != "" {
+				break
+			}
+		}
+		if got != want {
+			t.Errorf("%s: %s != %s", ip, got, want)
+		}
 	}
 }

@@ -23,6 +23,10 @@ import (
 func (s *Server) m5Routes(r chi.Router) {
 	if s.Firewall != nil {
 		r.Get("/firewall", s.handleFirewall)
+		r.Get("/firewall/policy", s.handleFirewallPolicy)
+		r.Post("/firewall/exemptions", s.handleSaveExemption)
+		r.Post("/firewall/exemptions/{id}/delete", s.handleDeleteExemption)
+		r.Post("/firewall/decisions/{id}/delete", s.handleDeleteDecision)
 		r.Put("/firewall", s.handlePutFirewall)
 		r.Post("/firewall/confirm", s.handleFirewallConfirm)
 		r.Post("/firewall/rules", s.handleSaveFWRule)
@@ -89,6 +93,7 @@ func closeIfArmed(w http.ResponseWriter, armed bool) {
 }
 
 type fwView struct {
+	Apply map[string]firewall.ApplyState `json:"apply"`
 	firewall.Config
 	LinodeToken    string              `json:"linode_token,omitempty"` // never returned
 	HasLinodeToken bool                `json:"has_linode_token"`
@@ -111,7 +116,7 @@ func (s *Server) fwView(r *http.Request) (fwView, error) {
 	if err != nil {
 		return fwView{}, err
 	}
-	v := fwView{Config: c, HasLinodeToken: c.LinodeToken != "", Available: s.Firewall.Available(), Pending: s.Firewall.Pending(),
+	v := fwView{Apply: s.Firewall.ApplyStates(), Config: c, HasLinodeToken: c.LinodeToken != "", Available: s.Firewall.Available(), Pending: s.Firewall.Pending(),
 		ConfirmSecs: int(firewall.ConfirmWindow.Seconds()), Protected: s.Firewall.ProtectedPorts(r.Context()), Live: s.Firewall.Live(r.Context()),
 		LastSync: firewall.LastSync(), Rules: rules}
 	v.Config.LinodeToken = ""
@@ -445,7 +450,16 @@ func (s *Server) syncFirewall() firewall.SyncReport {
 }
 
 // SyncFirewall is the debounced hook run after the block list changes.
-func (s *Server) SyncFirewall() { s.syncFirewall() }
+func (s *Server) SyncFirewall() {
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Duration(attempt) * 10 * time.Second)
+		}
+		if report := s.syncFirewall(); len(report.Errors) == 0 {
+			return
+		}
+	}
+}
 
 func (s *Server) handleFWSync(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.syncFirewall())

@@ -10,6 +10,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"hash/fnv"
+	"sync"
 	"time"
 
 	"github.com/pquerna/otp/totp"
@@ -90,7 +92,8 @@ type Session struct {
 var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("lmcwhm-dummy"), bcrypt.DefaultCost)
 
 type Service struct {
-	st *store.Store
+	loginMu [64]sync.Mutex
+	st      *store.Store
 }
 
 func New(st *store.Store) *Service { return &Service{st: st} }
@@ -365,6 +368,8 @@ func (s *Service) VerifyTOTP(u User, code string) bool {
 
 type LoginInput struct {
 	Username, Password, TOTP, IP, UserAgent string
+	Scope                                   string
+	IPMaxFails                              int
 	MaxFails                                int
 	LockWindow                              time.Duration
 	SessionTTL                              time.Duration
@@ -373,13 +378,33 @@ type LoginInput struct {
 // Login verifies credentials and returns a new session token. Every attempt is
 // written to login_logs, which also drives the per-IP lockout.
 func (s *Service) Login(ctx context.Context, in LoginInput) (token string, sess Session, err error) {
-	var fails int
+	// Serialize attempts from an IP so parallel requests cannot all pass the
+	// counter check before their failed verification is recorded.
+	h := fnv.New32a()
+	h.Write([]byte(in.IP))
+	lock := &s.loginMu[h.Sum32()%uint32(len(s.loginMu))]
+	lock.Lock()
+	defer lock.Unlock()
 	since := time.Now().Add(-in.LockWindow).Unix()
-	if err := s.st.DB.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM login_logs WHERE ip = ? AND success = 0 AND created_at >= ?`, in.IP, since).Scan(&fails); err != nil {
+	where := `ip=? AND success=0 AND reason NOT IN ('locked','challenge') AND created_at>=?`
+	args := []any{in.IP, since}
+	if in.Scope == "account_ip" {
+		where += ` AND username=?`
+		args = append(args, in.Username)
+	}
+	var fails int
+	if err := s.st.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM login_logs WHERE `+where, args...).Scan(&fails); err != nil {
 		return "", Session{}, err
 	}
-	if fails >= in.MaxFails {
+	locked := fails >= in.MaxFails
+	if in.Scope == "account_ip" && in.IPMaxFails > 0 {
+		var total int
+		if err := s.st.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM login_logs WHERE ip=? AND success=0 AND reason NOT IN ('locked','challenge') AND created_at>=?`, in.IP, since).Scan(&total); err != nil {
+			return "", Session{}, err
+		}
+		locked = locked || total >= in.IPMaxFails
+	}
+	if locked {
 		s.logLogin(ctx, in, false, "locked")
 		return "", Session{}, ErrLocked
 	}

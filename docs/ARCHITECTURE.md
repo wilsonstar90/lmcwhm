@@ -157,6 +157,28 @@ deploy/                 install、offline bundle、Linux E2E scripts
 - MCP 網絡調查：`list_ip_entries`／`/firewall/ips/all` 涵蓋所有名單及來源並完整分頁；`ip_geolocation` 只查本機 DB；`ip_investigation` 分開回傳目前名單命中與歷史事件；`security_events` 只讀已保存事件，不在工具中 collect／auto-ban。`cloud_firewall_rules`／`/firewall/cloud/rules` 讀 Linode 網絡規則或 Cloudflare zone IP Access Rules（含非面板管理規則），只執行上游 GET，Cloudflare 分頁不中途靜默截斷；寫入同步仍只處理自有規則。名單、UA、爬蟲及更新入口見 docs/MCP.md 覆蓋表。
 - `list_api_endpoints` / `call_api` 經主 router 覆蓋所有已註冊 JSON REST 路由，按 method、模組及 Token scope 授權。通用調用以乾淨 routing context 執行真實 handler，只略過已驗證 MCP caller 嘅瀏覽器 gate；審計只記錄 method 及移除 query 後嘅 path，唔記錄 body。
 
+<a id="firewall-hardening"></a>
+
+### 防火牆加固：決策證據、來源及套用
+
+- 對外回應與內部決策分開：保留現有 BlockStatuses、403、自訂狀態碼與自訂錯誤頁；444 仍然直接關閉連線，沒有頁面。WAF audit 的 HTTP status 不再證明攔截，需 engine Enabled/On 配合 CRS 949110／949111／959100／959101 blocking-evaluation 記錄。DetectionOnly、只有應用 403、已由 edge 拒絕或未知舊格式不算 WAF 封鎖。自訂 ModSecurity deny 規則未有上述證據時仍只列為偵測，不憑狀態碼推測。CRS 規則若被自行改寫，需要另行核對。
+- Migration 035 加 `sec_events.ban_eligible`，歷史記錄預設 0，不刪除、不追認為 auto-ban 證據；新事件需 blocked/limited、有規則原因且非 IP 名單拒絕，才參與 auto-ban。已有有效相同 IP 或覆蓋 CIDR 的 auto-ban 不重寫來源、不延長／縮短期限。事件與日誌游標在同一 DB transaction 寫入；失敗不推進游標亦不觸發本批 auto-ban，重讀不會重複成功寫入的批次。每天 200,000 筆及初次讀取尾端 16 MiB 的原有上限仍保留。
+- Migration 036 將 `fw_ips` 唯一鍵改為 `(ip,list,source)`，保留舊 ID／來源／期限。各 feed、CrowdSec、manual 可同時存在；刪除 ID 只刪該來源，「保留」新增 manual membership。按地址的明確 unban 仍刪除該地址所有來源。已被舊版本覆蓋的來源無法從 DB 猜回，需後續正常 feed refresh 補回。回退舊 binary 必須配合升級前 DB 備份，不能直接使用新 schema。
+- 生成 nftables／edge 名單時合併相同地址，採最長期限（永久優先）；查詢仍顯示各來源。總覽 IP 數為不同地址／CIDR 數，分頁名單總數為來源記錄數。manual allow/block 多層重疊按較長 prefix；手動 block 不受 trust 豁免，trust 僅豁免 automatic IP block。Migration 037 新增 `fw_exemptions`：autoban（阻止新增自動封鎖）、web（HTTP edge／網站 IP/UA 檢查）、waf 各自管理，不開放網絡端口。舊 manual allow 一次遷移為 autoban 豁免；只有原本已啟用網絡防火牆時才另遷移 web/waf 豁免，避免原本停用時升級反而新增 WAF bypass；之後新增／刪除網絡 allow 不再連帶新增／刪除豁免。既有 auto-ban 須在決策清單明確移除，豁免不自動撤銷舊封鎖。
+- nftables 失敗傳回錯誤、保留 DB 期望狀態、每分鐘重試；完整套用及單 IP 快速更新互斥。HAProxy 每次從完整期望名單建立暫存 ACL／map，全部項目獲確認後才另行 commit；不以 delta 填入空版本，避免遺失未修改項目。完整 Web apply 與動態名單寫入互斥；失敗不 commit 部分名單，30 秒後從最新 DB 重試。這是每份 ACL 的原子更新，並非 nftables、各 ACL 及雲端之間的跨系統 transaction；告警不代表所有外層都已驗證生效。
+- 對外進入 Docker `docker0`／`br-*` bridge 的 DNAT 新連線按 original destination port 套用端口規則與 default policy；容器 egress、bridge 內部流量及其他 routed traffic 沿用原行為。自訂 bridge 名稱、macvlan、host networking、非 Docker DNAT 需要另行核對其實際路徑。已有連線維持 established/related 行為。
+- CC key 為 visitor IP + normalized Host，避免不同網站共用一個 IP 計數。假爬蟲只比對其供應商 feed；一般 trust 或另一爬蟲 feed 不構成身份證明，混合 all_ai feed 也不能證明供應商。缺少／過期 provider 資料回到 unverified，不直接判 fake。更新 provider ACL 時先暫停該身份檢查，避免部分更新誤封所有請求；一般 IP 封鎖仍獨立運作。
+- 逐網站 auto-ban：`scope=site|global`、`mode=observe|enforce` 及 `sites[canonicalDomain]` 覆寫門檻／窗口／期限／來源／模式。新設定預設關閉、site + observe；舊設定缺少欄位時保留 global + enforce。site 模式不跨網站累加，aliases 及 wildcard 以最具體網站歸屬解析；正式封鎖只寫 `IP|canonicalSite` HAProxy map，不寫 nftables 或雲端。觀察只記錄決策；HTTP/WAF 純偵測事件不會升級為封鎖證據，CC 觀察亦然。
+- `fw_auto_decisions` 保留每個 IP／網站／scope／mode 最新決策，到期後留存 30 日；API 每頁 50 筆供審查，不代表永久完整歷史。到期及取消會重新同步 edge；site WAF 首次封鎖同樣檢查其他有效黑名單（含 CIDR）後發告警，訊息標明網站範圍及 desired policy。告警不證明每個執行層已套用。
+- 網站防護可逐站設 Observe：edge 將 HTTP 防護命中改記 detect，WAF 使用 DetectionOnly；明確 IP block、既有 auto-ban、網站自訂 Nginx IP／UA 限制照常執行。Enforce 沿用現有狀態碼及自訂頁面。UI 儲存前呼叫 preview 顯示前後差異；preview 本身不寫策略資料、不套用設定。預覽版本雜湊於寫入 transaction 再核對，其他操作已改動同一網站時回 409 `protect.changed`，不覆蓋新設定。既有 API 可省略版本以保持兼容。
+- 每次網站防護儲存將該批次之前的設定保存為單一 rollback snapshot；還原後走原本 Web config validation／apply 工作。這只還原網站防護設定，唔會復原 IP 名單、雲端規則或已發出封鎖；尚未執行／失敗的工作需查看 task 結果。
+- 面板登入新增 `login_scope=account_ip|ip`。新安裝預設帳戶 + IP 門檻 5 次，另以同 IP 總上限 50 次限制跨帳戶嘗試；舊設定保留每 IP 行為。UI 可調整兩層閾值。相同 IP 並發驗證先序列化再計數，reason=locked/challenge 不加入下次鎖定窗口；總上限仍可能影響大型共用 NAT，需按實際使用量調整。
+- Cloud sync 同一 service 內串行執行，Cloudflare canonicalize IPv6，mode 變更用 PATCH，先完成新增再刪過時規則。Cloudflare IP Access allow 優先於 block，遇到較廣 allow + 較窄 block 無法保持本機語義時直接回報、不寫入；Linode 先將 allow 網段扣除較具體 block，超過供應商容量則拒絕整次套用，保留既有規則。完成寫入後再 GET 自有規則比對；缺少 credentials／目標、部分不支援 CIDR、讀回不符都不能標示 verified。清單變更後最多重試三次，間隔 10／20 秒；讀取超過安全分頁上限明確回報，唔用部分名單繼續同步。仍只同步永久 manual 名單及既有選定範圍（Cloudflare token 可見 zones、指定 Linode firewall）；Cloudflare whitelist 會按供應商語義豁免其 WAF，唔等同本機 web/waf 豁免；不等同 Cloudflare Rulesets／Access 全產品管理，也不保證跨 zone 原子性。
+- `GET /firewall/policy` 提供 scoped exemptions、分頁決策及 kernel／edge／cloud 目標與已確認版本。狀態為 unknown／pending／applied／error／inactive，重啟回 unknown；舊版本 acknowledgement 不會掩蓋較新的 pending。applied 表示本機 runtime 接受或雲端 API 讀回一致，不代表端到端 packet-path；edge 此狀態只涵蓋 IP 名單／豁免，網站設定 apply 另看 task。
+- 測試涵蓋逐站隔離、觀察不封鎖、NAT 登入、並發門檻、版本衝突、回復設定、桌面／手機預覽流程、舊資料庫遷移、多來源刪除／刷新、巢狀 CIDR、失敗重試、回應碼／頁面保留及 fake-spider 身份邊界。本機 Go 測試／config 字串檢查不能替代隔離 Linux 上的真實 nftables、HAProxy、Docker packet-path E2E；部署前需通過相關 CI，並獨立確認線上套用。
+
+上游語義依據：[CRS inbound blocking rules](https://github.com/coreruleset/coreruleset/blob/v4.20.0/rules/REQUEST-949-BLOCKING-EVALUATION.conf)、[CRS outbound blocking rules](https://github.com/coreruleset/coreruleset/blob/v4.20.0/rules/RESPONSE-959-BLOCKING-EVALUATION.conf)、[HAProxy ACL transaction](https://www.haproxy.com/documentation/haproxy-runtime-api/reference/commit-acl/)、[Cloudflare IP Access actions](https://developers.cloudflare.com/waf/tools/ip-access-rules/actions/)。
+
 ## 8. 背景服務與一致性
 
 - 所有非 GET REST 請求先經 `actionMiddleware`，專用 MCP mutation 及 cron 亦使用同一 `tasks.Action` metadata；快速操作保持同步且不改變回應。現有 `Start`、`StartLong`、`RunSync` 工作統一經 Action 執行，共享 resource 有獨立鎖，重型工作保留全局序列化或較長 timeout。

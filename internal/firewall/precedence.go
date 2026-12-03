@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/wilsonstar90/lmcwhm/internal/netinfo"
 )
 
 // Precedence of the address lists, highest first:
@@ -22,10 +24,11 @@ import (
 //     manual allow or the server's own address covers them.
 
 var (
-	ErrInAllow    = errors.New("fw.in_allow")    // a manual block of an address the allow list names
-	ErrInBlock    = errors.New("fw.in_block")    // a manual allow of an address the block list names
-	ErrSelfServer = errors.New("fw.self_server") // blocking the server's own address
-	ErrAllowed    = errors.New("fw.allowed")     // an automatic block of an allowed address: skipped
+	ErrInAllow        = errors.New("fw.in_allow")    // a manual block of an address the allow list names
+	ErrInBlock        = errors.New("fw.in_block")    // a manual allow of an address the block list names
+	ErrSelfServer     = errors.New("fw.self_server") // blocking the server's own address
+	ErrAlreadyBlocked = errors.New("fw.already_blocked")
+	ErrAllowed        = errors.New("fw.allowed") // an automatic block of an allowed address: skipped
 )
 
 // SelfPrefixes are the server's own addresses: each interface address, and
@@ -148,7 +151,21 @@ func classifyIPs(ips []IP, self []netip.Prefix) ipSets {
 				}
 			}
 			if narrower {
-				s.over = append(s.over, x)
+				// Remove more-specific allow exceptions from this override.
+				var exceptions []netip.Prefix
+				for _, a := range allowP {
+					if covers(p, a) && a.Bits() > p.Bits() {
+						exceptions = append(exceptions, a)
+					}
+				}
+				for _, part := range netinfo.ExcludePrefixes(p, exceptions) {
+					piece := x
+					piece.IP = part.String()
+					if part.IsSingleIP() {
+						piece.IP = part.Addr().String()
+					}
+					s.over = append(s.over, piece)
+				}
 			} else {
 				s.mblock = append(s.mblock, x)
 			}
@@ -160,6 +177,24 @@ func classifyIPs(ips []IP, self []netip.Prefix) ipSets {
 		s.block = append(s.block, x)
 	}
 	return s
+}
+
+// effectiveMemberships keeps the longest lifetime for each rendered address.
+// The database and inspection API still retain every source independently.
+func effectiveMemberships(xs []IP) []IP {
+	out := make([]IP, 0, len(xs))
+	indices := map[string]int{}
+	for _, x := range xs {
+		if i, ok := indices[x.IP]; ok {
+			if out[i].ExpiresAt != 0 && (x.ExpiresAt == 0 || x.ExpiresAt > out[i].ExpiresAt) {
+				out[i] = x
+			}
+		} else {
+			indices[x.IP] = len(out)
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 // Allowed reports whether ip is covered by a manual allow entry or is one of
@@ -229,20 +264,6 @@ func (sv *Service) checkManual(ctx context.Context, p netip.Prefix, norm, list s
 	return nil
 }
 
-// insideAllow reports whether p is narrower than a manual allow entry.
-func (sv *Service) insideAllow(ctx context.Context, p netip.Prefix) bool {
-	ips, err := sv.IPs(ctx, "allow")
-	if err != nil {
-		return false
-	}
-	for _, x := range ips {
-		if a, _, err := NormIP(x.IP); err == nil && covers(a, p) && a.Bits() < p.Bits() {
-			return true
-		}
-	}
-	return false
-}
-
 // manualConflicts is checkManual for many entries: it reads the other list
 // once.
 func (sv *Service) manualConflicts(ctx context.Context, list string) func(netip.Prefix, string) bool {
@@ -295,32 +316,50 @@ func (sv *Service) Trusted(ctx context.Context, ip string) bool {
 
 // TrustedFeeds reports whether ip is covered by the current entries of the selected trust feeds.
 func (sv *Service) TrustedFeeds(ctx context.Context, ids []string, ip string) (bool, error) {
+	_, matched, err := sv.TrustFeedState(ctx, ids, ip)
+	return matched, err
+}
+
+// TrustFeedState distinguishes missing provider data from an address mismatch.
+func (sv *Service) TrustFeedState(ctx context.Context, ids []string, ip string) (known, matched bool, err error) {
 	if len(ids) == 0 {
-		return false, nil
+		return false, false, nil
 	}
 	p, _, err := NormIP(ip)
 	if err != nil {
-		return false, nil
+		return false, false, nil
 	}
-	placeholders := make([]string, len(ids))
+	marks := make([]string, len(ids))
 	args := []any{time.Now().Unix()}
 	for i, id := range ids {
-		placeholders[i] = "?"
+		marks[i] = "?"
 		args = append(args, "feed:"+id)
 	}
-	rows, err := sv.st.DB.QueryContext(ctx, `SELECT ip FROM fw_ips WHERE list = 'trust' AND expires_at > ? AND source IN (`+strings.Join(placeholders, ",")+`)`, args...)
+	rows, err := sv.st.DB.QueryContext(ctx, `SELECT ip FROM fw_ips WHERE list='trust' AND (expires_at=0 OR expires_at>?) AND source IN (`+strings.Join(marks, ",")+`)`, args...)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var value string
-		if err := rows.Scan(&value); err != nil {
-			return false, err
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return false, false, err
 		}
-		if a, _, err := NormIP(value); err == nil && covers(a, p) {
-			return true, nil
+		if a, _, err := NormIP(v); err == nil {
+			known = true
+			if covers(a, p) {
+				return true, true, nil
+			}
 		}
 	}
-	return false, rows.Err()
+	return known, false, rows.Err()
+}
+
+// AddressCount counts distinct configured IP/prefix values, not memberships.
+func AddressCount(ips []IP) int {
+	seen := map[string]bool{}
+	for _, x := range ips {
+		seen[x.IP] = true
+	}
+	return len(seen)
 }

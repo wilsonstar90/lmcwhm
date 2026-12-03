@@ -240,7 +240,8 @@
       "invalid_unauth_status": "未认证响应状态无效",
       "bad_logo": "Logo 须为 PNG、SVG 或 WebP，最大 256 KB",
       "grpc_in_use": "仍有 {n} 个域名在使用 gRPC，请先改回 HTTP 或删除后再关闭",
-      "invalid_timezone": "时区无效：请从列表中选择"
+      "invalid_timezone": "时区无效：请从列表中选择",
+      "invalid_login_scope": "登录锁定范围或失败次数上限无效。"
     },
     "ssl": {
       "invalid_pair": "证书与私钥不匹配或格式错误"
@@ -392,7 +393,7 @@
       "no_nft": "未安装 nftables",
       "invalid_rule": "规则无效：请检查动作、协议、端口和来源",
       "invalid_ip": "IP 或 CIDR 无效",
-      "invalid_policy": "策略无效",
+      "invalid_policy": "策略范围、IP 或到期时间无效。",
       "not_found": "找不到",
       "self_block": "这会封禁你自己的地址",
       "nothing_to_confirm": "没有等待确认的改动",
@@ -539,7 +540,8 @@
       "invalid_rule": "规则无效：需要名称和至少一个条件，每个条件需有值，正则需正确",
       "invalid_settings": "设置无效",
       "not_found": "找不到规则",
-      "builtin": "内置规则不能删除，可以关闭或还原"
+      "builtin": "内置规则不能删除，可以关闭或还原",
+      "changed": "网站设置已被其他操作更新，请重新预览。"
     },
     "errpages": {
       "invalid_page": "页面无效：需要名称和内容（最多 256 KB）",
@@ -3931,5 +3933,49 @@
     "permanent": "永久",
     "overridden": "未生效",
     "more_tags": "另外 {n} 个 IP 标签"
+  },
+  "policy": {
+    "scope": "作用范围",
+    "site": "仅限该网站",
+    "global": "整个服务器",
+    "mode": "模式",
+    "observe": "观察",
+    "enforce": "执行封锁",
+    "site_policy": "网站策略",
+    "defaults": "所有网站的默认策略",
+    "inherit": "使用默认策略",
+    "site_enabled": "对此网站启用",
+    "autoban_hint": "观察模式只记录符合阈值的决策，不会新增封锁。主开关控制所有网站；停用不会撤销已有封锁。",
+    "status": "策略应用状态",
+    "exemptions": "按范围豁免 IP",
+    "decisions": "自动封锁决策",
+    "reason": "原因／备注",
+    "expires": "到期时间",
+    "permanent": "永久",
+    "ttl": "分钟（0 = 永久）",
+    "autoban": "自动封锁豁免",
+    "web": "HTTP 防护豁免",
+    "waf": "WAF 豁免",
+    "kernel": "服务器／Docker 防火墙",
+    "edge": "HTTP IP 列表及豁免",
+    "cloud": "云防火墙",
+    "unknown": "尚未核对",
+    "pending": "等待应用",
+    "applied": "已确认接收",
+    "error": "应用失败",
+    "inactive": "未启用",
+    "status_hint": "已应用／目标版本。确认接收表示本地运行环境已接受更新，或云端读回的规则一致；不代表已完成实际流量测试。网站重新加载另有任务结果。",
+    "exemption_hint": "豁免不会开放网络端口。自动封锁、HTTP 检查和 WAF 分别设置。旧版白名单迁移后列在此处，与网络白名单独立管理。自动封锁豁免只阻止新决策，已有决策需另行移除。",
+    "decisions_hint": "每个 IP、范围和模式的最新决策；到期记录保留 30 天。观察不会封锁，执行封锁记录目标策略。移除只撤销该自动来源，其他黑名单仍有效。",
+    "remove_hint": "移除此项目？其他来源及范围的规则仍保留。",
+    "preview": "查看网站防护变更",
+    "preview_hint": "此处只比较设置。应用后创建任务，验证并重新加载配置。观察模式仍保留已有 IP 封锁。",
+    "observe_hint": "观察模式记录该网站 HTTP 防护命中，并将 WAF 设为 DetectionOnly；明确 IP 封锁和已有自动封锁仍有效。执行封锁保留所选状态码和自定义页面。",
+    "rollback": "还原上次设置",
+    "rollback_hint": "还原上次保存所更改的网站防护设置，并重新加载 Web 环境？",
+    "login_scope": "登录锁定范围",
+    "login_account_ip": "账户 + IP，另设 IP 总上限",
+    "login_ip": "同 IP 共用（旧版）",
+    "login_total": "同 IP 所有账户的失败上限"
   }
 }

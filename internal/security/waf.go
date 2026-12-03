@@ -92,7 +92,10 @@ type auditLine struct {
 	Transaction struct {
 		ClientIP  string `json:"client_ip"`
 		TimeStamp string `json:"time_stamp"`
-		Request   struct {
+		Producer  struct {
+			Engine string `json:"secrules_engine"`
+		} `json:"producer"`
+		Request struct {
 			Method  string            `json:"method"`
 			URI     string            `json:"uri"`
 			Headers map[string]string `json:"headers"`
@@ -128,7 +131,23 @@ func ParseEvent(line string) (Event, bool) {
 	if ts, err := time.Parse(time.ANSIC, t.TimeStamp); err == nil {
 		e.Time = ts.Unix()
 	}
-	e.Blocked = e.Status == 403
+	// JSON audit records also include application errors and DetectionOnly hits.
+	// Only explicit CRS blocking-evaluation rules with the engine On establish
+	// a disruptive decision. Unknown/legacy formats remain detection evidence.
+	edgeRefusal := false
+	for k, v := range t.Request.Headers {
+		if strings.EqualFold(k, "X-Lmcwhm-Block") && v != "" {
+			edgeRefusal = true
+		}
+	}
+	if strings.EqualFold(t.Producer.Engine, "Enabled") || strings.EqualFold(t.Producer.Engine, "On") {
+		for _, m := range t.Messages {
+			switch m.Details.RuleID {
+			case "949110", "949111", "959100", "959101":
+				e.Blocked = !edgeRefusal
+			}
+		}
+	}
 	for _, m := range t.Messages {
 		// Score bookkeeping rules (949xxx / 980xxx) repeat the total: keep the detections.
 		if strings.HasPrefix(m.Details.RuleID, "949") || strings.HasPrefix(m.Details.RuleID, "980") {

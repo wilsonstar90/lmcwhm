@@ -5,6 +5,7 @@ package protect
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -81,10 +82,11 @@ type Service struct {
 	// Paranoia is the WAF paranoia level (1–4): rules above it do not run.
 	Paranoia func() int
 
-	mu     sync.Mutex
-	seeded bool
-	idcKey string // what the cached ranges were built from
-	idc    []string
+	rolloutMu sync.Mutex
+	mu        sync.Mutex
+	seeded    bool
+	idcKey    string // what the cached ranges were built from
+	idc       []string
 }
 
 func New(st *store.Store, geo *geoip.DB, fw *firewall.Service) *Service {
@@ -160,28 +162,80 @@ func (sv *Service) Sites(ctx context.Context) (map[string]webenv.SiteProtect, er
 		if err := rows.Scan(&d, &raw); err != nil {
 			return nil, err
 		}
-		p := Default
-		json.Unmarshal([]byte(raw), &p)
-		// Before v0.17 the switch was "only through a CDN" (cdn_only); it now
-		// marks a site behind a CDN, which such a site is.
-		var legacy struct {
-			CDNOnly bool `json:"cdn_only"`
-		}
-		if json.Unmarshal([]byte(raw), &legacy) == nil && legacy.CDNOnly {
-			p.CDN = true
+		p, err := decodeSiteProtect(raw)
+		if err != nil {
+			return nil, err
 		}
 		out[d] = p
 	}
 	return out, rows.Err()
 }
 
+func decodeSiteProtect(raw string) (webenv.SiteProtect, error) {
+	p := Default
+	if raw == "" {
+		return p, nil
+	}
+	if err := json.Unmarshal([]byte(raw), &p); err != nil {
+		return p, err
+	}
+	var legacy struct {
+		CDNOnly bool `json:"cdn_only"`
+	}
+	if err := json.Unmarshal([]byte(raw), &legacy); err != nil {
+		return p, err
+	}
+	if legacy.CDNOnly {
+		p.CDN = true
+	}
+	return p, nil
+}
+
 // SaveSites stores the settings of each domain.
 func (sv *Service) SaveSites(ctx context.Context, by map[string]webenv.SiteProtect) error {
+	sv.rolloutMu.Lock()
+	defer sv.rolloutMu.Unlock()
+	return sv.saveSites(ctx, by, "")
+}
+
+var ErrChanged = errors.New("protect.changed")
+
+func SiteVersion(by map[string]webenv.SiteProtect) string {
+	b, _ := json.Marshal(by)
+	return fmt.Sprintf("%x", sha256.Sum256(b))
+}
+func (sv *Service) SaveSitesExpected(ctx context.Context, by map[string]webenv.SiteProtect, version string) error {
+	sv.rolloutMu.Lock()
+	defer sv.rolloutMu.Unlock()
+	return sv.saveSites(ctx, by, version)
+}
+func (sv *Service) saveSites(ctx context.Context, by map[string]webenv.SiteProtect, version string) error {
 	tx, err := sv.st.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	previous := map[string]webenv.SiteProtect{}
+	for domain := range by {
+		p := Default
+		var raw string
+		err := tx.QueryRowContext(ctx, `SELECT settings FROM site_protect WHERE domain=?`, domain).Scan(&raw)
+		if err != nil && err != sql.ErrNoRows {
+			return err
+		}
+		p, err = decodeSiteProtect(raw)
+		if err != nil {
+			return err
+		}
+		previous[domain] = p
+	}
+	if version != "" && SiteVersion(previous) != version {
+		return ErrChanged
+	}
+	snapshot, _ := json.Marshal(previous)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO settings(key,value) VALUES('protect_rollback',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, string(snapshot)); err != nil {
+		return err
+	}
 	for d, p := range by {
 		if p.CC < 0 || p.CC > 100000 || d == "" || !webenv.ValidHeaders(p.CDNHeaders) {
 			return ErrBadSettings
@@ -407,13 +461,13 @@ func (sv *Service) IDCCount(ctx context.Context) int {
 // spiders are the User-Agent tokens of the trusted crawler lists in use:
 // only a crawler whose ranges are known can be called fake.
 func (sv *Service) spiders(ctx context.Context) []string {
-	if sv.fw == nil {
-		return []string{}
-	}
 	seen := map[string]bool{}
 	out := []string{}
-	for _, id := range sv.fw.FeedConfig(ctx).Enabled {
-		for _, ua := range spiderUA[id] {
+	for _, g := range sv.SpiderGroups(ctx) {
+		if len(g.Ranges) == 0 {
+			continue
+		}
+		for _, ua := range g.UA {
 			if !seen[ua] {
 				seen[ua] = true
 				out = append(out, ua)
@@ -431,7 +485,7 @@ func (sv *Service) SpiderTokens(ctx context.Context) []string { return sv.spider
 func (sv *Service) Edge(ctx context.Context) webenv.Protection {
 	s := sv.Settings(ctx)
 	sites, _ := sv.Sites(ctx)
-	p := webenv.Protection{Sites: sites, Default: Default, SpiderUA: sv.spiders(ctx), CrawlerUA: s.Crawlers, BlockStatus: s.BlockStatus}
+	p := webenv.Protection{Sites: sites, Default: Default, SpiderUA: sv.spiders(ctx), Spiders: sv.SpiderGroups(ctx), CrawlerUA: s.Crawlers, BlockStatus: s.BlockStatus}
 	if anyIDC(p.Sites) {
 		p.IDC = sv.idcRanges(s.IDC)
 	}
@@ -481,4 +535,19 @@ func (sv *Service) SetAction(ctx context.Context, id int64, action string) error
 		return ErrNotFound
 	}
 	return nil
+}
+
+// RollbackSites restores the immediately preceding website-protection change.
+func (sv *Service) RollbackSites(ctx context.Context) error {
+	sv.rolloutMu.Lock()
+	defer sv.rolloutMu.Unlock()
+	var raw string
+	if err := sv.st.DB.QueryRowContext(ctx, `SELECT value FROM settings WHERE key='protect_rollback'`).Scan(&raw); err != nil {
+		return ErrNotFound
+	}
+	var previous map[string]webenv.SiteProtect
+	if err := json.Unmarshal([]byte(raw), &previous); err != nil {
+		return err
+	}
+	return sv.saveSites(ctx, previous, "")
 }

@@ -23,6 +23,7 @@ import (
 	"github.com/wilsonstar90/lmcwhm/internal/apitoken"
 	"github.com/wilsonstar90/lmcwhm/internal/backup"
 	"github.com/wilsonstar90/lmcwhm/internal/config"
+	"github.com/wilsonstar90/lmcwhm/internal/firewall"
 	"github.com/wilsonstar90/lmcwhm/internal/logcenter"
 	"github.com/wilsonstar90/lmcwhm/internal/mcp"
 	"github.com/wilsonstar90/lmcwhm/internal/sysinfo"
@@ -248,7 +249,7 @@ func (s *Server) buildMCP() *mcp.Server {
 				blocks, _ := s.Firewall.IPs(ctx, "block")
 				allows, _ := s.Firewall.IPs(ctx, "allow")
 				return map[string]any{"enabled": c.Enabled, "policy": c.Policy, "ping": c.Ping, "protected_ports": s.Firewall.ProtectedPorts(ctx),
-					"rules": rules, "blocked_ips": len(blocks), "allowed_ips": len(allows), "linode_sync": c.LinodeSync, "cloudflare_sync": c.CFSync}, nil
+					"rules": rules, "blocked_ips": firewall.AddressCount(blocks), "allowed_ips": firewall.AddressCount(allows), "linode_sync": c.LinodeSync, "cloudflare_sync": c.CFSync}, nil
 			}))
 		add(read, "list_ip_rules", "Blocked / allowed IPs", "Legacy block/allow list, at most 500 entries. Use list_ip_entries for every source including crawler trust feeds, filtering and complete pagination.",
 			O(map[string]any{"list": S("which list", "block", "allow")}, "list"), false,

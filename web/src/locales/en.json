@@ -240,7 +240,8 @@
       "invalid_unauth_status": "Invalid unauthenticated response",
       "bad_logo": "The logo must be a PNG, SVG or WebP image of at most 256 KB",
       "grpc_in_use": "{n} domains still use gRPC; switch them to HTTP or delete them first",
-      "invalid_timezone": "Invalid time zone: pick one from the list"
+      "invalid_timezone": "Invalid time zone: pick one from the list",
+      "invalid_login_scope": "Invalid login lockout scope or failure limit."
     },
     "ssl": {
       "invalid_pair": "Certificate and key do not match or are invalid"
@@ -392,7 +393,7 @@
       "no_nft": "nftables is not installed",
       "invalid_rule": "Invalid rule: check action, protocol, ports and source",
       "invalid_ip": "Invalid IP or CIDR",
-      "invalid_policy": "Invalid policy",
+      "invalid_policy": "Invalid policy scope, IP or expiry.",
       "not_found": "Not found",
       "self_block": "That would block your own address",
       "nothing_to_confirm": "Nothing waiting for confirmation",
@@ -539,7 +540,8 @@
       "invalid_rule": "Invalid rule: it needs a name and at least one condition with values, and regexes must be valid",
       "invalid_settings": "Invalid settings",
       "not_found": "Rule not found",
-      "builtin": "Built-in rules cannot be deleted; switch them off or reset them"
+      "builtin": "Built-in rules cannot be deleted; switch them off or reset them",
+      "changed": "Website settings changed. Reload and preview again."
     },
     "errpages": {
       "invalid_page": "Invalid page: it needs a name and content (up to 256 KB)",
@@ -3882,5 +3884,49 @@
     "permanent": "Permanent",
     "overridden": "Overridden",
     "more_tags": "{n} more IP tags"
+  },
+  "policy": {
+    "scope": "Scope",
+    "site": "This website only",
+    "global": "Entire server",
+    "mode": "Mode",
+    "observe": "Observe",
+    "enforce": "Enforce",
+    "site_policy": "Website policy",
+    "defaults": "Default for all websites",
+    "inherit": "Use default",
+    "site_enabled": "Enable for this website",
+    "autoban_hint": "Observe records decisions without adding blocks. The main switch controls all websites; disabling does not release existing bans.",
+    "status": "Policy application",
+    "exemptions": "Scoped IP exemptions",
+    "decisions": "Auto-ban decisions",
+    "reason": "Reason",
+    "expires": "Expires",
+    "permanent": "Permanent",
+    "ttl": "minutes (0 = permanent)",
+    "autoban": "Auto-ban exemption",
+    "web": "HTTP protection exemption",
+    "waf": "WAF exemption",
+    "kernel": "Server / Docker firewall",
+    "edge": "HTTP IP lists and exemptions",
+    "cloud": "Cloud firewall",
+    "unknown": "Not checked",
+    "pending": "Pending",
+    "applied": "Acknowledged",
+    "error": "Failed",
+    "inactive": "Inactive",
+    "status_hint": "Applied / desired revision. Acknowledged means the local runtime accepted the update or the cloud provider read-back matched. It is not an end-to-end traffic test. Website reloads have separate task results.",
+    "exemption_hint": "Exemptions do not open network ports. Choose auto-ban, HTTP checks or WAF separately. Migrated legacy allows appear here and are managed independently from network allows. Auto-ban exemptions prevent new decisions; release existing decisions separately.",
+    "decisions_hint": "Latest decision per IP, scope and mode, including expired records retained for 30 days. Observe does not block; Enforce records desired policy. Removing a decision removes only its automatic membership; other block sources remain.",
+    "remove_hint": "Remove this entry? Other sources and scopes remain unchanged.",
+    "preview": "Review website protection changes",
+    "preview_hint": "Policy comparison only. Applying creates a reload task that validates generated configuration. Existing IP blocks remain active in observation mode.",
+    "observe_hint": "Observe records HTTP protection matches and runs WAF in DetectionOnly on the selected website. Explicit IP blocks and existing auto-bans remain active. Enforce retains your chosen block response and custom pages.",
+    "rollback": "Restore previous policy",
+    "rollback_hint": "Restore the website protection settings changed by the last save and reload the web environment?",
+    "login_scope": "Login lockout scope",
+    "login_account_ip": "Account + IP, with an IP total cap",
+    "login_ip": "Shared by IP (legacy)",
+    "login_total": "Maximum failures across accounts on one IP"
   }
 }

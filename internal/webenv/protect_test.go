@@ -40,11 +40,11 @@ func TestProtectionConfig(t *testing.T) {
 	cfg := string(edge["haproxy.cfg"])
 	d := e.EdgeDir()
 	for _, want := range []string{
-		"str(403:rule-wp-1002) if !blocked guard !ip_allow !list_pass !acme { path -m end -i -f " + d + "/maps/rules/wp-1002_0.lst }",
-		"str(403:rule-wp-1001) if !blocked guard !ip_allow !list_pass !acme { path -m beg -i -f " + d + "/maps/rules/wp-1001_0.lst }",
-		"str(403:rule-wp-1001) if !blocked guard !ip_allow !list_pass !acme { query -m sub -i -f " + d + "/maps/rules/wp-1001_1.lst }",
+		"str(403:rule-wp-1002) if !blocked guard !web_allow !list_pass !acme { path -m end -i -f " + d + "/maps/rules/wp-1002_0.lst }",
+		"str(403:rule-wp-1001) if !blocked guard !web_allow !list_pass !acme { path -m beg -i -f " + d + "/maps/rules/wp-1001_0.lst }",
+		"str(403:rule-wp-1001) if !blocked guard !web_allow !list_pass !acme { query -m sub -i -f " + d + "/maps/rules/wp-1001_1.lst }",
 		"{ req.body -m sub -i -f " + d + "/maps/rules/c7_0.lst } !{ path -m beg -i -f " + d + "/maps/rules/c7_1.lst }",
-		"http-request wait-for-body time 15s", "stick-table type ipv6", "sc_http_req_rate(0),sub(txn.cc) gt 0",
+		"http-request wait-for-body time 15s", "stick-table type string len 320", "sc_http_req_rate(0),sub(txn.cc) gt 0",
 		"use_backend be_web if blocked",
 		"set-var(txn.detect) str(rule-c9) if !{ var(txn.detect) -m found } !blocked guard",
 		"str(404:rule-c10) if", "str(403:rule-c11) if", "str(429:cc) if", "set-header X-Lmcwhm-Detect %[var(txn.detect)]", "http-request set-header X-Lmcwhm-Block %[var(txn.block)] if blocked",
@@ -118,5 +118,32 @@ func TestCDNHeaderJSON(t *testing.T) {
 	}
 	if !ValidHeaders(p.CDNHeaders) || ValidHeaders([]CDNHeader{{Name: "A"}, {Name: "a"}}) || ValidHeaders([]CDNHeader{{Name: "bad header"}}) {
 		t.Error("ValidHeaders")
+	}
+}
+
+func TestCrawlerIdentityAndCCIsolationConfig(t *testing.T) {
+	e := &Env{Home: t.TempDir(), Protection: func() Protection {
+		return Protection{Spiders: []SpiderGroup{{ID: "googlebot", UA: []string{"Googlebot"}, Ranges: []string{"192.0.2.0/24"}}, {ID: "bingbot", UA: []string{"bingbot"}}}}
+	}}
+	files, err := e.edgeFiles(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := string(files["haproxy.cfg"])
+	if !strings.Contains(cfg, `set-var-fmt(txn.cc_key) "%[src]|%[var(txn.host)]"`) || !strings.Contains(cfg, "track-sc0 var(txn.cc_key) table st_cc") {
+		t.Fatal("CC key is not host-specific")
+	}
+	for _, line := range strings.Split(cfg, "\n") {
+		if strings.Contains(line, ":fake_spider)") && strings.Contains(line, "googlebot") {
+			if strings.Contains(line, "!trusted") || !strings.Contains(line, "spider-googlebot-known.lst") || !strings.Contains(line, "!{ src -f "+e.EdgeDir()+"/maps/spider-googlebot-ip.lst }") {
+				t.Fatalf("wrong ownership boundary: %s", line)
+			}
+		}
+	}
+	if len(files["maps/spider-bingbot-known.lst"]) != 0 {
+		t.Fatal("missing provider data treated as known")
+	}
+	if len(files["maps/spider-googlebot-known.lst"]) == 0 {
+		t.Fatal("live provider data ignored")
 	}
 }

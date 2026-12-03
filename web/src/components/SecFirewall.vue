@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SecPolicy from './SecPolicy.vue'
 import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -233,6 +234,7 @@ const presets = [
       </template>
     </n-card>
   </n-modal>
+  <SecPolicy section="status" />
 </template>
 
 <style scoped>

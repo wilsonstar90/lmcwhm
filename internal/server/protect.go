@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -21,6 +22,8 @@ func (s *Server) protectRoutes(r chi.Router) {
 	}
 	r.Get("/protect/sites", s.handleProtectSites)
 	r.Put("/protect/sites", s.handlePutProtectSites)
+	r.Post("/protect/sites/preview", s.handlePreviewProtectSites)
+	r.Post("/protect/sites/rollback", s.handleRollbackProtectSites)
 	r.Get("/security/events", s.handleSecEvents)
 	r.Get("/security/autoban", s.handleAutoBan)
 	r.Put("/security/autoban", s.handlePutAutoBan)
@@ -98,14 +101,26 @@ func (s *Server) handleProtectSites(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handlePutProtectSites(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Items map[string]webenv.SiteProtect `json:"items"`
+		Items   map[string]webenv.SiteProtect `json:"items"`
+		Version string                        `json:"version"`
 	}
 	if err := decode(r, &in); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.Protect.SaveSites(r.Context(), in.Items); err != nil {
-		writeProtectErr(w, err)
+	for domain := range in.Items {
+		var n int
+		if err := s.Store.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM sites WHERE domain=? AND passthrough=0`, domain).Scan(&n); err != nil || n != 1 {
+			writeProtectErr(w, protect.ErrBadSettings)
+			return
+		}
+	}
+	if err := s.Protect.SaveSitesExpected(r.Context(), in.Items, in.Version); err != nil {
+		if errors.Is(err, protect.ErrChanged) {
+			writeErr(w, 409, err)
+		} else {
+			writeProtectErr(w, err)
+		}
 		return
 	}
 	names := make([]string, 0, len(in.Items))
@@ -237,4 +252,43 @@ func (s *Server) handlePreviewProtectRule(w http.ResponseWriter, r *http.Request
 	}
 	b, _ := json.MarshalIndent(in.Conds, "", "  ")
 	writeJSON(w, http.StatusOK, map[string]string{"haproxy": s.Sites.Env.RulePreview(er), "json": string(b)})
+}
+
+func (s *Server) handlePreviewProtectSites(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Items map[string]webenv.SiteProtect `json:"items"`
+	}
+	if err := decode(r, &in); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	current, err := s.Protect.Sites(r.Context())
+	if err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	changes := []map[string]any{}
+	beforeItems := map[string]webenv.SiteProtect{}
+	for domain, next := range in.Items {
+		var n int
+		if err := s.Store.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM sites WHERE domain=? AND passthrough=0`, domain).Scan(&n); err != nil || n != 1 || next.CC < 0 || next.CC > 100000 || !webenv.ValidHeaders(next.CDNHeaders) {
+			writeProtectErr(w, protect.ErrBadSettings)
+			return
+		}
+		before, ok := current[domain]
+		if !ok {
+			before = protect.Default
+		}
+		beforeItems[domain] = before
+		changes = append(changes, map[string]any{"site": domain, "before": before, "after": next})
+	}
+	writeJSON(w, 200, map[string]any{"changes": changes, "applied": false, "version": protect.SiteVersion(beforeItems)})
+}
+func (s *Server) handleRollbackProtectSites(w http.ResponseWriter, r *http.Request) {
+	if err := s.Protect.RollbackSites(r.Context()); err != nil {
+		writeProtectErr(w, err)
+		return
+	}
+	s.auditCat(r, "security", "protect.rollback", "")
+	s.applyPatterns(w, r, map[string]bool{"ok": true})
 }

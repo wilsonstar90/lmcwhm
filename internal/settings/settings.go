@@ -30,20 +30,22 @@ const (
 )
 
 type Settings struct {
-	PanelAlias     string   `json:"panel_alias"`
-	PanelPort      int      `json:"panel_port"`
-	ListenIPv6     bool     `json:"listen_ipv6"`
-	SecurityEntry  string   `json:"security_entry"` // "" = disabled, otherwise e.g. "/console"
-	SSLMode        SSLMode  `json:"ssl_mode"`
-	BindDomain     string   `json:"bind_domain"`     // "" = any Host header accepted
-	AllowedIPs     []string `json:"allowed_ips"`     // IPs or CIDRs; empty = all
-	SessionTimeout int      `json:"session_timeout"` // seconds
-	LoginMaxFails  int      `json:"login_max_fails"` // per IP inside LoginLockWindow
-	LoginLockMins  int      `json:"login_lock_mins"`
-	BasicAuthUser  string   `json:"basic_auth_user"`
-	BasicAuthHash  string   `json:"basic_auth_hash,omitempty"` // bcrypt; never sent to clients
-	Language       string   `json:"language"`
-	Timezone       string   `json:"timezone"`
+	PanelAlias      string   `json:"panel_alias"`
+	PanelPort       int      `json:"panel_port"`
+	ListenIPv6      bool     `json:"listen_ipv6"`
+	SecurityEntry   string   `json:"security_entry"` // "" = disabled, otherwise e.g. "/console"
+	SSLMode         SSLMode  `json:"ssl_mode"`
+	BindDomain      string   `json:"bind_domain"`     // "" = any Host header accepted
+	AllowedIPs      []string `json:"allowed_ips"`     // IPs or CIDRs; empty = all
+	SessionTimeout  int      `json:"session_timeout"` // seconds
+	LoginScope      string   `json:"login_scope"`
+	LoginIPMaxFails int      `json:"login_ip_max_fails"`
+	LoginMaxFails   int      `json:"login_max_fails"` // per configured scope inside LoginLockWindow
+	LoginLockMins   int      `json:"login_lock_mins"`
+	BasicAuthUser   string   `json:"basic_auth_user"`
+	BasicAuthHash   string   `json:"basic_auth_hash,omitempty"` // bcrypt; never sent to clients
+	Language        string   `json:"language"`
+	Timezone        string   `json:"timezone"`
 	// UnauthStatus answers visitors who have not passed the gates (wrong IP,
 	// domain or security entry): 0 = 404, or one of UnauthStatuses; 444 closes
 	// the connection without a response.
@@ -83,16 +85,18 @@ func ValidDir(p string) bool {
 
 func Defaults() Settings {
 	return Settings{
-		PanelAlias:     "lmcwhm",
-		PanelPort:      8888,
-		ListenIPv6:     true,
-		SecurityEntry:  "",
-		SSLMode:        SSLSelfSigned,
-		SessionTimeout: 86400,
-		LoginMaxFails:  5,
-		LoginLockMins:  15,
-		Language:       "zh-HK",
-		Timezone:       "Asia/Hong_Kong",
+		PanelAlias:      "lmcwhm",
+		PanelPort:       8888,
+		ListenIPv6:      true,
+		SecurityEntry:   "",
+		SSLMode:         SSLSelfSigned,
+		SessionTimeout:  86400,
+		LoginMaxFails:   5,
+		LoginScope:      "account_ip",
+		LoginIPMaxFails: 50,
+		LoginLockMins:   15,
+		Language:        "zh-HK",
+		Timezone:        "Asia/Hong_Kong",
 	}
 }
 
@@ -141,6 +145,21 @@ func (s *Settings) Validate() error {
 	}
 	if s.SessionTimeout < 300 {
 		s.SessionTimeout = 300
+	}
+	if s.LoginScope == "" {
+		s.LoginScope = "ip"
+	}
+	if s.LoginScope != "ip" && s.LoginScope != "account_ip" {
+		return errors.New("settings.invalid_login_scope")
+	}
+	if s.LoginIPMaxFails < 1 {
+		s.LoginIPMaxFails = 50
+	}
+	if s.LoginIPMaxFails < s.LoginMaxFails {
+		s.LoginIPMaxFails = s.LoginMaxFails
+	}
+	if s.LoginIPMaxFails > 10000 || s.LoginMaxFails > 10000 {
+		return errors.New("settings.invalid_login_scope")
 	}
 	if s.LoginMaxFails < 1 {
 		s.LoginMaxFails = 1
@@ -224,6 +243,7 @@ func NewManager(ctx context.Context, st *store.Store) (*Manager, error) {
 	case err != nil:
 		return nil, err
 	default:
+		m.cur.LoginScope = "ip" // pre-existing installations keep their configured lockout scope
 		if err := json.Unmarshal([]byte(raw), &m.cur); err != nil {
 			return nil, fmt.Errorf("decode settings: %w", err)
 		}
@@ -313,6 +333,7 @@ func (m *Manager) Reload(ctx context.Context) error {
 		return err
 	}
 	s := Defaults()
+	s.LoginScope = "ip"
 	if err := json.Unmarshal([]byte(raw), &s); err != nil {
 		return err
 	}

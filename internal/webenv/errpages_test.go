@@ -1,6 +1,8 @@
 package webenv
 
 import (
+	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -48,5 +50,35 @@ func TestErrorPages(t *testing.T) {
 	main := string(ng["nginx.conf"])
 	if !strings.Contains(main, "SecRuleRemoveById 942100 920350") || !strings.Contains(main, "error_page 404 /__lmcwhm_err/p2.html;") {
 		t.Errorf("nginx.conf:\n%s", main)
+	}
+}
+
+func TestSelectableBlockResponsesKeepCustomPages(t *testing.T) {
+	for _, status := range BlockStatuses {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			e := &Env{Home: t.TempDir(), Protection: func() Protection { return Protection{BlockStatus: status} }, ErrorPages: func() ErrorPages {
+				return ErrorPages{Pages: map[string][]byte{"custom": []byte("custom response")}, Global: map[int]string{status: "custom"}}
+			}}
+			sites := []Site{{Domain: "a.com", Type: "static", Root: "/www/a.com"}}
+			edge, err := e.edgeFiles(sites, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(edge["haproxy.cfg"]), fmt.Sprintf("str(%d:ip)", status)) {
+				t.Fatal("lost selected response code")
+			}
+			ng, err := e.nginxFiles(sites)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg := string(ng["conf.d/a.com.conf"])
+			if !strings.Contains(cfg, fmt.Sprintf("return %d;", status)) {
+				t.Fatal("lost refusal handler")
+			}
+			// 444 deliberately closes the connection and has no response body.
+			if status != 444 && !strings.Contains(cfg, fmt.Sprintf("error_page %d /__lmcwhm_err/custom.html;", status)) {
+				t.Fatal("lost custom page")
+			}
+		})
 	}
 }

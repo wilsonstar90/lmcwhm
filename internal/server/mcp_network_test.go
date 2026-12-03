@@ -91,7 +91,7 @@ func TestMCPNetworkReadCoverage(t *testing.T) {
 			t.Fatal("read lookup is destructive")
 		}
 	}
-	for _, path := range []string{"/firewall/ips/all", "/security/ip-status"} {
+	for _, path := range []string{"/firewall/ips/all", "/security/ip-status", "/firewall/policy"} {
 		args := map[string]any{"path": path}
 		if strings.HasSuffix(path, "ip-status") {
 			args["query"] = map[string]string{"ips": "198.51.100.7"}
@@ -195,5 +195,27 @@ func TestMCPCloudRulesOnlyReadAndPaginate(t *testing.T) {
 	routes := mcpStructured(t, e.mcpTool(token, "list_api_endpoints", map[string]any{"search": "/firewall/cloud/rules"}))
 	if routes["count"] != float64(1) {
 		t.Fatalf("route discovery: %v", routes)
+	}
+}
+
+func TestMCPScopedPolicyWriteAuthorization(t *testing.T) {
+	e := networkEnv(t)
+	ctx := context.Background()
+	_, read, _ := e.srv.Tokens.Create(ctx, apitoken.Input{Name: "synthetic-read", Scope: "read"})
+	_, write, _ := e.srv.Tokens.Create(ctx, apitoken.Input{Name: "synthetic-write", Scope: "operate"})
+	args := map[string]any{"method": "POST", "path": "/firewall/exemptions", "body": map[string]any{"ip": "198.51.100.1", "scope": "autoban", "remark": "synthetic scope"}}
+	if out := e.mcpTool(read, "call_api", args); out["isError"] != true {
+		t.Fatal("read token wrote exemption")
+	}
+	out := mcpStructured(t, e.mcpTool(write, "call_api", args))
+	if out["status"] != float64(200) {
+		t.Fatal(out)
+	}
+	if e.srv.Firewall.Allowed(ctx, "198.51.100.1") {
+		t.Fatal("exemption opened ports")
+	}
+	inv := mcpStructured(t, e.mcpTool(read, "ip_investigation", map[string]any{"ip": "198.51.100.1"}))
+	if !strings.Contains(mustMarshal(inv), "synthetic scope") {
+		t.Fatal("investigation hid scoped policy", inv)
 	}
 }

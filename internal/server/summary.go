@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/wilsonstar90/lmcwhm/internal/firewall"
 	"github.com/wilsonstar90/lmcwhm/internal/settings"
 )
 
@@ -125,7 +126,7 @@ func (s *Server) summary(ctx context.Context) summary {
 	}
 	if s.Firewall != nil {
 		if ips, err := s.Firewall.IPs(ctx, "block"); err == nil {
-			out.Blocked = len(ips)
+			out.Blocked = firewall.AddressCount(ips)
 		}
 	}
 	if s.Alerts != nil {

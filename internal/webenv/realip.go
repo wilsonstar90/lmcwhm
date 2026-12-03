@@ -74,18 +74,22 @@ func rangeList(v []string) []byte {
 // ---- block / allow lists ----
 
 const (
-	blockList  = "block.lst"  // automatic blocks
-	manualList = "mblock.lst" // manual blocks
-	overList   = "over.lst"   // manual blocks narrower than a manual allow
-	allowList  = "allow.lst"  // manual allows
-	selfList   = "self.lst"   // the server's own addresses
-	trustList  = "trust.lst"
+	blockList      = "block.lst"  // automatic blocks
+	manualList     = "mblock.lst" // manual blocks
+	overList       = "over.lst"   // manual blocks narrower than a manual allow
+	allowList      = "allow.lst"  // manual allows
+	selfList       = "self.lst"   // the server's own addresses
+	trustList      = "trust.lst"
+	autoExemptList = "autoban-exempt.lst"
+	webExemptList  = "web-exempt.lst"
+	wafExemptList  = "waf-exempt.lst"
 )
 
 // EdgeIPs are the address lists of the edge, by precedence (see
 // firewall.EdgeIPs).
 type EdgeIPs struct {
 	Over, Allow, Self, Manual, Block, Trust []string
+	AutoExempt, WebExempt, WAFExempt        []string
 }
 
 func (e *Env) listsDir() string  { return filepath.Join(e.EdgeDir(), "lists") }
@@ -96,7 +100,7 @@ func (e *Env) ensureLists() error {
 	if err := os.MkdirAll(e.listsDir(), 0o755); err != nil {
 		return err
 	}
-	for _, n := range []string{blockList, manualList, overList, allowList, selfList, trustList} {
+	for _, n := range []string{blockList, manualList, overList, allowList, selfList, trustList, autoExemptList, webExemptList, wafExemptList} {
 		p := filepath.Join(e.listsDir(), n)
 		if _, err := os.Stat(p); os.IsNotExist(err) {
 			if err := os.WriteFile(p, nil, 0o644); err != nil {
@@ -109,8 +113,7 @@ func (e *Env) ensureLists() error {
 
 var listsMu sync.Mutex
 
-// SetLists stores the address lists and pushes the difference to the
-// running HAProxy.
+// SetLists reconciles complete runtime ACLs before persisting their contents.
 func (e *Env) SetLists(ctx context.Context, x EdgeIPs) error {
 	listsMu.Lock()
 	defer listsMu.Unlock()
@@ -121,21 +124,24 @@ func (e *Env) SetLists(ctx context.Context, x EdgeIPs) error {
 	for _, l := range []struct {
 		name string
 		v    []string
-	}{{blockList, x.Block}, {manualList, x.Manual}, {overList, x.Over}, {allowList, x.Allow}, {selfList, x.Self}, {trustList, x.Trust}} {
+	}{{blockList, x.Block}, {manualList, x.Manual}, {overList, x.Over}, {allowList, x.Allow}, {selfList, x.Self}, {trustList, x.Trust}, {autoExemptList, x.AutoExempt}, {webExemptList, x.WebExempt}, {wafExemptList, x.WAFExempt}} {
 		path := filepath.Join(e.listsDir(), l.name)
-		old := readList(path)
 		next := strings.Join(l.v, "\n")
 		if len(l.v) > 0 {
 			next += "\n"
 		}
-		if err := writeIfChanged(path, []byte(next)); err != nil {
+		// Replace the complete runtime ACL atomically, including retries after
+		// partial failures or a process restart. Disk is not runtime evidence.
+		if _, err := os.Stat(e.adminSock()); err == nil {
+			if err := e.pushList(ctx, path, l.v); err != nil {
+				errs = append(errs, err.Error())
+				continue
+			}
+		} else if !os.IsNotExist(err) {
 			return err
 		}
-		if _, err := os.Stat(e.adminSock()); err != nil {
-			continue // not running: the file is read at start
-		}
-		if err := e.pushList(ctx, path, old, l.v); err != nil {
-			errs = append(errs, err.Error())
+		if err := writeIfChanged(path, []byte(next)); err != nil {
+			return err
 		}
 	}
 	if len(errs) > 0 {
@@ -144,47 +150,8 @@ func (e *Env) SetLists(ctx context.Context, x EdgeIPs) error {
 	return nil
 }
 
-func readList(path string) map[string]bool {
-	m := map[string]bool{}
-	b, _ := os.ReadFile(path)
-	for _, l := range strings.Split(string(b), "\n") {
-		if l = strings.TrimSpace(l); l != "" {
-			m[l] = true
-		}
-	}
-	return m
-}
-
-// pushList changes the loaded ACL: small changes entry by entry, larger ones
-// as a new version that replaces the whole list atomically.
-func (e *Env) pushList(ctx context.Context, path string, old map[string]bool, next []string) error {
-	nextSet := make(map[string]bool, len(next))
-	var add, del []string
-	for _, x := range next {
-		nextSet[x] = true
-		if !old[x] {
-			add = append(add, x)
-		}
-	}
-	for x := range old {
-		if !nextSet[x] {
-			del = append(del, x)
-		}
-	}
-	if len(add)+len(del) == 0 {
-		return nil
-	}
-	if len(add)+len(del) <= 500 {
-		cmds := make([]string, 0, len(add)+len(del))
-		for _, x := range add {
-			cmds = append(cmds, "add acl "+path+" "+x)
-		}
-		for _, x := range del {
-			cmds = append(cmds, "del acl "+path+" "+x)
-		}
-		_, err := e.runtime(ctx, cmds)
-		return err
-	}
+// pushList stages a complete ACL and commits only after every addition succeeds.
+func (e *Env) pushList(ctx context.Context, path string, next []string) error {
 	out, err := e.runtime(ctx, []string{"prepare acl " + path})
 	if err != nil {
 		return err
@@ -202,8 +169,12 @@ func (e *Env) pushList(ctx context.Context, path string, old map[string]bool, ne
 	for _, x := range next {
 		cmds = append(cmds, "add acl @"+ver+" "+path+" "+x)
 	}
-	cmds = append(cmds, "commit acl @"+ver+" "+path)
-	_, err = e.runtime(ctx, cmds)
+	if len(cmds) > 0 {
+		if _, err = e.runtime(ctx, cmds); err != nil {
+			return err // uncommitted version never becomes active
+		}
+	}
+	_, err = e.runtime(ctx, []string{"commit acl @" + ver + " " + path})
 	return err
 }
 
@@ -249,8 +220,8 @@ func (e *Env) runtime(ctx context.Context, cmds []string) ([]string, error) {
 			bad = append(bad, a)
 		}
 	}
-	if len(out) == 0 {
-		out = []string{""}
+	if len(out) < len(cmds)+1 {
+		return out, fmt.Errorf("haproxy: incomplete acknowledgement")
 	}
 	if len(bad) > 0 {
 		return out, fmt.Errorf("haproxy: %s", bad[0])
@@ -293,3 +264,130 @@ func (e *Env) patternFiles(files map[string][]byte) {
 		files[patternFile(p.Kind, p.List, p.Match)] = b.Bytes()
 	}
 }
+
+// SetSpiderLists refreshes provider ownership without changing the config's
+// stable provider ACLs. Unknown providers never cause a fake-spider verdict.
+func (e *Env) SetSpiderLists(ctx context.Context, groups []SpiderGroup) error {
+	listsMu.Lock()
+	defer listsMu.Unlock()
+	for _, g := range groups {
+		if !ValidCode(g.ID) {
+			continue
+		}
+		base := filepath.Join(e.EdgeDir(), "maps", "spider-"+g.ID)
+		if err := os.MkdirAll(filepath.Dir(base), 0755); err != nil {
+			return err
+		}
+		running := false
+		if _, err := os.Stat(e.adminSock()); err == nil {
+			running = true
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+		// Suspend identity checks while replacing its ranges: a partial update
+		// must never classify everyone as fake because its address ACL is empty.
+		if running {
+			if err := e.pushList(ctx, base+"-known.lst", nil); err != nil {
+				return err
+			}
+		}
+		ranges := runtimeLines(rangeList(g.Ranges))
+		if running {
+			if err := e.pushList(ctx, base+"-ip.lst", ranges); err != nil {
+				return err
+			}
+		}
+		if err := writeIfChanged(base+"-ip.lst", rangeList(g.Ranges)); err != nil {
+			return err
+		}
+		var known []string
+		if len(ranges) > 0 {
+			known = []string{"0.0.0.0/0", "::/0"}
+		}
+		if running {
+			if err := e.pushList(ctx, base+"-known.lst", known); err != nil {
+				return err
+			}
+		}
+		if err := writeIfChanged(base+"-known.lst", rangeList(known)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SetSiteBans reconciles the complete site+IP map; it never changes kernel rules.
+func (e *Env) SetSiteBans(ctx context.Context, entries map[string]string) error {
+	listsMu.Lock()
+	defer listsMu.Unlock()
+	path := filepath.Join(e.EdgeDir(), "maps", "site_bans.map")
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return err
+	}
+	body := siteBanBody(entries)
+	if _, err := os.Stat(e.adminSock()); err == nil {
+		if err := e.pushMapSnapshot(ctx, path, entries); err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	return writeIfChanged(path, body)
+}
+func siteBanBody(entries map[string]string) []byte {
+	keys := make([]string, 0, len(entries))
+	for k := range entries {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	var b strings.Builder
+	for _, k := range keys {
+		if runtimeValueSafe(k) && runtimeValueSafe(entries[k]) {
+			b.WriteString(k + " " + entries[k] + "\n")
+		}
+	}
+	return []byte(b.String())
+}
+func (e *Env) pushMapSnapshot(ctx context.Context, path string, entries map[string]string) error {
+	out, err := e.runtime(ctx, []string{"prepare map " + path})
+	if err != nil {
+		return err
+	}
+	ver := ""
+	for _, s := range out {
+		if strings.HasPrefix(strings.TrimSpace(s), "New version created:") {
+			ver = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(s), "New version created:"))
+		}
+	}
+	if ver == "" || strings.ContainsAny(ver, " \t\r\n") {
+		return fmt.Errorf("haproxy: missing map version")
+	}
+	cmds := []string{}
+	keys := make([]string, 0, len(entries))
+	for k := range entries {
+		keys = append(keys, k)
+	}
+	// map_end uses the first matching suffix; narrower wildcard hosts go first.
+	slices.SortFunc(keys, func(a, b string) int {
+		if len(a) != len(b) {
+			return len(b) - len(a)
+		}
+		return strings.Compare(a, b)
+	})
+	for _, k := range keys {
+		v := entries[k]
+		if !runtimeValueSafe(k) || !runtimeValueSafe(v) {
+			return fmt.Errorf("haproxy: invalid map value")
+		}
+		cmds = append(cmds, "add map @"+ver+" "+path+" "+k+" "+v)
+	}
+	if len(cmds) > 0 {
+		if _, err := e.runtime(ctx, cmds); err != nil {
+			return err
+		}
+	}
+	_, err = e.runtime(ctx, []string{"commit map @" + ver + " " + path})
+	return err
+}
+
+func (e *Env) RuntimeAvailable() bool { _, err := os.Stat(e.adminSock()); return err == nil }

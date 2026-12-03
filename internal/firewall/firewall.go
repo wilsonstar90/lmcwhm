@@ -83,6 +83,8 @@ type Rule struct {
 }
 
 type IP struct {
+	Scope     string `json:"scope,omitempty"`
+	Site      string `json:"site,omitempty"`
 	ID        int64  `json:"id"`
 	IP        string `json:"ip"`
 	List      string `json:"list"` // block | allow
@@ -117,14 +119,19 @@ type Service struct {
 	Guarded func(ctx context.Context) []int
 	nft     string // nft binary ("" = not installed)
 
-	mu      sync.Mutex
-	revert  *time.Timer
-	pending bool
-	armedAt time.Time
-	syncT   *time.Timer
-	listT   *time.Timer
-	logf    func(string, ...any)
-	seeded  atomic.Bool
+	stateMu    sync.Mutex
+	states     map[string]ApplyState
+	applyMu    sync.Mutex
+	needsApply atomic.Bool
+	remoteMu   sync.Mutex
+	mu         sync.Mutex
+	revert     *time.Timer
+	pending    bool
+	armedAt    time.Time
+	syncT      *time.Timer
+	listT      *time.Timer
+	logf       func(string, ...any)
+	seeded     atomic.Bool
 }
 
 func New(st *store.Store, box *secrets.Box, logf func(string, ...any)) *Service {
@@ -495,50 +502,67 @@ func (sv *Service) addIP(ctx context.Context, ip, list string, ttl time.Duration
 		return x, err
 	}
 	defer tx.Rollback()
+	if source == "autoban" {
+		covered, err := coveringBlock(ctx, tx, pfx)
+		if err != nil {
+			return IP{}, err
+		}
+		if covered {
+			return IP{}, ErrAlreadyBlocked
+		}
+	}
 	novel := sv.newWAFBlock(ctx, tx, pfx, waf)
-	res, err := tx.ExecContext(ctx, `INSERT INTO fw_ips(ip, list, source, remark, expires_at, created_at) VALUES(?,?,?,?,?,?)
-		ON CONFLICT(ip, list) DO UPDATE SET source=excluded.source, remark=excluded.remark, expires_at=excluded.expires_at
-		WHERE excluded.source = 'manual' OR fw_ips.source != 'manual'`, // an automatic block never replaces a manual one
-		x.IP, x.List, x.Source, x.Remark, x.ExpiresAt, x.CreatedAt)
+	err = tx.QueryRowContext(ctx, `INSERT INTO fw_ips(ip, list, source, remark, expires_at, created_at) VALUES(?,?,?,?,?,?)
+ ON CONFLICT(ip, list, source) DO UPDATE SET remark=excluded.remark, expires_at=excluded.expires_at
+ RETURNING id`, x.IP, x.List, x.Source, x.Remark, x.ExpiresAt, x.CreatedAt).Scan(&x.ID)
 	if err != nil {
 		return x, err
 	}
-	x.ID, _ = res.LastInsertId()
-	written, _ := res.RowsAffected()
 	if err := tx.Commit(); err != nil {
 		return x, err
 	}
 	c, _ := sv.Config(ctx)
 	if c.Enabled && sv.Available() {
-		if list == "block" && ttl > 0 && pfx.IsSingleIP() && !(source == "manual" && sv.insideAllow(ctx, pfx)) {
-			// Fast path for bans (CrowdSec, temporary blocks): no reload.
-			set := "ban"
-			if source == "manual" {
-				set = "mban"
-			}
-			set += "4"
+		if source == "autoban" && ttl > 0 && pfx.IsSingleIP() {
+			// A novel automatic address has no competing membership or timeout.
+			// Keep the small update fast; errors retain desired state for full retry.
+			set := "ban4"
 			if pfx.Addr().Is6() {
-				set = strings.TrimSuffix(set, "4") + "6"
+				set = "ban6"
 			}
-			if err := sv.run(ctx, fmt.Sprintf("add element inet %s %s { %s timeout %ds }\n", Table, set, norm, int(ttl.Seconds())+1)); err != nil {
-				sv.logf("firewall ban", "err", err)
+			sv.applyMu.Lock()
+			rev := sv.MarkPending("kernel")
+			err := sv.run(ctx, fmt.Sprintf("add element inet %s %s { %s timeout %ds }\n", Table, set, norm, int(ttl.Seconds())+1))
+			if err != nil {
+				sv.needsApply.Store(true)
 			}
+			sv.RecordApply("kernel", rev, true, err)
+			sv.applyMu.Unlock()
 			sv.listsChanged()
-		} else if _, err := sv.Apply(ctx); err != nil {
+			if err != nil {
+				return x, err
+			}
+		} else if source == "manual" {
+			if _, err := sv.Apply(ctx); err != nil {
+				return x, err
+			}
+		} else if err := sv.applyBans(ctx); err != nil {
 			return x, err
 		}
+	} else {
+		sv.listsChanged()
 	}
 	if source == "manual" && ttl == 0 {
 		sv.blocksChanged()
 	}
-	if novel && written > 0 {
+	if novel {
 		sv.OnWAFBlock(ctx, x)
 	}
 	return x, nil
 }
 
 func (sv *Service) DeleteIP(ctx context.Context, id int64) error {
-	var x IP
+	x := IP{ID: id}
 	err := sv.st.DB.QueryRowContext(ctx, `SELECT ip, list, source, expires_at FROM fw_ips WHERE id = ?`, id).Scan(&x.IP, &x.List, &x.Source, &x.ExpiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
@@ -549,21 +573,26 @@ func (sv *Service) DeleteIP(ctx context.Context, id int64) error {
 	return sv.removeIP(ctx, x)
 }
 
-// RemoveIP deletes an entry by address (CrowdSec decision deleted).
+// RemoveIP removes every membership for an exact address/list (explicit unban).
+// Background sources must use SyncBans, which removes only their memberships.
 func (sv *Service) RemoveIP(ctx context.Context, ip, list string) error {
 	_, norm, err := NormIP(ip)
 	if err != nil {
 		return err
 	}
 	var x IP
-	if sv.st.DB.QueryRowContext(ctx, `SELECT ip, list, source, expires_at FROM fw_ips WHERE ip = ? AND list = ?`, norm, list).Scan(&x.IP, &x.List, &x.Source, &x.ExpiresAt) != nil {
+	if sv.st.DB.QueryRowContext(ctx, `SELECT ip, list, source, expires_at FROM fw_ips WHERE ip = ? AND list = ? ORDER BY (source = 'manual' AND expires_at = 0) DESC`, norm, list).Scan(&x.IP, &x.List, &x.Source, &x.ExpiresAt) != nil {
 		return nil
 	}
 	return sv.removeIP(ctx, x)
 }
 
 func (sv *Service) removeIP(ctx context.Context, x IP) error {
-	if _, err := sv.st.DB.ExecContext(ctx, `DELETE FROM fw_ips WHERE ip = ? AND list = ?`, x.IP, x.List); err != nil {
+	query, args := `DELETE FROM fw_ips WHERE ip = ? AND list = ?`, []any{x.IP, x.List}
+	if x.ID != 0 {
+		query, args = `DELETE FROM fw_ips WHERE id = ?`, []any{x.ID}
+	}
+	if _, err := sv.st.DB.ExecContext(ctx, query, args...); err != nil {
 		return err
 	}
 	if x.List == "block" {
@@ -601,6 +630,7 @@ func (sv *Service) ManualIPs(ctx context.Context, list string) ([]string, error)
 }
 
 func (sv *Service) blocksChanged() {
+	sv.MarkPending("cloud")
 	if sv.OnBlocksChanged == nil {
 		return
 	}
@@ -613,6 +643,7 @@ func (sv *Service) blocksChanged() {
 }
 
 func (sv *Service) listsChanged() {
+	sv.MarkPending("edge")
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	if sv.OnListsChanged == nil {
@@ -632,6 +663,7 @@ func (sv *Service) listsChanged() {
 // website protection uses the trusted ranges whether or not it is on.
 type EdgeIPs struct {
 	Over, Allow, Self, Manual, Block, Trust []string
+	AutoExempt, WebExempt, WAFExempt        []string
 }
 
 func (sv *Service) EdgeLists(ctx context.Context) (EdgeIPs, error) {
@@ -646,7 +678,7 @@ func (sv *Service) EdgeLists(ctx context.Context) (EdgeIPs, error) {
 	}
 	norm := func(xs []IP) []string {
 		out := []string{}
-		for _, x := range xs {
+		for _, x := range effectiveMemberships(xs) {
 			if _, n, err := NormIP(x.IP); err == nil {
 				out = append(out, n)
 			}
@@ -661,6 +693,20 @@ func (sv *Service) EdgeLists(ctx context.Context) (EdgeIPs, error) {
 		}
 	}
 	e.Trust = norm(trust)
+	exemptions, err := sv.Exemptions(ctx)
+	if err != nil {
+		return e, err
+	}
+	for _, x := range exemptions {
+		switch x.Scope {
+		case "autoban":
+			e.AutoExempt = append(e.AutoExempt, x.IP)
+		case "web":
+			e.WebExempt = append(e.WebExempt, x.IP)
+		case "waf":
+			e.WAFExempt = append(e.WAFExempt, x.IP)
+		}
+	}
 	if !c.Enabled {
 		return e, nil
 	}
@@ -771,7 +817,7 @@ func (sv *Service) Ruleset(ctx context.Context, c Config) (string, error) {
 		return "4"
 	}
 	add := func(base string, xs []IP, timed bool) {
-		for _, x := range xs {
+		for _, x := range effectiveMemberships(xs) {
 			p, norm, err := NormIP(x.IP)
 			if err != nil {
 				continue
@@ -888,8 +934,36 @@ func (sv *Service) Ruleset(ctx context.Context, c Config) (string, error) {
 	b.WriteString(overDrops.String())
 	b.WriteString("\t\tip saddr @allow4 accept\n\t\tip6 saddr @allow6 accept\n")
 	b.WriteString(drops.String())
+	b.WriteString("\t\tct state established,related accept\n\t\tct state invalid drop\n")
+	// Only externally initiated Docker DNAT connections enter published.
+	// Container egress, bridge traffic and unrelated routing remain untouched.
+	for _, bridge := range []string{"docker0", "br-*"} {
+		fmt.Fprintf(&b, "\t\tiifname != \"docker0\" iifname != \"br-*\" oifname \"%s\" ct status dnat jump published\n", bridge)
+	}
 	b.WriteString(guardFw)
 	b.WriteString("\t\tct status dnat accept\n")
+	b.WriteString("\t}\n\tchain published {\n")
+	for _, r := range rules {
+		if !r.Enabled {
+			continue
+		}
+		protos := []string{r.Proto}
+		if r.Proto == "both" {
+			protos = []string{"tcp", "udp"}
+		}
+		for _, src := range r.sourceMatches() {
+			for _, proto := range protos {
+				match := fmt.Sprintf("%smeta l4proto %s ct original proto-dst { %s }", src, proto, strings.ReplaceAll(r.Ports, ",", ", "))
+				if r.Action == "drop" {
+					fmt.Fprintf(&b, "\t\t%s %s\n", match, logDrop("rule"+strconv.FormatInt(r.ID, 10)))
+				}
+				fmt.Fprintf(&b, "\t\t%s %s comment \"rule %d\"\n", match, r.Action, r.ID)
+			}
+		}
+	}
+	if c.Policy == "drop" {
+		fmt.Fprintf(&b, "\t\t%s\n\t\tcounter drop\n", logDrop("policy"))
+	}
 	b.WriteString("\t}\n}\n")
 	return b.String(), nil
 }
@@ -916,7 +990,11 @@ func (sv *Service) run(ctx context.Context, script string, args ...string) error
 }
 
 // install replaces the table atomically (one nft transaction), after a dry run.
-func (sv *Service) install(ctx context.Context, c Config) error {
+func (sv *Service) install(ctx context.Context, c Config) (err error) {
+	sv.applyMu.Lock()
+	defer sv.applyMu.Unlock()
+	revision := sv.MarkPending("kernel")
+	defer func() { sv.needsApply.Store(err != nil); sv.RecordApply("kernel", revision, true, err) }()
 	if !c.Enabled {
 		return sv.run(ctx, fmt.Sprintf("table inet %[1]s\ndelete table inet %[1]s\n", Table))
 	}
@@ -1056,7 +1134,7 @@ func (sv *Service) Boot(ctx context.Context) {
 	if err := sv.InstallForwards(ctx); err != nil {
 		sv.logf("firewall: port forwards", "err", err)
 	}
-	if err == nil && c.Enabled && sv.Available() {
+	if err == nil && sv.Available() {
 		if err := sv.install(ctx, c); err != nil {
 			sv.logf("firewall boot", "err", err)
 		}
@@ -1069,19 +1147,29 @@ func (sv *Service) Boot(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case <-t.C:
+				sv.expirePolicy(ctx, time.Now().Unix())
+				if sv.needsApply.Load() {
+					if c, err := sv.Config(ctx); err == nil && sv.Available() {
+						if err := sv.install(ctx, c); err != nil {
+							sv.logf("firewall retry", "err", err)
+						}
+					}
+				}
 				// Single addresses time out in the kernel on their own; a range
 				// (or a block that overrides an allow) needs a new ruleset.
 				var ranges int
 				now := time.Now().Unix()
 				sv.st.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM fw_ips WHERE expires_at > 0 AND expires_at <= ? AND (ip LIKE '%/%' OR source = 'manual')`, now).Scan(&ranges)
 				res, err := sv.st.DB.ExecContext(ctx, `DELETE FROM fw_ips WHERE expires_at > 0 AND expires_at <= ?`, now)
-				if n, _ := res.RowsAffected(); err == nil && n > 0 {
-					if ranges > 0 {
-						if err := sv.applyBans(ctx); err != nil {
-							sv.logf("firewall expiry", "err", err)
+				if err == nil {
+					if n, _ := res.RowsAffected(); n > 0 {
+						if ranges > 0 {
+							if err := sv.applyBans(ctx); err != nil {
+								sv.logf("firewall expiry", "err", err)
+							}
+						} else {
+							sv.listsChanged()
 						}
-					} else {
-						sv.listsChanged()
 					}
 				}
 			}
@@ -1137,9 +1225,9 @@ func (sv *Service) SyncBans(ctx context.Context, source string, add []Ban, remov
 		if err != nil || b.TTL <= 0 || coveredBy(p, allowP) {
 			continue // allowed addresses are never banned
 		}
-		// Never shorten or replace a manual block with a ban.
+		// Update only this source; other memberships keep their own expiry.
 		if _, err := tx.ExecContext(ctx, `INSERT INTO fw_ips(ip, list, source, remark, expires_at, created_at) VALUES(?, 'block', ?, ?, ?, ?)
-			ON CONFLICT(ip, list) DO UPDATE SET expires_at = excluded.expires_at, remark = excluded.remark
+			ON CONFLICT(ip, list, source) DO UPDATE SET expires_at = excluded.expires_at, remark = excluded.remark
 			WHERE fw_ips.source = excluded.source`, norm, source, b.Remark, now.Add(b.TTL).Unix(), now.Unix()); err != nil {
 			return err
 		}

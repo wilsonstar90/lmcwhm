@@ -2,6 +2,7 @@ package firewall
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -36,7 +37,7 @@ func TestNewWAFBlockNotifications(t *testing.T) {
 			}
 			var got []IP
 			sv.OnWAFBlock = func(_ context.Context, x IP) { got = append(got, x) }
-			if _, err := sv.AddWAFBan(ctx, tc.ip, time.Hour, "WAF reason"); err != nil {
+			if _, err := sv.AddWAFBan(ctx, tc.ip, time.Hour, "WAF reason"); err != nil && !errors.Is(err, ErrAlreadyBlocked) {
 				t.Fatal(err)
 			}
 			if (len(got) == 1) != tc.want {
@@ -45,7 +46,7 @@ func TestNewWAFBlockNotifications(t *testing.T) {
 			if tc.want && (got[0].Source != "autoban" || got[0].Remark != "WAF reason") {
 				t.Fatalf("wrong event: %+v", got[0])
 			}
-			if _, err := sv.AddWAFBan(ctx, tc.ip, 2*time.Hour, "renew"); err != nil {
+			if _, err := sv.AddWAFBan(ctx, tc.ip, 2*time.Hour, "renew"); !errors.Is(err, ErrAlreadyBlocked) {
 				t.Fatal(err)
 			}
 			if len(got) > 1 {
@@ -65,7 +66,7 @@ func TestWAFBlockDuplicateConcurrency(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := sv.AddWAFBan(ctx, "198.51.100.8", time.Hour, ""); err != nil {
+			if _, err := sv.AddWAFBan(ctx, "198.51.100.8", time.Hour, ""); err != nil && !errors.Is(err, ErrAlreadyBlocked) {
 				t.Error(err)
 			}
 		}()

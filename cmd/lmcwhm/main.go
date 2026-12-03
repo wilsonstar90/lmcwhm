@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/wilsonstar90/lmcwhm/internal/secevents"
 	"io"
 	"log/slog"
 	"os"
@@ -13,6 +12,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -46,6 +46,7 @@ import (
 	"github.com/wilsonstar90/lmcwhm/internal/protect"
 	"github.com/wilsonstar90/lmcwhm/internal/push"
 	"github.com/wilsonstar90/lmcwhm/internal/recovery"
+	"github.com/wilsonstar90/lmcwhm/internal/secevents"
 	"github.com/wilsonstar90/lmcwhm/internal/secrets"
 	"github.com/wilsonstar90/lmcwhm/internal/secscan"
 	"github.com/wilsonstar90/lmcwhm/internal/security"
@@ -202,18 +203,48 @@ func serveCmd() *cobra.Command {
 			errp := errpages.New(a.st)
 			env.ErrorPages = func() webenv.ErrorPages { return errp.Edge(ctx) }
 			env.Protection = func() webenv.Protection { return prot.Edge(ctx) }
+			env.SiteBans = func() (map[string]string, error) { return fw.SiteBanMap(ctx) }
 			// The edge refuses blocked visitors by their real address (behind a CDN).
 			var crowdsec *security.CrowdSec
+			var edgeRetryMu sync.Mutex
+			var edgeApplyMu sync.Mutex
+			var edgeRetry *time.Timer
 			fw.OnListsChanged = func() {
+				edgeApplyMu.Lock()
+				defer edgeApplyMu.Unlock()
+				rev := fw.Revision("edge")
 				l, err := fw.EdgeLists(ctx)
 				if err == nil {
-					err = env.SetLists(ctx, webenv.EdgeIPs{Over: l.Over, Allow: l.Allow, Self: l.Self, Manual: l.Manual, Block: l.Block, Trust: l.Trust})
+					err = env.SetLists(ctx, webenv.EdgeIPs{Over: l.Over, Allow: l.Allow, Self: l.Self, Manual: l.Manual, Block: l.Block, Trust: l.Trust, AutoExempt: l.AutoExempt, WebExempt: l.WebExempt, WAFExempt: l.WAFExempt})
+				}
+				if err == nil {
+					err = env.SetSpiderLists(ctx, prot.SpiderGroups(ctx))
+				}
+				if err == nil {
+					var bans map[string]string
+					bans, err = fw.SiteBanMap(ctx)
+					if err == nil {
+						err = env.SetSiteBans(ctx, bans)
+					}
 				}
 				if crowdsec != nil {
 					crowdsec.SetWhitelist(ctx, fw.AllowPrefixes(ctx))
 				}
+				fw.RecordApply("edge", rev, env.RuntimeAvailable(), err)
 				if err != nil {
 					log.Error("edge ip lists", "err", err)
+					// Retry from the current database; a failed push is never evidence that
+					// the edge already has the desired ACLs.
+					edgeRetryMu.Lock()
+					if edgeRetry != nil {
+						edgeRetry.Stop()
+					}
+					edgeRetry = time.AfterFunc(30*time.Second, func() {
+						if ctx.Err() == nil {
+							fw.OnListsChanged()
+						}
+					})
+					edgeRetryMu.Unlock()
 				}
 			}
 			// Database ports published for remote access: only the sources
@@ -352,23 +383,24 @@ func serveCmd() *cobra.Command {
 				if list, err := sites.List(ctx); err == nil {
 					for _, x := range list {
 						for _, h := range x.Hosts() {
-							byHost[h] = x.Domain
+							byHost[strings.ToLower(h)] = x.Domain
 						}
 					}
 				}
-				return func(h string) string {
-					if d, ok := byHost[h]; ok {
-						return d
-					}
-					for pat, d := range byHost { // wildcard aliases
-						if strings.HasPrefix(pat, "*.") && strings.HasSuffix(h, pat[1:]) {
-							return d
-						}
-					}
-					return ""
+				patterns := make([]string, 0, len(byHost))
+				for h := range byHost {
+					patterns = append(patterns, h)
 				}
+				return func(h string) string { return byHost[webenv.MatchHost(patterns, h)] }
 			}
-			events.Exempt = func(ctx context.Context, ip string) bool { return fw.Allowed(ctx, ip) || fw.Trusted(ctx, ip) }
+			events.Exempt = func(ctx context.Context, ip string) bool { return fw.Exempt(ctx, ip, "autoban") || fw.Trusted(ctx, ip) }
+			events.Decide = func(ctx context.Context, site, ip string, ttl time.Duration, remark, source, scope, mode string) error {
+				err := fw.Decide(ctx, site, ip, ttl, remark, source, scope, mode)
+				if errors.Is(err, firewall.ErrAllowed) || errors.Is(err, firewall.ErrAlreadyBlocked) {
+					return nil
+				}
+				return err
+			}
 			events.Ban = func(ctx context.Context, ip string, ttl time.Duration, remark, source string) error {
 				var err error
 				if source == "waf" {
@@ -376,7 +408,7 @@ func serveCmd() *cobra.Command {
 				} else {
 					_, err = fw.AddIP(ctx, ip, "block", ttl, "autoban", remark)
 				}
-				if errors.Is(err, firewall.ErrAllowed) {
+				if errors.Is(err, firewall.ErrAllowed) || errors.Is(err, firewall.ErrAlreadyBlocked) {
 					return nil
 				}
 				return err

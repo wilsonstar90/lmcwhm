@@ -587,6 +587,22 @@ ip link set lmcwhm-e2e0 up
 ip netns exec lmcwhm-e2e ip addr add 10.250.0.2/24 dev lmcwhm-e2e1 2>/dev/null || true
 ip netns exec lmcwhm-e2e ip link set lmcwhm-e2e1 up
 ip netns exec lmcwhm-e2e ip link set lo up
+# A generic published container must obey host port rules after DNAT too.
+# This runs only on the disposable CI VM; the namespace is an external peer.
+docker run -d --name lmcwhm-published-e2e -p 18192:8080 busybox sh -c 'mkdir -p /www; echo published-ok >/www/index.html; exec httpd -f -p 8080 -h /www' >/dev/null
+published_probe() { ip netns exec lmcwhm-e2e curl --max-time 3 -s http://10.250.0.1:18192/ || true; }
+sleep 1
+[[ "$(published_probe)" == published-ok ]] || fail "published fixture unreachable"
+PUBRULE="$(api POST /firewall/rules '{"action":"drop","proto":"tcp","ports":"18192","enabled":true}' | jget "['rule']['id']")"
+[[ "$(published_probe)" != published-ok ]] || fail "host port drop bypassed via Docker DNAT"
+api POST "/firewall/rules/$PUBRULE/delete" >/dev/null
+[[ "$(published_probe)" == published-ok ]] || fail "published rule removal not applied"
+fwput '{"policy":"drop"}' >/dev/null
+[[ "$(published_probe)" != published-ok ]] || fail "default drop bypassed via Docker DNAT"
+fwput '{"policy":"accept"}' >/dev/null
+[[ "$(published_probe)" == published-ok ]] || fail "published default policy recovery failed"
+docker rm -f lmcwhm-published-e2e >/dev/null
+pass "Docker published ports: original-port rule and default policy"
 # The greeting is short and the server then waits: read until the timeout.
 mdb_greet() { ip netns exec lmcwhm-e2e timeout 3 bash -c 'exec 3<>/dev/tcp/10.250.0.1/3306 && cat <&3' 2>/dev/null | tr -cd '[:print:]'; }
 mdb_diag() { echo "--- forward"; nft list chain inet lmcwhm forward; echo "--- nat"; iptables -t nat -S 2>/dev/null | grep -i 3306; docker port lmcwhm-mariadb114; }

@@ -16,6 +16,15 @@ func (sv *Service) newWAFBlock(ctx context.Context, tx *sql.Tx, p netip.Prefix, 
 	if sv.OnWAFBlock == nil || !waf {
 		return false
 	}
+	covered, err := coveringBlock(ctx, tx, p)
+	if err != nil {
+		sv.logf("firewall alert lookup", "err", err)
+		return false
+	}
+	return !covered
+}
+
+func coveringBlock(ctx context.Context, tx *sql.Tx, p netip.Prefix) (bool, error) {
 	args := []any{}
 	if p.IsSingleIP() {
 		args = append(args, p.Addr().String())
@@ -27,9 +36,5 @@ func (sv *Service) newWAFBlock(ctx context.Context, tx *sql.Tx, p netip.Prefix, 
 	args = append(args, time.Now().Unix())
 	var covered bool
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM fw_ips WHERE list='block' AND ip IN (`+marks+`) AND (expires_at=0 OR expires_at>?))`, args...).Scan(&covered)
-	if err != nil {
-		sv.logf("firewall alert lookup", "err", err)
-		return false
-	}
-	return !covered
+	return covered, err
 }

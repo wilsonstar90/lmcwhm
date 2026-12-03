@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/wilsonstar90/lmcwhm/internal/webenv"
 )
@@ -70,7 +71,7 @@ func (sv *Service) SaveCDN(ctx context.Context, c CDNConfig) (CDNConfig, error) 
 
 // CloudflareTrust are the Cloudflare ranges from the trust list (if enabled).
 func (sv *Service) CloudflareTrust(ctx context.Context) []string {
-	rows, err := sv.st.DB.QueryContext(ctx, `SELECT ip FROM fw_ips WHERE list = 'trust' AND source IN ('feed:cloudflare4', 'feed:cloudflare6')`)
+	rows, err := sv.st.DB.QueryContext(ctx, `SELECT ip FROM fw_ips WHERE list = 'trust' AND source IN ('feed:cloudflare4', 'feed:cloudflare6') AND (expires_at = 0 OR expires_at > ?)`, time.Now().Unix())
 	if err != nil {
 		return nil
 	}

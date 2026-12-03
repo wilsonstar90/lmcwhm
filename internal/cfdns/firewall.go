@@ -2,6 +2,7 @@ package cfdns
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -25,7 +26,10 @@ func (c *Client) Zones(ctx context.Context) ([]Zone, error) {
 		}
 		all = append(all, zones...)
 		if len(zones) < 50 {
-			break
+			return all, nil
+		}
+		if page == 20 {
+			return nil, fmt.Errorf("cloudflare: zone inventory exceeds pagination limit; no sync performed")
 		}
 	}
 	return all, nil
@@ -92,7 +96,10 @@ func (c *Client) AccessRules(ctx context.Context, zoneID string) ([]AccessRule, 
 			}
 		}
 		if len(rules) < 100 {
-			break
+			return out, nil
+		}
+		if page == 50 {
+			return nil, fmt.Errorf("cloudflare: access-rule inventory exceeds pagination limit; no sync performed")
 		}
 	}
 	return out, nil
@@ -106,8 +113,29 @@ func (c *Client) SyncBlocks(ctx context.Context, zoneID string, ips []string) (a
 
 // SyncAccess makes the zone's lmcwhm access rules exactly: "block" for
 // blocks and "whitelist" (allow) for allows. An address on both lists is
-// allowed, as on the server, where the allow list is matched first.
+// allowed. Wider allows containing narrower blocks are rejected because
+// IP Access Rules cannot preserve the local longest-prefix precedence.
 func (c *Client) SyncAccess(ctx context.Context, zoneID string, blocks, allows []string) (added, removed int, skipped []string, err error) {
+	// IP Access Rules cannot express a narrower block inside a wider allow
+	// consistently with the local longest-prefix policy. Refuse that sync,
+	// retaining existing cloud state rather than claiming equivalent protection.
+	prefix := func(s string) (netip.Prefix, bool) {
+		if a, err := netip.ParseAddr(strings.TrimSpace(s)); err == nil {
+			a = a.Unmap()
+			return netip.PrefixFrom(a, a.BitLen()), true
+		}
+		p, err := netip.ParsePrefix(strings.TrimSpace(s))
+		return p.Masked(), err == nil
+	}
+	for _, a := range allows {
+		for _, b := range blocks {
+			p, ok := prefix(a)
+			q, valid := prefix(b)
+			if ok && valid && p.Overlaps(q) && p.Bits() < q.Bits() {
+				return 0, 0, nil, fmt.Errorf("cloudflare: overlapping allow %s and narrower block %s cannot preserve local precedence", a, b)
+			}
+		}
+	}
 	have, err := c.AccessRules(ctx, zoneID)
 	if err != nil {
 		return 0, 0, nil, err
@@ -126,22 +154,36 @@ func (c *Client) SyncAccess(ctx context.Context, zoneID string, blocks, allows [
 			}
 		}
 	}
+	var obsolete []AccessRule
 	for _, r := range have {
-		if w, ok := wanted[r.Configuration.Value]; ok && w.mode == r.Mode {
-			delete(wanted, r.Configuration.Value)
+		_, canonical, _ := accessTarget(r.Configuration.Value)
+		if w, ok := wanted[canonical]; ok {
+			if w.mode != r.Mode {
+				// Change the mode in place: deleting first opens a protection gap.
+				if err := c.do(ctx, http.MethodPatch, "/zones/"+zoneID+"/firewall/access_rules/rules/"+r.ID,
+					map[string]string{"mode": w.mode, "notes": AccessNote}, nil); err != nil {
+					return added, removed, skipped, err
+				}
+			}
+			delete(wanted, canonical)
 			continue
 		}
-		if err := c.do(ctx, http.MethodDelete, "/zones/"+zoneID+"/firewall/access_rules/rules/"+r.ID, nil, nil); err != nil {
-			return added, removed, skipped, err
-		}
-		removed++
+		obsolete = append(obsolete, r)
 	}
+	// Complete additions before deleting obsolete rules. A failed write leaves
+	// existing protections intact; the next reconciliation retries from reality.
 	for v, w := range wanted {
 		body := map[string]any{"mode": w.mode, "notes": AccessNote, "configuration": map[string]string{"target": w.target, "value": v}}
 		if err := c.do(ctx, http.MethodPost, "/zones/"+zoneID+"/firewall/access_rules/rules", body, nil); err != nil {
 			return added, removed, skipped, err
 		}
 		added++
+	}
+	for _, r := range obsolete {
+		if err := c.do(ctx, http.MethodDelete, "/zones/"+zoneID+"/firewall/access_rules/rules/"+r.ID, nil, nil); err != nil {
+			return added, removed, skipped, err
+		}
+		removed++
 	}
 	return added, removed, skipped, nil
 }
@@ -154,4 +196,35 @@ func (c *Client) AccessRulesPage(ctx context.Context, zoneID string, page, size 
 	out := []AccessRule{}
 	err := c.do(ctx, http.MethodGet, "/zones/"+zoneID+"/firewall/access_rules/rules?"+q.Encode(), nil, &out)
 	return out, err
+}
+
+// VerifyAccess reads back only lmcwhm-owned rules. A successful HTTP write
+// alone is not proof that the provider now holds the intended policy.
+func (c *Client) VerifyAccess(ctx context.Context, zone string, blocks, allows []string) error {
+	want := map[string]string{}
+	for _, v := range blocks {
+		if _, k, ok := accessTarget(v); ok {
+			want[k] = "block"
+		}
+	}
+	for _, v := range allows {
+		if _, k, ok := accessTarget(v); ok {
+			want[k] = "whitelist"
+		}
+	}
+	have, err := c.AccessRules(ctx, zone)
+	if err != nil {
+		return err
+	}
+	for _, r := range have {
+		_, k, ok := accessTarget(r.Configuration.Value)
+		if !ok || want[k] != r.Mode {
+			return fmt.Errorf("cloudflare: read-back policy mismatch")
+		}
+		delete(want, k)
+	}
+	if len(want) > 0 {
+		return fmt.Errorf("cloudflare: read-back policy incomplete")
+	}
+	return nil
 }

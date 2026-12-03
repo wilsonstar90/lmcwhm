@@ -4,16 +4,16 @@
 import { computed, h, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  NAlert, NButton, NCard, NCheckbox, NDataTable, NDrawer, NDrawerContent, NDynamicTags, NInput, NInputNumber, NModal, NSelect, NSpace, NSwitch, NTag, NTooltip,
+  NAlert, NButton, NCard, NCheckbox, NDataTable, NDrawer, NDrawerContent, NDynamicTags, NInput, NInputNumber, NModal, NPopconfirm, NSelect, NSpace, NSwitch, NTag, NTooltip,
   useMessage, type DataTableColumns,
 } from 'naive-ui'
-import { get, patch, put, ApiError } from '../api/client'
+import { get, patch, put, post, ApiError } from '../api/client'
 import SecEvents from './SecEvents.vue'
 import TaskModal from './TaskModal.vue'
 import CdnHeaderList, { type CdnHeader } from './CdnHeaderList.vue'
 import { Icon } from './icons'
 
-interface Prot { on: boolean; fake_spider: boolean; cdn: boolean; cdn_headers?: CdnHeader[] | null; idc: boolean; crawler: boolean; cc: number }
+interface Prot { on: boolean; observe: boolean; fake_spider: boolean; cdn: boolean; cdn_headers?: CdnHeader[] | null; idc: boolean; crawler: boolean; cc: number }
 interface Row { domain: string; aliases: string[]; type: string; supported: boolean; proxied: boolean; protect: Prot; blocked: number; blocked_24h: number }
 interface Info { rules_on: boolean; spiders: string[]; has_asn: boolean }
 interface Settings { rules_on: boolean; crawlers: string[]; idc: { number: number; name: string }[] }
@@ -44,11 +44,11 @@ async function load() {
 }
 onMounted(() => { load(); loadWAF() })
 
-async function save(items: Record<string, Prot>) {
+async function apply(items: Record<string, Prot>, version: string) {
   if (saving.value) return
   saving.value = true
   try {
-    const r = await put<{ task_id?: string }>('/protect/sites', { items })
+    const r = await put<{ task_id?: string }>('/protect/sites', { items, version })
     if (r.task_id) task.value = { id: r.task_id, title: Object.keys(items).join(', ') }
     else await load()
     emit('changed')
@@ -58,6 +58,44 @@ async function save(items: Record<string, Prot>) {
   } finally {
     saving.value = false
   }
+}
+const preview = ref<{ version: string; items: Record<string, Prot>; changes: { site: string; before: Prot; after: Prot }[] } | null>(null)
+const modes = computed(() => [{ label: t('policy.observe'), value: 'observe' }, { label: t('policy.enforce'), value: 'enforce' }])
+function differences(change: { before: Prot; after: Prot }) {
+  return (Object.keys(change.after) as (keyof Prot)[]).filter(key => JSON.stringify(change.before[key]) !== JSON.stringify(change.after[key])).map(key => ({
+    key: key === 'observe' ? t('policy.mode') : key === 'on' ? t('common.status') : key === 'cdn_headers' ? t('prot.cdn_headers') : t(`prot.cols.${key}`),
+    before: display(key, change.before[key]), after: display(key, change.after[key]),
+  }))
+}
+function display(key: keyof Prot, value: Prot[keyof Prot]) {
+  if (key === 'observe') return t(value ? 'policy.observe' : 'policy.enforce')
+  if (typeof value === 'boolean') return t(value ? 'sec.on' : 'sec.off')
+  if (Array.isArray(value)) return value.map(x => x.name).join(', ')
+  return String(value ?? '—')
+}
+async function save(items: Record<string, Prot>) {
+  if (saving.value) return
+  saving.value = true
+  try {
+    const r = await post<{ version: string; changes: { site: string; before: Prot; after: Prot }[] }>('/protect/sites/preview', { items })
+    preview.value = { items, changes: r.changes, version: r.version }
+  } catch (e) { fail(e) } finally { saving.value = false }
+}
+async function confirmPreview() {
+  if (!preview.value) return
+  const { items, version } = preview.value
+  preview.value = null
+  await apply(items, version)
+}
+async function rollback() {
+  if (saving.value) return
+  saving.value = true
+  try {
+    const r = await post<{ task_id?: string }>('/protect/sites/rollback')
+    if (r.task_id) task.value = { id: r.task_id, title: t('policy.rollback') }
+    else await load()
+    emit('changed')
+  } catch (e) { fail(e) } finally { saving.value = false }
 }
 const set = (r: Row, patch: Partial<Prot>) => save({ [r.domain]: { ...r.protect, ...patch } })
 
@@ -188,6 +226,7 @@ const columns = computed<DataTableColumns<Row>>(() => [
     sorter: (a, b) => a.blocked - b.blocked,
     render: (r) => h(NTooltip, null, { trigger: () => h('span', { style: r.blocked ? 'color: #d03050' : '' }, r.blocked.toLocaleString()), default: () => t('prot.blocked_24h', { n: r.blocked_24h.toLocaleString() }) }),
   },
+  { title: t('policy.mode'), key: 'observe', width: 155, render: r => h(NSelect, { size: 'small', value: r.protect.observe ? 'observe' : 'enforce', options: modes.value, disabled: !r.supported || saving.value, 'onUpdate:value': (v: string) => set(r, { observe: v === 'observe' }) }) },
   { title: head('fake_spider'), key: 'fake_spider', width: 90, render: (r) => box(r, 'fake_spider') },
   { title: head('cdn'), key: 'cdn', width: 120, render: cdnCell },
   { title: head('idc'), key: 'idc', width: 80, render: (r) => box(r, 'idc') },
@@ -229,6 +268,7 @@ const columns = computed<DataTableColumns<Row>>(() => [
     </n-space>
     <n-space :size="8">
       <n-input v-model:value="q" size="small" clearable :placeholder="t('prot.search')" style="width: 200px" />
+      <n-popconfirm @positive-click="rollback"><template #trigger><n-button size="small" :disabled="saving">{{ t('policy.rollback') }}</n-button></template>{{ t('policy.rollback_hint') }}</n-popconfirm>
       <n-button size="small" @click="openSettings">{{ t('prot.settings') }}</n-button>
       <n-button size="small" @click="load">{{ t('common.refresh') }}</n-button>
     </n-space>
@@ -246,6 +286,17 @@ const columns = computed<DataTableColumns<Row>>(() => [
     <HintIcon><ul class="notes"><li>{{ t('prot.note_order') }}</li><li>{{ t('prot.note_cdn') }}</li><li>{{ t('prot.note_count') }}</li></ul></HintIcon>
   </n-space>
 
+  <n-modal :show="!!preview" @update:show="(v: boolean) => !v && (preview = null)">
+    <n-card v-if="preview" :title="t('policy.preview')" closable style="width: min(720px, calc(100vw - 32px)); max-height: 85dvh; overflow: auto" @close="preview = null">
+      <p>{{ t('policy.preview_hint') }}</p>
+      <div v-for="change in preview.changes" :key="change.site" style="margin-bottom: 16px">
+        <b>{{ change.site }}</b>
+        <p v-for="delta in differences(change)" :key="delta.key">{{ delta.key }}: {{ delta.before }} → {{ delta.after }}</p>
+      </div>
+      <template #footer><n-space justify="end"><n-button @click="preview = null; load()">{{ t('common.cancel') }}</n-button><n-button type="primary" :loading="saving" @click="confirmPreview">{{ t('common.confirm') }}</n-button></n-space></template>
+    </n-card>
+  </n-modal>
+  <n-alert type="info" :show-icon="false" style="margin: 12px 0">{{ t('policy.observe_hint') }}</n-alert>
   <n-drawer :show="!!logSite" :width="1000" style="max-width: 100vw" @update:show="(v: boolean) => !v && (logSite = null)">
     <n-drawer-content :title="t('prot.log_title', { domain: logSite })" closable>
       <SecEvents v-if="logSite" :site="logSite" @task="(id: string, title: string) => (task = { id, title })" @changed="load" />

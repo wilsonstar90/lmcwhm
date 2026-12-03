@@ -52,3 +52,29 @@ func TestSubUsers(t *testing.T) {
 		t.Fatalf("disabled login: %v", err)
 	}
 }
+
+func TestLockedRequestsDoNotExtendLockWindow(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "p.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	sv := New(st)
+	ctx := context.Background()
+	if err := sv.CreateUser(ctx, "admin", "password123", true); err != nil {
+		t.Fatal(err)
+	}
+	for _, reason := range []string{"bad_credentials", "locked", "locked", "locked"} {
+		at := time.Now().Unix()
+		if reason == "bad_credentials" {
+			at -= 120
+		}
+		if _, err := st.DB.Exec(`INSERT INTO login_logs(username,ip,user_agent,success,reason,created_at) VALUES('admin','192.0.2.1','',0,?,?)`, reason, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _, err = sv.Login(ctx, LoginInput{Username: "admin", Password: "password123", IP: "192.0.2.1", MaxFails: 2, LockWindow: time.Minute, SessionTTL: time.Hour})
+	if err != nil {
+		t.Fatalf("expired failure extended by locked requests: %v", err)
+	}
+}

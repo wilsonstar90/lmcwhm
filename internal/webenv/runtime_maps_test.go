@@ -22,11 +22,11 @@ func TestSyncRuntimeMaps(t *testing.T) {
 	mapPath := filepath.Join(e.EdgeDir(), "maps", "prot_exact.map")
 	listPath := filepath.Join(e.EdgeDir(), "maps", "idc.lst")
 	before := map[string][]byte{
-		mapPath:  []byte("a.example ,on,\nb.example ,on,\n"),
+		mapPath:  []byte("a.example ,on,\nb.example ,on,\nkeep.example ,on,\n"),
 		listPath: []byte("192.0.2.1\n"),
 	}
 	after := map[string][]byte{
-		mapPath:  []byte("a.example ,on,idc,\nc.example ,on,\n"),
+		mapPath:  []byte("a.example ,on,idc,\nc.example ,on,\nkeep.example ,on,\n"),
 		listPath: []byte("192.0.2.2\n"),
 	}
 	attempted, err := e.syncRuntimeMaps(context.Background(), before, after)
@@ -34,11 +34,14 @@ func TestSyncRuntimeMaps(t *testing.T) {
 		t.Fatalf("runtime update: attempted=%v err=%v", attempted, err)
 	}
 	for _, want := range []string{
-		"set map " + mapPath + " a.example ,on,idc,",
-		"del map " + mapPath + " b.example",
-		"set map " + mapPath + " c.example ,on,",
-		"del acl " + listPath + " 192.0.2.1",
-		"add acl " + listPath + " 192.0.2.2",
+		"prepare map " + mapPath,
+		"add map @7 " + mapPath + " a.example ,on,idc,",
+		"add map @7 " + mapPath + " keep.example ,on,",
+		"commit map @7 " + mapPath,
+		"add map @7 " + mapPath + " c.example ,on,",
+		"prepare acl " + listPath,
+		"add acl @7 " + listPath + " 192.0.2.2",
+		"commit acl @7 " + listPath,
 	} {
 		if !got.Contains(want) {
 			t.Errorf("missing %q in %q", want, got.Snapshot())

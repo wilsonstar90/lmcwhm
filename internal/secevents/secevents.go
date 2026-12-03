@@ -62,7 +62,10 @@ func EdgeEvent(a logcenter.Access, domain string) (Event, bool) {
 	case strings.HasPrefix(reason, "rule-"):
 		e.Source, e.Rule = "rule", strings.TrimPrefix(reason, "rule-")
 	case reason == "cc":
-		e.Source, e.Rule, e.Action = "cc", "cc", "limited"
+		e.Source, e.Rule = "cc", "cc"
+		if e.Action == "blocked" {
+			e.Action = "limited"
+		}
 	case reason == "ip" || reason == "list":
 		e.Source, e.Rule = reason, reason
 	default:
@@ -96,6 +99,7 @@ type Service struct {
 	SiteOf func(ctx context.Context) func(host string) string
 	// Ban blocks an address for ttl (auto-ban); Exempt reports addresses
 	// never to ban (the allow list, the server's own, trusted ranges).
+	Decide func(ctx context.Context, site, ip string, ttl time.Duration, remark, source, scope, mode string) error
 	Ban    func(ctx context.Context, ip string, ttl time.Duration, remark, source string) error
 	Exempt func(ctx context.Context, ip string) bool
 	now    func() time.Time
@@ -131,9 +135,10 @@ func (sv *Service) Collect(ctx context.Context, logf func(string, ...any)) {
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
 	var evs []Event
+	var cursors []logCursor
 	if sv.Sites != nil {
 		for _, d := range sv.Sites(ctx) {
-			err := sv.read(ctx, filepath.Join(sv.LogDir, d+".log"), func(line string) {
+			err := sv.read(ctx, &cursors, filepath.Join(sv.LogDir, d+".log"), func(line string) {
 				if e, ok := EdgeEvent(logcenter.ParseAccess(line), d); ok && e.Time > 0 {
 					evs = append(evs, e)
 				}
@@ -148,7 +153,7 @@ func (sv *Service) Collect(ctx context.Context, logf func(string, ...any)) {
 		if sv.SiteOf != nil {
 			siteOf = sv.SiteOf(ctx)
 		}
-		err := sv.read(ctx, sv.WAFLog, func(line string) {
+		err := sv.read(ctx, &cursors, sv.WAFLog, func(line string) {
 			if w, ok := security.ParseEvent(line); ok && w.Time > 0 {
 				evs = append(evs, WAFEvent(w, siteOf))
 			}
@@ -157,17 +162,25 @@ func (sv *Service) Collect(ctx context.Context, logf func(string, ...any)) {
 			logf("block log", "file", sv.WAFLog, "err", err)
 		}
 	}
-	if len(evs) == 0 {
+	if len(cursors) == 0 {
 		return
 	}
-	if err := sv.store(ctx, evs); err != nil && logf != nil {
-		logf("block log", "err", err)
+	if err := sv.store(ctx, evs, cursors...); err != nil {
+		if logf != nil {
+			logf("block log", "err", err)
+		}
+		return
 	}
 	sv.autoBan(ctx, evs, logf)
 }
 
 // read calls fn with each complete line added to path since the last read.
-func (sv *Service) read(ctx context.Context, path string, fn func(string)) error {
+type logCursor struct {
+	path          string
+	inode, offset int64
+}
+
+func (sv *Service) read(ctx context.Context, cursors *[]logCursor, path string, fn func(string)) error {
 	f, err := os.Open(path)
 	if os.IsNotExist(err) {
 		return nil
@@ -216,23 +229,24 @@ func (sv *Service) read(ctx context.Context, path string, fn func(string)) error
 			fn(l)
 		}
 	}
-	_, err = sv.st.DB.ExecContext(ctx, `INSERT INTO sec_events_cursor(path, inode, offset) VALUES(?, ?, ?)
-		ON CONFLICT(path) DO UPDATE SET inode = excluded.inode, offset = excluded.offset`, path, inode, offset)
-	return err
+	*cursors = append(*cursors, logCursor{path, inode, offset})
+	return nil
 }
 
-func (sv *Service) store(ctx context.Context, evs []Event) error {
+func (sv *Service) store(ctx context.Context, evs []Event, cursors ...logCursor) error {
 	// Per-day cap: count what the newest day already holds.
 	var today int64
 	day := sv.now().Add(-24 * time.Hour).Unix()
-	sv.st.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM sec_events WHERE time > ?`, day).Scan(&today)
+	if err := sv.st.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM sec_events WHERE time > ?`, day).Scan(&today); err != nil {
+		return err
+	}
 	tx, err := sv.st.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	stmt, err := tx.PrepareContext(ctx, `INSERT INTO sec_events(time, ip, host, site, method, uri, ua, status, action, source, rule, message, severity, messages)
-		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	stmt, err := tx.PrepareContext(ctx, `INSERT INTO sec_events(time, ip, host, site, method, uri, ua, status, action, source, rule, message, severity, messages, ban_eligible)
+		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return err
 	}
@@ -247,10 +261,15 @@ func (sv *Service) store(ctx context.Context, evs []Event) error {
 			msgs = string(b)
 		}
 		if _, err := stmt.ExecContext(ctx, e.Time, e.IP, e.Host, e.Site, e.Method, clip(e.URI, 2000), clip(e.UA, 500), e.Status,
-			e.Action, e.Source, e.Rule, clip(e.Message, 500), e.Severity, msgs); err != nil {
+			e.Action, e.Source, e.Rule, clip(e.Message, 500), e.Severity, msgs, banEligible(e)); err != nil {
 			return err
 		}
 		today++
+	}
+	for _, c := range cursors {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO sec_events_cursor(path,inode,offset) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET inode=excluded.inode,offset=excluded.offset`, c.path, c.inode, c.offset); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

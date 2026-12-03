@@ -125,6 +125,7 @@ type Passthrough struct {
 }
 
 type Env struct {
+	SiteBans func() (map[string]string, error)
 	Home     string // /opt/lmcwhm
 	WWWRoot  string // /www/wwwroot
 	WWWLogs  string // /www/wwwlogs
@@ -548,6 +549,7 @@ func flag(b bool) string {
 }
 
 type edgeData struct {
+	Spiders     []SpiderGroup
 	Dir         string
 	IPv6        bool
 	ACMEPort    int
@@ -622,11 +624,34 @@ func (e *Env) edgeFiles(sites []Site, pass []Passthrough) (map[string][]byte, er
 	hostMaps("hsts", hsts, files)
 	hostMaps("grpc", grpc, files)
 	hostMaps("cache", cache, files)
+	securitySites := map[string]string{}
+	for _, site := range sites {
+		if !site.Passthrough {
+			for _, host := range site.Hosts() {
+				securitySites[strings.ToLower(host)] = site.Domain
+			}
+		}
+	}
+	hostMaps("security_site", securitySites, files)
+	bans := map[string]string{}
+	if e.SiteBans != nil {
+		var err error
+		bans, err = e.SiteBans()
+		if err != nil {
+			return nil, err
+		}
+	}
+	files["maps/site_bans.map"] = siteBanBody(bans)
 	c := e.cdn()
 	data.Tunnel = c.Tunnel
 	files["maps/cdn_cf.lst"], files["maps/cdn_custom.lst"] = cdnLists(c)
 	e.patternFiles(files)
 	data.Rules, data.Body = e.protectFiles(sites, files)
+	for _, g := range e.protection().Spiders {
+		if ValidCode(g.ID) {
+			data.Spiders = append(data.Spiders, g)
+		}
+	}
 	data.CDNGroups = e.cdnFiles(sites, files)
 	data.BlockStatus = BlockStatus(e.protection().BlockStatus)
 	if len(c.Ranges) > 0 {
@@ -665,6 +690,7 @@ func (e *Env) writeEdge(sites []Site, pass []Passthrough) error {
 }
 
 func (e *Env) nginxFiles(sites []Site) (map[string][]byte, error) {
+	protection := e.protection()
 	files := map[string][]byte{}
 	w := e.waf()
 	ep := e.errorPages()
@@ -733,7 +759,7 @@ func (e *Env) nginxFiles(sites []Site) (map[string][]byte, error) {
 			"Domain": s.Domain, "ServerNames": strings.Join(s.Hosts(), " "), "Root": s.Root,
 			// A gRPC site while gRPC is off cannot be proxied (proxy_pass has no grpc://).
 			"LogDir": e.WWWLogs, "NginxPort": NginxPort, "PHPUpstream": phpUpstream, "Stopped": s.Stopped || (IsGRPC(s.Upstream) && !g),
-			"Upstream": s.Upstream, "WAFOff": w.Enabled && s.WAFOff, "WAFExclude": wafExclusions(w.Enabled, s.WAFExclude),
+			"Observe": protection.Sites[s.Domain].Observe, "Upstream": s.Upstream, "WAFOff": w.Enabled && s.WAFOff, "WAFExclude": wafExclusions(w.Enabled, s.WAFExclude),
 			"Adv": s.Advanced, "ReqZone": zone("req", s.Domain), "ConnZone": zone("conn", s.Domain), "IPZone": zone("ip", s.Domain), "DenyUA": uaRegex(s.Advanced.DenyUA),
 			"Redirect": s.Redirect, "RedirectCode": redirectCode(s.RedirectCode), "RedirectPath": s.RedirectPath,
 			"BlockStatuses": BlockStatuses,
@@ -820,6 +846,9 @@ func (e *Env) ApplyAfterEnsure(ctx context.Context, sites []Site, pass []Passthr
 // apply validates both proxies before changing either one. Existing HAProxy
 // maps and ACLs can be updated through its runtime socket instead of workers.
 func (e *Env) apply(ctx context.Context, sites []Site, pass []Passthrough, afterEnsure bool) error {
+	// Prevent a failed render rollback from overwriting a newer runtime list/map.
+	listsMu.Lock()
+	defer listsMu.Unlock()
 	if !e.Installed(ctx) {
 		return errors.New("web.not_installed")
 	}

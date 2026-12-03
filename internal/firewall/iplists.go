@@ -32,9 +32,9 @@ func (sv *Service) ImportIPs(ctx context.Context, list string, ips []string, ttl
 			skipped++
 			continue
 		}
-		// A manual entry replaces an automatic one for the same address.
+		// A manual entry retains independent feed/automatic memberships.
 		if _, err := tx.ExecContext(ctx, `INSERT INTO fw_ips(ip, list, source, remark, expires_at, created_at) VALUES(?, ?, 'manual', ?, ?, ?)
-			ON CONFLICT(ip, list) DO UPDATE SET source='manual', remark=excluded.remark, expires_at=excluded.expires_at`,
+			ON CONFLICT(ip, list, source) DO UPDATE SET source='manual', remark=excluded.remark, expires_at=excluded.expires_at`,
 			norm, list, remark, exp, now.Unix()); err != nil {
 			return 0, 0, err
 		}
@@ -166,18 +166,27 @@ func (sv *Service) AutoIPs(ctx context.Context, f AutoFilter) (AutoPage, error) 
 	return out, nil
 }
 
-// KeepIP turns an automatic block into a permanent manual one (a list
-// refresh or CrowdSec no longer removes it). Trusted ranges cannot be kept:
+// KeepIP adds a permanent manual membership alongside the automatic source
+// (a list refresh or CrowdSec removal no longer removes the manual block). Trusted ranges cannot be kept:
 // as manual allow entries they would open every port.
 func (sv *Service) KeepIP(ctx context.Context, id int64) error {
-	var list string
-	if err := sv.st.DB.QueryRowContext(ctx, `SELECT list FROM fw_ips WHERE id = ?`, id).Scan(&list); err != nil {
+	var x IP
+	if err := sv.st.DB.QueryRowContext(ctx, `SELECT ip,list,remark FROM fw_ips WHERE id = ?`, id).Scan(&x.IP, &x.List, &x.Remark); err != nil {
 		return ErrNotFound
 	}
-	if list != "block" {
+	if x.List != "block" {
 		return ErrBadIP
 	}
-	if _, err := sv.st.DB.ExecContext(ctx, `UPDATE fw_ips SET source = 'manual', expires_at = 0 WHERE id = ?`, id); err != nil {
+	p, norm, err := NormIP(x.IP)
+	if err != nil {
+		return err
+	}
+	if err := sv.checkManual(ctx, p, norm, x.List); err != nil {
+		return err
+	}
+	// Keeping creates an independent manual membership; feeds retain provenance.
+	if _, err := sv.st.DB.ExecContext(ctx, `INSERT INTO fw_ips(ip,list,source,remark,expires_at,created_at)
+ VALUES(?,?,'manual',?,0,?) ON CONFLICT(ip,list,source) DO UPDATE SET expires_at=0`, norm, x.List, x.Remark, time.Now().Unix()); err != nil {
 		return err
 	}
 	if c, _ := sv.Config(ctx); c.Enabled && sv.Available() {

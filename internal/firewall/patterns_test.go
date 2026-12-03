@@ -70,8 +70,8 @@ func TestImportAndAutoIPs(t *testing.T) {
 	if err := sv.KeepIP(ctx, cs.Items[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	if after, _ := sv.AutoIPs(ctx, AutoFilter{Source: "crowdsec"}); after.Total != 0 {
-		t.Errorf("kept entry still automatic")
+	if after, _ := sv.AutoIPs(ctx, AutoFilter{Source: "crowdsec"}); after.Total != 1 {
+		t.Errorf("keeping lost automatic source provenance")
 	}
 	if n, _ := sv.ClearIPs(ctx, "block"); n != 3 {
 		t.Errorf("cleared %d (two imported + one kept)", n)

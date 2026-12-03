@@ -239,7 +239,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	token, sess, err := s.Auth.Login(r.Context(), auth.LoginInput{
 		Username: in.Username, Password: in.Password, TOTP: in.TOTP,
 		IP: s.clientIP(r), UserAgent: r.UserAgent(),
-		MaxFails: cfg.LoginMaxFails, LockWindow: time.Duration(cfg.LoginLockMins) * time.Minute,
+		Scope: cfg.LoginScope, IPMaxFails: cfg.LoginIPMaxFails, MaxFails: cfg.LoginMaxFails, LockWindow: time.Duration(cfg.LoginLockMins) * time.Minute,
 		SessionTTL: time.Duration(cfg.SessionTimeout) * time.Second,
 	})
 	switch {

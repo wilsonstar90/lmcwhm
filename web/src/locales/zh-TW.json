@@ -240,7 +240,8 @@
       "invalid_unauth_status": "未認證回應狀態無效",
       "bad_logo": "Logo 須為 PNG、SVG 或 WebP，最大 256 KB",
       "grpc_in_use": "仍有 {n} 個網域使用 gRPC，請先改回 HTTP 或刪除後再關閉",
-      "invalid_timezone": "時區無效：請從清單中選擇"
+      "invalid_timezone": "時區無效：請從清單中選擇",
+      "invalid_login_scope": "登入鎖定範圍或失敗次數上限無效。"
     },
     "ssl": {
       "invalid_pair": "憑證與私鑰不相符或格式錯誤"
@@ -392,7 +393,7 @@
       "no_nft": "未安裝 nftables",
       "invalid_rule": "規則無效：請檢查動作、協定、埠與來源",
       "invalid_ip": "IP 或 CIDR 無效",
-      "invalid_policy": "原則無效",
+      "invalid_policy": "規則範圍、IP 或到期時間無效。",
       "not_found": "找不到",
       "self_block": "這會封鎖您自己的位址",
       "nothing_to_confirm": "沒有等待確認的變更",
@@ -539,7 +540,8 @@
       "invalid_rule": "規則無效：需有名稱與至少一個條件，每個條件需有值，正則需正確",
       "invalid_settings": "設定無效",
       "not_found": "找不到規則",
-      "builtin": "內建規則不可刪除，可關閉或還原"
+      "builtin": "內建規則不可刪除，可關閉或還原",
+      "changed": "網站設定已由其他操作更新，請重新預覽。"
     },
     "errpages": {
       "invalid_page": "頁面無效：需有名稱與內容（最多 256 KB）",
@@ -3931,5 +3933,49 @@
     "permanent": "永久",
     "overridden": "未生效",
     "more_tags": "另外 {n} 個 IP 標籤"
+  },
+  "policy": {
+    "scope": "作用範圍",
+    "site": "只限該網站",
+    "global": "整部伺服器",
+    "mode": "模式",
+    "observe": "觀察",
+    "enforce": "正式封鎖",
+    "site_policy": "網站設定",
+    "defaults": "所有網站預設",
+    "inherit": "使用預設",
+    "site_enabled": "此網站啟用",
+    "autoban_hint": "觀察模式只記錄符合門檻嘅決策，唔會新增封鎖。主開關控制所有網站；停用唔會撤銷既有封鎖。",
+    "status": "規則套用狀態",
+    "exemptions": "按範圍豁免 IP",
+    "decisions": "自動封鎖決策",
+    "reason": "原因／備註",
+    "expires": "到期時間",
+    "permanent": "永久",
+    "ttl": "分鐘（0 = 永久）",
+    "autoban": "豁免自動封鎖",
+    "web": "豁免 HTTP 防護",
+    "waf": "豁免 WAF",
+    "kernel": "伺服器／Docker 防火牆",
+    "edge": "HTTP IP 名單及豁免",
+    "cloud": "雲端防火牆",
+    "unknown": "未核對",
+    "pending": "等候套用",
+    "applied": "已確認接收",
+    "error": "套用失敗",
+    "inactive": "未啟用",
+    "status_hint": "已套用／目標版本。確認接收代表本機執行環境已接受更新，或雲端讀回嘅規則一致；唔代表已完成實際流量測試。網站重新載入另有工作結果。",
+    "exemption_hint": "豁免唔會開放網絡端口。自動封鎖、HTTP 檢查及 WAF 各自設定。舊版白名單遷移後會列喺呢度，同網絡白名單分開管理。 自動封鎖豁免只阻止新增封鎖，既有決策需另外移除。",
+    "decisions_hint": "每個 IP、範圍及模式嘅最新決策；到期記錄保留 30 日。觀察唔會封鎖，正式封鎖記錄目標規則。移除只會撤銷該自動來源，其他黑名單仍然有效。",
+    "remove_hint": "移除此項目？其他來源及範圍嘅規則會保留。",
+    "preview": "檢視網站防護變更",
+    "preview_hint": "此處只比較設定。套用後會建立工作，驗證並重新載入設定。觀察模式仍保留既有 IP 封鎖。",
+    "observe_hint": "觀察模式會記錄該網站 HTTP 防護命中，並將 WAF 設為 DetectionOnly；明確 IP 封鎖及既有自動封鎖仍然有效。正式封鎖保留你選擇嘅回應狀態及自訂頁面。",
+    "rollback": "還原上次設定",
+    "rollback_hint": "還原上次儲存所改動嘅網站防護設定，並重新載入 Web 環境？",
+    "login_scope": "登入鎖定範圍",
+    "login_account_ip": "帳戶 + IP，另設 IP 總上限",
+    "login_ip": "同 IP 共用（舊版）",
+    "login_total": "同 IP 所有帳戶嘅失敗上限"
   }
 }

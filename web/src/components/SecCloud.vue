@@ -120,6 +120,7 @@ const zoneCols: DataTableColumns<Zone> = [
       <n-button size="small" type="primary" :loading="syncing" :disabled="!fw?.cf_sync && !fw?.linode_sync && !fw?.linode_ports" @click="sync">{{ t('fw.sync_now') }}</n-button>
     </template>
     <template v-if="report">
+      <n-tag :type="report.verified ? 'success' : 'warning'" size="small">{{ t(report.verified ? 'policy.applied' : 'policy.unknown') }}</n-tag>
       <div class="hint" style="margin-top: 0">{{ t('fw.last_sync', { at: datetime(report.at, locale) }) }}</div>
       <div v-if="report.linode" class="line">Linode: {{ report.linode }}</div>
       <div v-for="l in report.cloudflare ?? []" :key="l" class="line">Cloudflare · {{ l }}</div>

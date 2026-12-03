@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SecPolicy from './SecPolicy.vue'
 // 黑白名單 (as aaPanel's WAF): IP, User-Agent and URL white / black lists,
 // only what was added by hand. Automatic entries are under 雲端黑白名單.
 import { computed, onMounted, ref } from 'vue'
@@ -34,6 +35,7 @@ onMounted(async () => {
       <SecListTab :kind="x.kind" :list="x.list" @changed="emit('changed')" />
     </n-tab-pane>
   </n-tabs>
+  <SecPolicy section="exemptions" />
 </template>
 
 <style scoped>

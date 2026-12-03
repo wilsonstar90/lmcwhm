@@ -16,6 +16,7 @@ import (
 
 // SiteProtect are one website's protection switches.
 type SiteProtect struct {
+	Observe    bool `json:"observe"`
 	On         bool `json:"on"`
 	FakeSpider bool `json:"fake_spider"` // crawler User-Agent from outside its trusted ranges
 	// CDN: the site is reached through a CDN (any); the visitor's address is
@@ -85,7 +86,13 @@ func (p SiteProtect) Headers() []string {
 }
 
 // Protection is everything the edge needs; Sites is keyed by site domain.
+type SpiderGroup struct {
+	ID         string
+	UA, Ranges []string
+}
+
 type Protection struct {
+	Spiders   []SpiderGroup
 	Sites     map[string]SiteProtect
 	Default   SiteProtect // sites not in Sites
 	SpiderUA  []string    // User-Agent tokens of crawlers with a trusted list
@@ -228,6 +235,9 @@ func (e *Env) protectFiles(sites []Site, files map[string][]byte) (rules []ruleD
 				}
 			}
 		}
+		if sp.Observe && !s.Passthrough {
+			flags += "observe,"
+		}
 		for _, h := range s.Hosts() {
 			h = strings.ToLower(h)
 			prot[h] = flags
@@ -239,6 +249,18 @@ func (e *Env) protectFiles(sites []Site, files map[string][]byte) (rules []ruleD
 	hostMaps("prot", prot, files)
 	hostMaps("cc", cc, files)
 	files["maps/spider_ua.lst"] = lines(p.SpiderUA)
+	for _, g := range p.Spiders {
+		if !ValidCode(g.ID) {
+			continue
+		}
+		files["maps/spider-"+g.ID+"-ua.lst"] = lines(g.UA)
+		files["maps/spider-"+g.ID+"-ip.lst"] = rangeList(g.Ranges)
+		known := []string{}
+		if len(g.Ranges) > 0 {
+			known = []string{"0.0.0.0/0", "::/0"}
+		}
+		files["maps/spider-"+g.ID+"-known.lst"] = rangeList(known)
+	}
 	files["maps/crawler_ua.lst"] = lines(p.CrawlerUA)
 	files["maps/idc.lst"] = rangeList(p.IDC)
 

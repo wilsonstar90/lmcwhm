@@ -260,6 +260,12 @@ const unauthOptions = [404, 403, 401, 400, 408, 416, 444].map((c) => ({ label: t
               <n-input v-model:value="form.basic_auth_password" type="password" show-password-on="click" />
             </n-form-item>
             <n-space>
+              <n-form-item :label="t('policy.login_scope')">
+                <n-select v-model:value="form.login_scope" :options="['account_ip', 'ip'].map(value => ({ value, label: t(`policy.login_${value}`) }))" style="width: 280px" />
+              </n-form-item>
+              <n-form-item v-if="form.login_scope === 'account_ip'" :label="t('policy.login_total')">
+                <n-input-number v-model:value="form.login_ip_max_fails" :min="form.login_max_fails" :max="10000" style="width: 140px" />
+              </n-form-item>
               <n-form-item :label="t('settings.login_max_fails')">
                 <n-input-number v-model:value="form.login_max_fails" :min="1" style="width: 140px" />
               </n-form-item>

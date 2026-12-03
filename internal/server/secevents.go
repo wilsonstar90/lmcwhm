@@ -41,7 +41,7 @@ func (s *Server) handleSecEvents(w http.ResponseWriter, r *http.Request) {
 	from, to := s.dayRange(r)
 	f := secevents.Filter{From: from, To: to, Site: q.Get("site"), Source: q.Get("source"), Action: q.Get("action"),
 		IP: strings.TrimSpace(q.Get("ip")), Q: q.Get("q"), Limit: intParam(r, "limit", 100, 1000), Offset: intParam(r, "offset", 0, 1<<30)}
-	s.Events.Collect(r.Context(), nil) // what the logs gained in the last seconds
+	// Collection and automatic enforcement run in the background, never on GET.
 	p, err := s.Events.Query(r.Context(), f)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
@@ -80,6 +80,13 @@ func (s *Server) handlePutAutoBan(w http.ResponseWriter, r *http.Request) {
 	if err := decode(r, &in); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
+	}
+	for domain := range in.Sites {
+		var n int
+		if err := s.Store.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM sites WHERE domain=? AND passthrough=0`, domain).Scan(&n); err != nil || n != 1 {
+			writeErr(w, 400, secevents.ErrBadAutoBan)
+			return
+		}
 	}
 	a, err := s.Events.SaveAutoBan(r.Context(), in)
 	if err != nil {

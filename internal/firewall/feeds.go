@@ -158,8 +158,8 @@ func (sv *Service) Feeds(ctx context.Context) FeedConfig {
 		feedMu.Unlock()
 	}
 	now := time.Now().Unix()
-	sv.st.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM fw_ips WHERE list = 'block' AND source LIKE 'feed:%' AND expires_at > ?`, now).Scan(&c.Blocking)
-	sv.st.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM fw_ips WHERE list = 'trust' AND source LIKE 'feed:%' AND expires_at > ?`, now).Scan(&c.Trusted)
+	sv.st.DB.QueryRowContext(ctx, `SELECT COUNT(DISTINCT ip) FROM fw_ips WHERE list = 'block' AND source LIKE 'feed:%' AND expires_at > ?`, now).Scan(&c.Blocking)
+	sv.st.DB.QueryRowContext(ctx, `SELECT COUNT(DISTINCT ip) FROM fw_ips WHERE list = 'trust' AND source LIKE 'feed:%' AND expires_at > ?`, now).Scan(&c.Trusted)
 	return c
 }
 
@@ -492,7 +492,7 @@ func (sv *Service) replaceFeed(ctx context.Context, list, source, remark string,
 		return err
 	}
 	stmt, err := tx.PrepareContext(ctx, `INSERT INTO fw_ips(ip, list, source, remark, expires_at, created_at) VALUES(?, ?, ?, ?, ?, ?)
-		ON CONFLICT(ip, list) DO NOTHING`)
+		ON CONFLICT(ip, list, source) DO NOTHING`)
 	if err != nil {
 		return err
 	}

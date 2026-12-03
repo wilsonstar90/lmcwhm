@@ -112,6 +112,23 @@ func (s *Server) addMCPNetworkTools(m *mcp.Server) {
 				return nil, err
 			}
 			out := map[string]any{"ip": ips[0], "policy": policy[ips[0]], "geoip_available": s.GeoIP != nil, "events_available": s.Events != nil, "event_offset": a.Offset, "event_limit": clampInt(a.Limit, 100, 1000)}
+			exemptions, err := s.Firewall.Exemptions(ctx)
+			if err != nil {
+				return nil, err
+			}
+			matches := []firewall.Exemption{}
+			addr := netip.MustParseAddr(ips[0])
+			for _, x := range exemptions {
+				p, _, err := firewall.NormIP(x.IP)
+				if err == nil && p.Contains(addr) {
+					matches = append(matches, x)
+				}
+			}
+			decisions, total, err := s.Firewall.DecisionPage(ctx, 50, a.Offset, ips[0])
+			if err != nil {
+				return nil, err
+			}
+			out["exemptions"], out["auto_decisions"], out["decision_total"], out["decision_limit"], out["apply"] = matches, decisions, total, 50, s.Firewall.ApplyStates()
 			if s.GeoIP != nil {
 				out["geo"] = s.GeoIP.Lookup(ips[0])
 				out["geoip_database"] = s.GeoIP.Status()
