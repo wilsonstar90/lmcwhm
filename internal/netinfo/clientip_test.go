@@ -2,6 +2,7 @@ package netinfo
 
 import (
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -97,5 +98,19 @@ func TestTunnelRequiresVisitorExceptHeaderlessLocal(t *testing.T) {
 	r.Header.Set("CF-Connecting-IP", "203.0.113.4")
 	if a := ResolveRequest(r, cfg); !a.Known || a.Client != "203.0.113.4" {
 		t.Fatal(a)
+	}
+}
+
+func TestProxyHopBound(t *testing.T) {
+	r := httptest.NewRequest("GET", "/", nil)
+	r.RemoteAddr = "192.0.2.1:1234"
+	cfg := ProxyConfig{Ranges: []string{"192.0.2.0/24"}, Headers: []string{"X-Forwarded-For"}}
+	r.Header.Set("X-Forwarded-For", "203.0.113.8"+strings.Repeat(", 192.0.2.2", MaxProxyHops-1))
+	if a := ResolveRequest(r, cfg); !a.Known || a.Client != "203.0.113.8" {
+		t.Fatal(a)
+	}
+	r.Header.Set("X-Forwarded-For", r.Header.Get("X-Forwarded-For")+", 192.0.2.2")
+	if a := ResolveRequest(r, cfg); a.Known {
+		t.Fatal("overlong chain accepted", a)
 	}
 }

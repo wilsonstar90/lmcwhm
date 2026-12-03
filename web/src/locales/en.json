@@ -2882,7 +2882,7 @@
       "idc_off": "No IDC off"
     },
     "note_order": "One manual IP list applies to panel/API/MCP, managed websites/WAF, host networking and enabled cloud targets. Manual IP allow wins over every IP block; manual UA allow also wins for HTTP, without bypassing authentication. Only managed HTTP entry ports defer IP checks to the application; arbitrary forwarded services do not.",
-    "note_cdn": "Only configured trusted proxies may supply visitor headers. X-Forwarded-For is walked from right to left through trusted proxies (maximum 16 hops); the first untrusted hop is the visitor. VPN/NAT exits remain the observable IP. MCP internal calls show the authenticated caller, not a new socket.",
+    "note_cdn": "Only configured trusted proxies may supply visitor headers. X-Forwarded-For is walked from right to left through trusted proxies (maximum 10 hops); the first untrusted hop is the visitor. VPN/NAT exits remain the observable IP. MCP internal calls show the authenticated caller, not a new socket.",
     "note_count": "Blocked counts come from the site logs (403 / 429), updated every hour.",
     "crawlers_hint": "One User-Agent fragment per line (refused when contained, any case).",
     "idc_hint": "One AS number and name per line, e.g. 16509 Amazon AWS. {n} ranges now.",
@@ -3958,7 +3958,7 @@
     "visitor": "Resolved visitor IP",
     "address_source": "Resolution source",
     "unknown": "Unconfirmed visitor address",
-    "address_hint": "Only configured trusted proxies may supply visitor headers. X-Forwarded-For is walked from right to left through trusted proxies (maximum 16 hops); the first untrusted hop is the visitor. VPN/NAT exits remain the observable IP. MCP internal calls show the authenticated caller, not a new socket.",
+    "address_hint": "Only configured trusted proxies may supply visitor headers. X-Forwarded-For is walked from right to left through trusted proxies (maximum 10 hops); the first untrusted hop is the visitor. VPN/NAT exits remain the observable IP. MCP internal calls show the authenticated caller, not a new socket.",
     "migrate": "Preview safer legacy settings",
     "migrate_hint": "Only selected settings will change after confirmation. Existing thresholds, site overrides and enabled switches stay intact. Existing bans are not removed. Stale previews are rejected.",
     "login_change": "Login lock scope: {current} → account + IP",

@@ -15,6 +15,9 @@ var CloudflareRanges = []string{
 	"2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32",
 }
 
+// MaxProxyHops matches HAProxy's default MAX_HDR_HISTORY for negative header occurrences.
+const MaxProxyHops = 10
+
 // ProxyConfig controls which immediate peers may supply visitor headers.
 type ProxyConfig struct {
 	CloudflareTunnel bool
@@ -96,7 +99,7 @@ func ResolveRequest(r *http.Request, cfg ProxyConfig) RequestAddress {
 			if strings.EqualFold(header, "X-Forwarded-For") {
 				fields := strings.Split(value, ",")
 				value = ""
-				if len(fields) > 16 {
+				if len(fields) > MaxProxyHops {
 					continue
 				}
 				for i := len(fields) - 1; i >= 0; i-- {
