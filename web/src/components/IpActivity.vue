@@ -17,26 +17,31 @@ interface Activity {
 }
 interface Response { activity: Activity; events: SecEvent[] }
 
-const props = defineProps<{ ip: string; endpoint: string }>()
+const props = defineProps<{ ip: string; endpoint: string; domain?: string }>()
 const { statuses: ipStatuses, loading: ipStatusLoading, enabled: showIPStatus } = useIPStatuses(() => [props.ip])
 const { t, te, locale } = useI18n()
 const loading = ref(false)
 const data = ref<Response | null>(null)
 const error = ref('')
+let requestID = 0
 
 async function load() {
+  const request = ++requestID
+  data.value = null
   if (!props.ip) return
   loading.value = true
   error.value = ''
   try {
-    data.value = await get<Response>(`${props.endpoint}?ip=${encodeURIComponent(props.ip)}`)
+    const domain = props.domain ? `&domain=${encodeURIComponent(props.domain)}` : ''
+    const result = await get<Response>(`${props.endpoint}?ip=${encodeURIComponent(props.ip)}${domain}`)
+    if (request === requestID) data.value = result
   } catch (e) {
-    error.value = e instanceof ApiError ? e.text : String(e)
+    if (request === requestID) error.value = e instanceof ApiError ? e.text : String(e)
   } finally {
-    loading.value = false
+    if (request === requestID) loading.value = false
   }
 }
-watch(() => props.ip, load, { immediate: true })
+watch(() => [props.ip, props.endpoint, props.domain], load, { immediate: true })
 
 function reason(source: string, rule = '') {
   const key = 'evt.sources.' + source

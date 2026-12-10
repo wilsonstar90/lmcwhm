@@ -231,17 +231,22 @@ func (s *Server) handleSiteMonitorPath(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSiteMonitorIP(w http.ResponseWriter, r *http.Request) {
+	domain, err := s.monitorDomain(r)
+	if err != nil {
+		writeErr(w, http.StatusForbidden, err)
+		return
+	}
 	ip := strings.TrimSpace(r.URL.Query().Get("ip"))
 	if _, err := netip.ParseAddr(ip); err != nil {
 		writeErr(w, http.StatusBadRequest, errors.New("monitor.invalid_ip"))
 		return
 	}
 	s.freshStats(r.Context())
-	activity := s.Stats.IPActivity(r.Context(), ip, s.monitorAllowedDomains(r))
+	activity := s.Stats.IPActivityForDomain(r.Context(), ip, domain, s.monitorAllowedDomains(r))
 	events := []secevents.Event{}
 	if s.Events != nil {
 		s.Events.Collect(r.Context(), nil)
-		page, err := s.Events.Query(r.Context(), secevents.Filter{From: time.Now().AddDate(0, 0, -30).Unix(), IP: ip, Limit: 50})
+		page, err := s.Events.Query(r.Context(), secevents.Filter{From: time.Now().AddDate(0, 0, -30).Unix(), Site: domain, IP: ip, Limit: 50})
 		if err == nil {
 			events = page.Items
 		}
@@ -249,17 +254,13 @@ func (s *Server) handleSiteMonitorIP(w http.ResponseWriter, r *http.Request) {
 	if list, err := s.monitorSites(r); err == nil {
 		u := sessionFrom(r).User
 		if len(u.Sites) > 0 {
-			hosts := map[string]bool{}
 			domains := map[string]bool{}
 			for _, st := range list {
 				domains[st.Domain] = true
-				for _, h := range st.Hosts() {
-					hosts[strings.ToLower(h)] = true
-				}
 			}
 			requests := activity.Requests[:0]
 			for _, item := range activity.Requests {
-				if hosts[strings.ToLower(strings.Split(item.Host, ":")[0])] {
+				if domains[item.Site] {
 					requests = append(requests, item)
 				}
 			}
@@ -271,14 +272,6 @@ func (s *Server) handleSiteMonitorIP(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			events = filtered
-			activity.Summary = sitestats.MonitorTop{Key: ip}
-			for _, item := range requests {
-				activity.Summary.Hits++
-				activity.Summary.Bytes += item.Bytes
-				if item.Status >= 400 {
-					activity.Summary.Errors++
-				}
-			}
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"activity": activity, "events": events})

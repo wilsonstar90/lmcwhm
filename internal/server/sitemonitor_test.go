@@ -1,12 +1,86 @@
 package server
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/wilsonstar90/lmcwhm/internal/auth"
+	"github.com/wilsonstar90/lmcwhm/internal/secevents"
+	"github.com/wilsonstar90/lmcwhm/internal/site"
 	"github.com/wilsonstar90/lmcwhm/internal/sitestats"
 )
+
+func TestSiteMonitorIPSelectedDomain(t *testing.T) {
+	e := newEnv(t, nil)
+	ctx := context.Background()
+	dir := t.TempDir()
+	e.srv.Stats = sitestats.New(e.srv.Store, dir, time.UTC)
+	e.srv.Stats.Sites = func(context.Context) []string { return []string{"a.test", "b.test"} }
+	e.srv.Sites = site.NewService(e.srv.Store, nil, nil, nil, nil)
+	e.srv.Events = secevents.New(e.srv.Store, dir, "")
+	for i, domain := range []string{"a.test", "b.test"} {
+		_, err := e.srv.Store.DB.Exec(`INSERT INTO sites(id, domain, type, root, created_at, updated_at) VALUES(?,?,'static','/synthetic',0,0)`, i+1, domain)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := fmt.Sprintf("203.0.113.1 - - [%s] \"GET /%s HTTP/2\" 200 100 \"-\" \"Mozilla\" \"www.%s\"\n", time.Now().Format("02/Jan/2006:15:04:05 -0700"), domain, domain)
+		if err := os.WriteFile(filepath.Join(dir, domain+".log"), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.srv.Stats.Ingest(ctx, domain); err != nil {
+			t.Fatal(err)
+		}
+		_, err = e.srv.Store.DB.Exec(`INSERT INTO sec_events(time,ip,site,action,source) VALUES(?,'203.0.113.1',?,'blocked','waf')`, time.Now().Unix(), domain)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		name, domain string
+		user         auth.User
+		status, hits int
+	}{
+		{"selected", "a.test", auth.User{IsAdmin: true}, 200, 1},
+		{"all", "", auth.User{IsAdmin: true}, 200, 2},
+		{"restricted", "", auth.User{Sites: []int64{1}}, 200, 1},
+		{"forbidden", "b.test", auth.User{Sites: []int64{1}}, 403, 0},
+		{"unknown", "unknown.test", auth.User{IsAdmin: true}, 403, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest("GET", "/sitemonitor/ip?ip=203.0.113.1&domain="+tc.domain, nil)
+			r = r.WithContext(context.WithValue(r.Context(), sessionKey, auth.Session{User: tc.user}))
+			w := httptest.NewRecorder()
+			e.srv.handleSiteMonitorIP(w, r)
+			if w.Code != tc.status {
+				t.Fatalf("status %d: %s", w.Code, w.Body.String())
+			}
+			if tc.status != 200 {
+				return
+			}
+			var out struct {
+				Activity sitestats.IPActivity `json:"activity"`
+				Events   []secevents.Event    `json:"events"`
+			}
+			if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+				t.Fatal(err)
+			}
+			if int(out.Activity.Summary.Hits) != tc.hits || len(out.Activity.Requests) != tc.hits || len(out.Events) != tc.hits {
+				t.Fatalf("scope mismatch: %+v", out)
+			}
+			for _, event := range out.Events {
+				if tc.domain != "" && event.Site != tc.domain {
+					t.Fatalf("event outside site: %+v", event)
+				}
+			}
+		})
+	}
+}
 
 func TestSiteMonitorRange(t *testing.T) {
 	loc := time.FixedZone("HKT", 8*60*60)

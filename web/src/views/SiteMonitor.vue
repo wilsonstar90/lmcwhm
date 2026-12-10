@@ -62,6 +62,10 @@ const pathLoading = ref(false)
 const pathError = ref('')
 const { statuses: ipStatuses, loading: ipStatusLoading, enabled: showIPStatus } = useIPStatuses(() => [...(rep.value?.top.ip ?? []).map(item => item.key), ...(rep.value?.bots ?? []).map(item => item.ip), ...recent.value.map(item => item.ip), ...(selectedPath.value ? pathDetail.value?.requests ?? [] : []).map(item => item.ip)])
 let timer: number | undefined
+let reportRequest = 0
+let liveRequest = 0
+let pathRequest = 0
+let liveDomain = domain.value
 const num = (n: number) => n.toLocaleString(locale.value)
 const ms = (n: number) => n > 0 ? durationMs(n) : '—'
 const fail = (e: unknown) => { error.value = e instanceof ApiError ? e.text : String(e) }
@@ -97,6 +101,19 @@ const cards = computed(() => {
 })
 
 async function load() {
+  const request = ++reportRequest
+  const site = domain.value
+  const selectedDays = days.value
+  rep.value = null
+  recent.value = []
+  selectedIP.value = ''
+  selectedPath.value = ''
+  pathDetail.value = null
+  activity.value = null
+  ++pathRequest
+  if (liveDomain !== site) live.value = null
+  liveDomain = site
+  void poll()
   loading.value = true
   error.value = ''
   try {
@@ -104,22 +121,23 @@ async function load() {
     const from = range ? dateStamp(range[0]) : ''
     const to = range ? dateStamp(range[1]) : ''
     const query = range
-      ? `domain=${encodeURIComponent(domain.value)}&from=${from}&to=${to}`
-      : `domain=${encodeURIComponent(domain.value)}&days=${days.value}`
+      ? `domain=${encodeURIComponent(site)}&from=${from}&to=${to}`
+      : `domain=${encodeURIComponent(site)}&days=${selectedDays}`
     const [r, logs] = await Promise.all([
       get<Report>(`/sitemonitor?${query}`),
-      get<{ items: Access[] }>(`/sitemonitor/logs?domain=${encodeURIComponent(domain.value)}`),
+      get<{ items: Access[] }>(`/sitemonitor/logs?domain=${encodeURIComponent(site)}`),
     ])
+    if (request !== reportRequest || site !== domain.value) return
     rep.value = r
     recent.value = logs.items
     router.replace({ query: {
-      ...(domain.value ? { domain: domain.value } : {}),
-      ...(range ? { from, to } : days.value !== 1 ? { days: String(days.value) } : {}),
+      ...(site ? { domain: site } : {}),
+      ...(range ? { from, to } : selectedDays !== 1 ? { days: String(selectedDays) } : {}),
     } }).catch(() => {})
   } catch (e) {
-    fail(e)
+    if (request === reportRequest) fail(e)
   } finally {
-    loading.value = false
+    if (request === reportRequest) loading.value = false
   }
 }
 function selectPeriod(value: string | number) {
@@ -146,6 +164,8 @@ function selectRange(value: [number, number] | null) {
   void load()
 }
 async function openPath(path: string) {
+  const request = ++pathRequest
+  const site = domain.value
   selectedPath.value = path
   pathDetail.value = null
   pathError.value = ''
@@ -153,11 +173,12 @@ async function openPath(path: string) {
   try {
     const range = dateRange.value
     const period = range ? `from=${dateStamp(range[0])}&to=${dateStamp(range[1])}` : `days=${days.value}`
-    pathDetail.value = await get<PathDetail>(`/sitemonitor/path?domain=${encodeURIComponent(domain.value)}&path=${encodeURIComponent(path)}&${period}`)
+    const detail = await get<PathDetail>(`/sitemonitor/path?domain=${encodeURIComponent(site)}&path=${encodeURIComponent(path)}&${period}`)
+    if (request === pathRequest && site === domain.value && selectedPath.value === path) pathDetail.value = detail
   } catch (e) {
-    pathError.value = e instanceof ApiError ? e.text : String(e)
+    if (request === pathRequest) pathError.value = e instanceof ApiError ? e.text : String(e)
   } finally {
-    pathLoading.value = false
+    if (request === pathRequest) pathLoading.value = false
   }
 }
 function openPathIP(ip: string) {
@@ -176,8 +197,11 @@ function openActivityIP(ip: string) {
   selectedIP.value = ip
 }
 async function poll() {
+  const request = ++liveRequest
+  const site = domain.value
   try {
-    live.value = await get<Live>(`/sitemonitor/live?domain=${encodeURIComponent(domain.value)}`)
+    const sample = await get<Live>(`/sitemonitor/live?domain=${encodeURIComponent(site)}`)
+    if (request === liveRequest && site === domain.value) live.value = sample
   } catch {
     /* keep the last live sample */
   }
@@ -190,10 +214,14 @@ onMounted(async () => {
     fail(e)
   }
   await load()
-  await poll()
   timer = window.setInterval(poll, 5000)
 })
-onUnmounted(() => clearInterval(timer))
+onUnmounted(() => {
+  clearInterval(timer)
+  ++reportRequest
+  ++liveRequest
+  ++pathRequest
+})
 
 const urlCols = computed<DataTableColumns<Top>>(() => [
   { title: () => t('stats.url'), key: 'key', minWidth: 220, ellipsis: { tooltip: true } },
@@ -345,7 +373,7 @@ const botRowClick = (x: Bot) => { selectedIP.value = x.ip }
     />
   </DetailDrawer>
   <DetailDrawer :show="!!selectedIP" :title="selectedIP" :rows="ipRows" :width="760" @close="selectedIP = ''">
-    <IpActivity v-if="selectedIP" :ip="selectedIP" endpoint="/sitemonitor/ip" />
+    <IpActivity v-if="selectedIP" :ip="selectedIP" endpoint="/sitemonitor/ip" :domain="domain" />
   </DetailDrawer>
 </template>
 
