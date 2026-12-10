@@ -28,6 +28,7 @@ import (
 	"github.com/wilsonstar90/lmcwhm/internal/backup"
 	"github.com/wilsonstar90/lmcwhm/internal/config"
 	"github.com/wilsonstar90/lmcwhm/internal/cron"
+	"github.com/wilsonstar90/lmcwhm/internal/customrules"
 	"github.com/wilsonstar90/lmcwhm/internal/database"
 	"github.com/wilsonstar90/lmcwhm/internal/dockermgr"
 	"github.com/wilsonstar90/lmcwhm/internal/errpages"
@@ -201,6 +202,8 @@ func serveCmd() *cobra.Command {
 			prot := protect.New(a.st, geo, fw)
 			prot.Paranoia = func() int { return waf.Settings().Paranoia }
 			errp := errpages.New(a.st)
+			crules := customrules.New(a.st, fw, geo)
+			env.CustomRules = func() (webenv.HTTPRulePolicy, error) { return crules.Policy(ctx) }
 			env.ErrorPages = func() webenv.ErrorPages { return errp.Edge(ctx) }
 			env.Protection = func() webenv.Protection { return prot.Edge(ctx) }
 			env.SiteBans = func() (map[string]string, error) { return fw.SiteBanMap(ctx) }
@@ -227,6 +230,9 @@ func serveCmd() *cobra.Command {
 						err = env.SetSiteBans(ctx, bans)
 					}
 				}
+				if err == nil {
+					err = env.SetCustomRuleLists(ctx)
+				}
 				if crowdsec != nil {
 					crowdsec.SetWhitelist(ctx, fw.AllowPrefixes(ctx))
 				}
@@ -245,6 +251,11 @@ func serveCmd() *cobra.Command {
 						}
 					})
 					edgeRetryMu.Unlock()
+				}
+			}
+			geo.OnUpdate = func() {
+				if fw.OnListsChanged != nil {
+					fw.OnListsChanged()
 				}
 			}
 			// Database ports published for remote access: only the sources
@@ -472,7 +483,7 @@ func serveCmd() *cobra.Command {
 				WebFS: web.FS(), Log: log, Sites: sites, Web: webCfg, Tasks: tm,
 				Apps: apps, DBs: dbs, Docker: dockermgr.New(tm, a.paths.Home),
 				Files: filesFS(a.paths.Home), Term: terminal.New(),
-				Store: a.st, Readiness: readiness, Monitor: mon, Cron: jobs, GeoIP: geo, Firewall: fw, Protect: prot, ErrPages: errp, WAF: waf, CrowdSec: crowdsec, Backup: bk,
+				Store: a.st, Readiness: readiness, Monitor: mon, Cron: jobs, GeoIP: geo, Firewall: fw, CustomRules: crules, Protect: prot, ErrPages: errp, WAF: waf, CrowdSec: crowdsec, Backup: bk,
 				Tokens: tokens, AI: ai.New(a.st, box, nil),
 				Alerts: alerts, Push: appPush, Probes: probes, Stats: stats, Events: events, Procs: procs, WP: wordpress.New(sites, dbs, env, tm, apps), FTP: ftpSvc,
 				Toolbox: tb, SecScan: secscan.New(a.st), Malware: malware.New(a.st, env.WWWRoot, a.paths.Home), Tamper: tp,

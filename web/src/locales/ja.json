@@ -566,6 +566,15 @@
     "policy": {
       "invalid_migration": "最新のプレビューから少なくとも1項目を選択してください。",
       "settings_not_saved": "通常の設定を保存してから、移行を再プレビューしてください。"
+    },
+    "customrules": {
+      "invalid_rule": "Invalid rule, expression, status or response settings.",
+      "invalid_reference": "A referenced website, page or IP list does not exist or is unsupported.",
+      "changed": "Rules changed since the preview. Reload and review again.",
+      "version_required": "Reload and preview before saving.",
+      "apply_failed": "Apply failed. If no concurrent edit replaced it, the configuration was restored and a recovery apply was queued. Check tasks and reload.",
+      "preview_required": "Preview the current draft before saving and applying.",
+      "invalid_literal": "Invalid literal or escape. Check the selected value syntax, quotes and raw-string delimiters."
     }
   },
   "task": {
@@ -1327,6 +1336,9 @@
       "events": {
         "title": "ブロックログ",
         "desc": "拒否・レート制限・検知されたすべてのリクエスト：エッジ（ブラック/ホワイトリスト、サイト保護、専用ルール、CC）と OWASP（ModSecurity）。30 日間保持し、日付を選んで表示できます。"
+      },
+      "custom": {
+        "title": "カスタム保護ルール"
       }
     },
     "status_title": "保護の状態",
@@ -3146,12 +3158,16 @@
       "list": "UA / URL ブロック",
       "ip": "IP ブロック",
       "protection": "サイト保護",
-      "cc": "CC"
+      "cc": "CC",
+      "custom": "カスタム保護ルール"
     },
     "actions": {
       "blocked": "ブロック",
       "detected": "検知",
-      "limited": "制限"
+      "limited": "制限",
+      "passed": "通過",
+      "skipped": "指定の保護をスキップ",
+      "redirected": "リダイレクト"
     },
     "request": "リクエスト",
     "action": "結果",
@@ -4042,5 +4058,128 @@
     "verification": "実行時設定の照合",
     "verify_kernel": "カーネルのルールと静的リストを前回の適用結果と比較します。期限付きリストと実通信経路は対象外です。",
     "verify_edge": "実行中のIP ACLとサイト遮断mapを希望設定と比較します。他のサイトルール、WAFエンジン、実通信経路は対象外です。"
+  },
+  "cr": {
+    "title": "カスタム保護ルール",
+    "intro": "Black/white lists run first, then these rules in order, then other website protection. List changes follow their source. New rules start in observation mode.",
+    "add": "ルールを作成",
+    "edit": "ルールを編集",
+    "name": "名前",
+    "description": "備考",
+    "sites": "Websites (empty = all HTTP sites)",
+    "all_sites": "All HTTP sites",
+    "aliases": "A selected website includes its configured aliases; TLS passthrough is excluded.",
+    "conditions": "When requests match",
+    "condition_kind": "Condition type",
+    "condition": "Condition",
+    "all": "All (AND)",
+    "any": "Any (OR)",
+    "not": "Not (NOT)",
+    "field": "Field",
+    "operator": "Operator",
+    "values": "Enter a value, then press Enter",
+    "header": "Header name",
+    "ignore_case": "Ignore case",
+    "add_condition": "Add condition",
+    "action": "アクション",
+    "actions": {
+      "pass": "通過",
+      "block": "ブロック",
+      "log": "記録のみ",
+      "skip": "指定の保護をスキップ",
+      "redirect": "リダイレクト"
+    },
+    "skip_targets": "Protection to skip",
+    "targets": {
+      "custom": "Remaining custom rules",
+      "dedicated": "Dedicated rules",
+      "crawler": "Crawler protection",
+      "idc": "Data-centre protection",
+      "cc": "CC rate limiting",
+      "waf": "Managed WAF"
+    },
+    "status": "HTTP status",
+    "error_page": "Error page for this rule",
+    "default_page": "Use website / global default",
+    "preview_page": "Preview page",
+    "redirect_url": "Destination URL",
+    "mode": "Mode",
+    "observe": "監視",
+    "enforce": "適用",
+    "expiry": "Expires at (empty = no expiry)",
+    "pass_hint": "Pass stops remaining custom rules and skips subsequent WAF, CC, crawler, IDC and dedicated rules. Earlier lists and application login remain in effect.",
+    "observe_hint": "Observe records matches without applying the configured action or triggering an IP ban. Empty/unavailable IP lists or unknown country/ASN data do not match a negated condition.",
+    "ip_lists": "IP リスト",
+    "also_applied": "existing firewall list",
+    "reference_only": "rule reference only",
+    "lists_hint": "Named lists here are rule references only: they do not add global blocks or allows. Existing firewall/feed/CrowdSec lists retain their original effect.",
+    "add_list": "Add named list",
+    "ip_values": "One IPv4, IPv6 or CIDR per line",
+    "hits": "Recorded hits",
+    "events": "Matched requests",
+    "up": "Move up",
+    "down": "Move down",
+    "copy": "Duplicate",
+    "enabled": "Enabled",
+    "review": "変更を確認",
+    "apply": "保存して適用",
+    "stage": "下書きに保存",
+    "unsaved": "Draft changes are not active. Review and apply to publish this ruleset.",
+    "empty": "カスタムルールはありません",
+    "history": "変更履歴",
+    "restore": "Load previous version into draft",
+    "review_hint": "Review the order and scope of {count} rules before applying. Pass and skip can reduce website protection.",
+    "applied": "Rules applied",
+    "saved_pending": "Saved configuration will take effect when the web stack is installed and applied.",
+    "fields": {
+      "ip": "Visitor IP / CIDR",
+      "ip_list": "Existing IP lists",
+      "country": "IP country / region",
+      "asn": "IDC / ASN",
+      "host": "Host",
+      "path": "Path",
+      "query": "Query string",
+      "method": "HTTP method",
+      "ua": "User-Agent",
+      "header": "Request header",
+      "uri": "URI (path + query)",
+      "uri_full": "URI Full (complete URL)",
+      "cookie": "Named cookie"
+    },
+    "ops": {
+      "in": "Belongs to any",
+      "equals": "Equals",
+      "contains": "Contains",
+      "prefix": "Starts with",
+      "suffix": "Ends with",
+      "regex": "Matches regex",
+      "exists": "Exists",
+      "not_equals": "Does not equal",
+      "not_contains": "Does not contain",
+      "not_in": "Is not in any",
+      "not_exists": "Is missing"
+    },
+    "discard": "Discard draft and reload",
+    "drag": "Drag to reorder",
+    "source_groups": {
+      "system": "System and allow/block lists",
+      "crawler": "Crawler / AI providers",
+      "idc": "IDC / cloud companies (ASN)",
+      "country": "Countries / regions",
+      "cdn": "CDN providers",
+      "feed": "Public and subscribed lists",
+      "named": "Named lists"
+    },
+    "geo_unavailable": "GeoIP data unavailable",
+    "asn_unavailable": "ASN data unavailable",
+    "asn_values": "Select an IDC company or enter an ASN number",
+    "sources_hint": "Crawler choices match provider IP lists. IDC and country choices use local ASN/GeoIP data; unavailable data does not match.",
+    "cookie_name": "Cookie name",
+    "cookie_hint": "Cookie names are case-sensitive; letters, numbers, _, -, . and ~ are supported. Value comparisons require one unambiguous cookie; existence includes an empty value.",
+    "uri_hint": "Matches raw path/query order and encoding, without a browser fragment. Complete URLs use TLS or a single scheme header from a trusted proxy; an unknown public scheme does not match.",
+    "value_syntax": "Value syntax",
+    "syntax_plain": "Plain text (no literal decoding)",
+    "syntax_cloudflare": "Cloudflare quoted / raw literal",
+    "syntax_hint": "Plain text keeps backslashes as entered. Cloudflare mode accepts quoted literals and r\"...\" / r#\"...\"#. Regex uses the supported local subset; invalid escapes are rejected rather than rewritten."
   }
 }

@@ -566,6 +566,15 @@
     "policy": {
       "invalid_migration": "請從最新預覽選擇至少一項改動。",
       "settings_not_saved": "請先儲存一般設定，再重新預覽遷移。"
+    },
+    "customrules": {
+      "invalid_rule": "規則、條件、狀態碼或回應設定無效。",
+      "invalid_reference": "引用的網站、頁面或 IP 名單不存在或不支援。",
+      "changed": "規則已被其他操作修改，請重新載入及預覽。",
+      "version_required": "儲存前請先載入並預覽。",
+      "apply_failed": "套用失敗；未被其他修改取代的設定已回復並排程重新套用，請核對任務及重新載入。",
+      "preview_required": "請先預覽目前草稿，再儲存套用。",
+      "invalid_literal": "字串格式或轉義無效，請核對輸入方式、引號及原始字串分隔符。"
     }
   },
   "task": {
@@ -1327,6 +1336,9 @@
       "events": {
         "title": "攔截記錄",
         "desc": "所有被攔截、限流或偵測到的請求：入口（黑白名單、網站防護、專屬規則、CC）與 OWASP（ModSecurity）。保留 30 天，可選擇日期查看。"
+      },
+      "custom": {
+        "title": "自訂防護規則"
       }
     },
     "status_title": "防護狀態",
@@ -3146,12 +3158,16 @@
       "list": "UA / URL 黑名單",
       "ip": "IP 黑名單",
       "protection": "網站防護",
-      "cc": "CC"
+      "cc": "CC",
+      "custom": "自訂防護規則"
     },
     "actions": {
       "blocked": "已攔截",
       "detected": "已偵測",
-      "limited": "已限流"
+      "limited": "已限流",
+      "passed": "通過",
+      "skipped": "略過指定防護",
+      "redirected": "重新導向"
     },
     "request": "請求",
     "action": "結果",
@@ -4042,5 +4058,128 @@
     "verification": "執行中設定核對",
     "verify_kernel": "核對主機規則及固定名單與上次成功套用內容；不包括核心自動到期名單及實際流量路徑。",
     "verify_edge": "核對執行中 IP ACL 及網站封鎖 map；不包括其他網站規則、WAF 引擎及實際流量路徑。"
+  },
+  "cr": {
+    "title": "自訂防護規則",
+    "intro": "先判定黑白名單，再按次序執行自訂規則，最後執行其他網站防護。新規則預設觀察，引用名單會跟隨來源更新。",
+    "add": "新增規則",
+    "edit": "編輯規則",
+    "name": "名稱",
+    "description": "備註",
+    "sites": "適用網站（留空代表所有 HTTP 網站）",
+    "all_sites": "所有 HTTP 網站",
+    "aliases": "所選網站包含已設定的別名；不包含 TLS 透傳網站。",
+    "conditions": "當請求符合以下條件",
+    "condition_kind": "條件類型",
+    "condition": "單一條件",
+    "all": "全部符合（AND）",
+    "any": "任何符合（OR）",
+    "not": "不符合（NOT）",
+    "field": "欄位",
+    "operator": "比對方式",
+    "values": "輸入值後按 Enter",
+    "header": "Header 名稱",
+    "ignore_case": "忽略大小寫",
+    "add_condition": "加入條件",
+    "action": "動作",
+    "actions": {
+      "pass": "通過",
+      "block": "封鎖",
+      "log": "僅記錄",
+      "skip": "略過指定防護",
+      "redirect": "重新導向"
+    },
+    "skip_targets": "略過的防護",
+    "targets": {
+      "custom": "其餘自訂規則",
+      "dedicated": "專屬規則",
+      "crawler": "爬蟲防護",
+      "idc": "IDC 防護",
+      "cc": "CC 限流",
+      "waf": "託管 WAF"
+    },
+    "status": "HTTP 狀態碼",
+    "error_page": "此規則指定的錯誤頁面",
+    "default_page": "沿用網站／全域預設",
+    "preview_page": "預覽頁面",
+    "redirect_url": "目標網址",
+    "mode": "執行模式",
+    "observe": "觀察",
+    "enforce": "正式執行",
+    "expiry": "到期時間（留空永久有效）",
+    "pass_hint": "通過會停止其餘自訂規則，略過後續 WAF、CC、爬蟲、IDC 及專屬規則；之前的黑白名單及網站登入驗證仍然生效。",
+    "observe_hint": "觀察只記錄命中，不執行指定動作或觸發自動封 IP。空白／不可用的 IP 名單或未知國家／ASN 不會因否定條件而命中。",
+    "ip_lists": "IP 名單",
+    "also_applied": "現有防火牆名單",
+    "reference_only": "僅供規則引用",
+    "lists_hint": "此處自建名單只供規則引用，不會加入全域黑白名單；現有防火牆、訂閱及 CrowdSec 名單保留原有效果。",
+    "add_list": "新增自建名單",
+    "ip_values": "每行一個 IPv4、IPv6 或 CIDR",
+    "hits": "已記錄命中",
+    "events": "命中請求",
+    "up": "移上",
+    "down": "移落",
+    "copy": "複製",
+    "enabled": "啟用",
+    "review": "預覽改動",
+    "apply": "儲存並套用",
+    "stage": "保留到草稿",
+    "unsaved": "草稿尚未生效；預覽並套用後才會執行。",
+    "empty": "尚未建立自訂規則",
+    "history": "版本紀錄",
+    "restore": "載入修改前版本到草稿",
+    "review_hint": "套用前請核對 {count} 條規則的次序及網站範圍；通過及略過會減少網站防護。",
+    "applied": "規則已套用",
+    "saved_pending": "已儲存設定；安裝並套用 Web 環境後才會生效。",
+    "fields": {
+      "ip": "訪客 IP／CIDR",
+      "ip_list": "現有 IP 名單",
+      "country": "IP 國家／地區",
+      "asn": "IDC／ASN",
+      "host": "Host",
+      "path": "路徑",
+      "query": "Query 字串",
+      "method": "HTTP 方法",
+      "ua": "User-Agent",
+      "header": "請求 Header",
+      "uri": "URI（路徑＋Query）",
+      "uri_full": "URI Full（完整網址）",
+      "cookie": "指定 Cookie"
+    },
+    "ops": {
+      "in": "屬於任何一項",
+      "equals": "等於",
+      "contains": "包含",
+      "prefix": "開頭是",
+      "suffix": "結尾是",
+      "regex": "符合正則表達式",
+      "exists": "存在",
+      "not_equals": "不等於",
+      "not_contains": "不包含",
+      "not_in": "不屬於任何一項",
+      "not_exists": "缺少"
+    },
+    "discard": "放棄草稿並重新載入",
+    "drag": "拖動排序",
+    "source_groups": {
+      "system": "系統及黑白名單",
+      "crawler": "爬蟲／AI 供應商",
+      "idc": "IDC／雲端公司（ASN）",
+      "country": "國家／地區",
+      "cdn": "CDN 供應商",
+      "feed": "公共及訂閱名單",
+      "named": "自建名單"
+    },
+    "geo_unavailable": "GeoIP 資料未備妥",
+    "asn_unavailable": "ASN 資料未備妥",
+    "asn_values": "選擇 IDC 公司或輸入 ASN 數字",
+    "sources_hint": "爬蟲按供應商 IP 名單匹配；IDC／國家使用本機 ASN／GeoIP 資料，未有資料時不會匹配。",
+    "cookie_name": "Cookie 名稱",
+    "cookie_hint": "Cookie 名稱區分大小寫；支援英數、_、-、.、~。值比對要求同名 Cookie 只有一個；存在條件亦會計入空值 Cookie。",
+    "uri_hint": "保留原始路徑、Query 次序及編碼，不包含瀏覽器 fragment。完整網址使用實際 TLS 或可信代理的單一通訊協定標頭；無法確認時不匹配。",
+    "value_syntax": "值輸入方式",
+    "syntax_plain": "直接文字（不再轉義）",
+    "syntax_cloudflare": "Cloudflare 字串／原始字串",
+    "syntax_hint": "直接文字可原樣輸入反斜線；Cloudflare 模式支援引號字串及 r\"...\"／r#\"...\"#。Regex 支援本機安全子集，無效轉義會拒絕，不會偷偷修改模式。"
   }
 }

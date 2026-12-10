@@ -44,6 +44,12 @@ func changedPaths(before, after map[string][]byte) []string {
 // HAProxy worker. Any config, file-set or value outside this safe subset is
 // left for the normal validated hot reload.
 func (e *Env) syncRuntimeMaps(ctx context.Context, before, after map[string][]byte) (bool, error) {
+	for name, body := range after {
+		rel, err := filepath.Rel(e.EdgeDir(), name)
+		if err == nil && strings.HasPrefix(rel, "maps/custom/") && !bytes.Equal(before[name], body) {
+			return false, nil
+		}
+	}
 	if _, err := os.Stat(e.adminSock()); err != nil {
 		return false, nil
 	}

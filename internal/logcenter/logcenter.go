@@ -86,24 +86,27 @@ func Tail(path string, n int, filter string) ([]string, error) {
 
 // Access is one line of the "main" log_format.
 type Access struct {
-	RequestID string  `json:"request_id,omitempty"`
-	IP        string  `json:"ip"`
-	Time      int64   `json:"time"`
-	Method    string  `json:"method"`
-	Path      string  `json:"path"`
-	Proto     string  `json:"proto"`
-	Status    int     `json:"status"`
-	Bytes     int64   `json:"bytes"`
-	Duration  float64 `json:"duration"` // seconds, including upstream work
-	Upstream  float64 `json:"upstream"` // seconds spent by upstream servers
-	Referer   string  `json:"referer"`
-	UA        string  `json:"ua"`
-	Host      string  `json:"host"`
-	Site      string  `json:"site,omitempty"`
-	Block     string  `json:"block,omitempty"`  // why the edge refused it (ip, list, rule-wp-1002, cc, …)
-	Detect    string  `json:"detect,omitempty"` // a rule that only detects and matched
-	Raw       string  `json:"raw,omitempty"`    // unparsed line
+	CustomMatches string  `json:"custom_matches,omitempty"`
+	RequestID     string  `json:"request_id,omitempty"`
+	IP            string  `json:"ip"`
+	Time          int64   `json:"time"`
+	Method        string  `json:"method"`
+	Path          string  `json:"path"`
+	Proto         string  `json:"proto"`
+	Status        int     `json:"status"`
+	Bytes         int64   `json:"bytes"`
+	Duration      float64 `json:"duration"` // seconds, including upstream work
+	Upstream      float64 `json:"upstream"` // seconds spent by upstream servers
+	Referer       string  `json:"referer"`
+	UA            string  `json:"ua"`
+	Host          string  `json:"host"`
+	Site          string  `json:"site,omitempty"`
+	Block         string  `json:"block,omitempty"`  // why the edge refused it (ip, list, rule-wp-1002, cc, …)
+	Detect        string  `json:"detect,omitempty"` // a rule that only detects and matched
+	Raw           string  `json:"raw,omitempty"`    // unparsed line
 }
+
+var customMatchesRe = regexp.MustCompile(` "cr=([a-z0-9_:,v-]*)"`)
 
 var requestIDRe = regexp.MustCompile(`^ "rid=([a-fA-F0-9-]{1,64})"`)
 
@@ -130,6 +133,9 @@ func ParseAccess(line string) Access {
 		rid = tail[1]
 	}
 	a := Access{RequestID: rid, IP: m[1], Referer: m[7], UA: m[8], Host: m[9], Block: m[10], Duration: seconds(m[12]), Upstream: seconds(m[13])}
+	if custom := customMatchesRe.FindStringSubmatch(line[len(m[0]):]); custom != nil {
+		a.CustomMatches = custom[1]
+	}
 	if a.Block == "-" {
 		a.Block = ""
 	}

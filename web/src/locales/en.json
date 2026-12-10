@@ -566,6 +566,15 @@
     "policy": {
       "invalid_migration": "Choose at least one change from a current preview.",
       "settings_not_saved": "Save the regular settings first, then preview this migration again."
+    },
+    "customrules": {
+      "invalid_rule": "Invalid rule, expression, status or response settings.",
+      "invalid_reference": "A referenced website, page or IP list does not exist or is unsupported.",
+      "changed": "Rules changed since the preview. Reload and review again.",
+      "version_required": "Reload and preview before saving.",
+      "apply_failed": "Apply failed. If no concurrent edit replaced it, the configuration was restored and a recovery apply was queued. Check tasks and reload.",
+      "preview_required": "Preview the current draft before saving and applying.",
+      "invalid_literal": "Invalid literal or escape. Check the selected value syntax, quotes and raw-string delimiters."
     }
   },
   "task": {
@@ -1327,6 +1336,9 @@
       "events": {
         "title": "Block log",
         "desc": "Every refused, rate-limited or flagged request: the edge (lists, website protection, dedicated rules, CC) and OWASP (ModSecurity). Kept for 30 days; pick the days to show."
+      },
+      "custom": {
+        "title": "Custom rules"
       }
     },
     "status_title": "Protection status",
@@ -3097,12 +3109,16 @@
       "list": "UA / URL block list",
       "ip": "IP block list",
       "protection": "Site protection",
-      "cc": "CC"
+      "cc": "CC",
+      "custom": "Custom rules"
     },
     "actions": {
       "blocked": "Blocked",
       "detected": "Detected",
-      "limited": "Limited"
+      "limited": "Limited",
+      "passed": "Pass",
+      "skipped": "Skip selected protection",
+      "redirected": "Redirect"
     },
     "request": "Request",
     "action": "Result",
@@ -3993,5 +4009,128 @@
     "verification": "Runtime read-back",
     "verify_kernel": "Kernel rules and static sets are compared with the last successful apply. Timeout memberships and the packet path are not verified.",
     "verify_edge": "Active IP ACLs and the site-ban map are compared with desired policy. Other website rules, the WAF engine and the packet path are not verified."
+  },
+  "cr": {
+    "title": "Custom rules",
+    "intro": "Black/white lists run first, then these rules in order, then other website protection. List changes follow their source. New rules start in observation mode.",
+    "add": "Create rule",
+    "edit": "Edit rule",
+    "name": "Name",
+    "description": "Notes",
+    "sites": "Websites (empty = all HTTP sites)",
+    "all_sites": "All HTTP sites",
+    "aliases": "A selected website includes its configured aliases; TLS passthrough is excluded.",
+    "conditions": "When requests match",
+    "condition_kind": "Condition type",
+    "condition": "Condition",
+    "all": "All (AND)",
+    "any": "Any (OR)",
+    "not": "Not (NOT)",
+    "field": "Field",
+    "operator": "Operator",
+    "values": "Enter a value, then press Enter",
+    "header": "Header name",
+    "ignore_case": "Ignore case",
+    "add_condition": "Add condition",
+    "action": "Action",
+    "actions": {
+      "pass": "Pass",
+      "block": "Block",
+      "log": "Log only",
+      "skip": "Skip selected protection",
+      "redirect": "Redirect"
+    },
+    "skip_targets": "Protection to skip",
+    "targets": {
+      "custom": "Remaining custom rules",
+      "dedicated": "Dedicated rules",
+      "crawler": "Crawler protection",
+      "idc": "Data-centre protection",
+      "cc": "CC rate limiting",
+      "waf": "Managed WAF"
+    },
+    "status": "HTTP status",
+    "error_page": "Error page for this rule",
+    "default_page": "Use website / global default",
+    "preview_page": "Preview page",
+    "redirect_url": "Destination URL",
+    "mode": "Mode",
+    "observe": "Observe",
+    "enforce": "Enforce",
+    "expiry": "Expires at (empty = no expiry)",
+    "pass_hint": "Pass stops remaining custom rules and skips subsequent WAF, CC, crawler, IDC and dedicated rules. Earlier lists and application login remain in effect.",
+    "observe_hint": "Observe records matches without applying the configured action or triggering an IP ban. Empty/unavailable IP lists or unknown country/ASN data do not match a negated condition.",
+    "ip_lists": "IP lists",
+    "also_applied": "existing firewall list",
+    "reference_only": "rule reference only",
+    "lists_hint": "Named lists here are rule references only: they do not add global blocks or allows. Existing firewall/feed/CrowdSec lists retain their original effect.",
+    "add_list": "Add named list",
+    "ip_values": "One IPv4, IPv6 or CIDR per line",
+    "hits": "Recorded hits",
+    "events": "Matched requests",
+    "up": "Move up",
+    "down": "Move down",
+    "copy": "Duplicate",
+    "enabled": "Enabled",
+    "review": "Review changes",
+    "apply": "Save and apply",
+    "stage": "Keep in draft",
+    "unsaved": "Draft changes are not active. Review and apply to publish this ruleset.",
+    "empty": "No custom rules yet",
+    "history": "Version history",
+    "restore": "Load previous version into draft",
+    "review_hint": "Review the order and scope of {count} rules before applying. Pass and skip can reduce website protection.",
+    "applied": "Rules applied",
+    "saved_pending": "Saved configuration will take effect when the web stack is installed and applied.",
+    "fields": {
+      "ip": "Visitor IP / CIDR",
+      "ip_list": "Existing IP lists",
+      "country": "IP country / region",
+      "asn": "IDC / ASN",
+      "host": "Host",
+      "path": "Path",
+      "query": "Query string",
+      "method": "HTTP method",
+      "ua": "User-Agent",
+      "header": "Request header",
+      "uri": "URI (path + query)",
+      "uri_full": "URI Full (complete URL)",
+      "cookie": "Named cookie"
+    },
+    "ops": {
+      "in": "Belongs to any",
+      "equals": "Equals",
+      "contains": "Contains",
+      "prefix": "Starts with",
+      "suffix": "Ends with",
+      "regex": "Matches regex",
+      "exists": "Exists",
+      "not_equals": "Does not equal",
+      "not_contains": "Does not contain",
+      "not_in": "Is not in any",
+      "not_exists": "Is missing"
+    },
+    "discard": "Discard draft and reload",
+    "drag": "Drag to reorder",
+    "source_groups": {
+      "system": "System and allow/block lists",
+      "crawler": "Crawler / AI providers",
+      "idc": "IDC / cloud companies (ASN)",
+      "country": "Countries / regions",
+      "cdn": "CDN providers",
+      "feed": "Public and subscribed lists",
+      "named": "Named lists"
+    },
+    "geo_unavailable": "GeoIP data unavailable",
+    "asn_unavailable": "ASN data unavailable",
+    "asn_values": "Select an IDC company or enter an ASN number",
+    "sources_hint": "Crawler choices match provider IP lists. IDC and country choices use local ASN/GeoIP data; unavailable data does not match.",
+    "cookie_name": "Cookie name",
+    "cookie_hint": "Cookie names are case-sensitive; letters, numbers, _, -, . and ~ are supported. Value comparisons require one unambiguous cookie; existence includes an empty value.",
+    "uri_hint": "Matches raw path/query order and encoding, without a browser fragment. Complete URLs use TLS or a single scheme header from a trusted proxy; an unknown public scheme does not match.",
+    "value_syntax": "Value syntax",
+    "syntax_plain": "Plain text (no literal decoding)",
+    "syntax_cloudflare": "Cloudflare quoted / raw literal",
+    "syntax_hint": "Plain text keeps backslashes as entered. Cloudflare mode accepts quoted literals and r\"...\" / r#\"...\"#. Regex uses the supported local subset; invalid escapes are rejected rather than rewritten."
   }
 }

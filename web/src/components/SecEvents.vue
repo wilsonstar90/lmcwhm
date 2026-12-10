@@ -5,6 +5,7 @@
 // the address, allow the URL.
 import { computed, h, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { NButton, NDataTable, NDatePicker, NDropdown, NInput, NRadioButton, NRadioGroup, NSelect, NSpace, NTag, useMessage, type DataTableColumns } from 'naive-ui'
 import { get, patch, post, ApiError } from '../api/client'
 import { datetime } from '../format'
@@ -17,7 +18,7 @@ import IpActivity from './IpActivity.vue'
 interface EvRule { id: string; message: string; severity: string; data?: string }
 interface SecEvent {
   time: number; ip: string; host: string; site: string; method: string; uri: string; ua?: string; status: number
-  action: 'blocked' | 'detected' | 'limited'; source: 'waf' | 'rule' | 'list' | 'ip' | 'protection' | 'cc'; rule: string
+  action: 'blocked' | 'detected' | 'limited' | 'passed' | 'skipped' | 'redirected'; source: 'waf' | 'rule' | 'list' | 'ip' | 'protection' | 'cc' | 'custom'; rule: string
   message?: string; severity?: string; messages?: EvRule[]; request_id?: string; category?: string
 }
 interface SiteRef { id: number; domain: string; waf_exclude: string[] | null }
@@ -34,17 +35,18 @@ const { statuses: ipStatuses, loading: ipStatusLoading, enabled: showIPStatus } 
 const total = ref(0)
 const counts = ref<{ sources: Record<string, number>; actions: Record<string, number>; top_ips: { ip: string; hits: number }[]; oldest: number }>({ sources: {}, actions: {}, top_ips: [], oldest: 0 })
 const loading = ref(false)
-const source = ref('')
+const route = useRoute()
+const source = ref(typeof route.query.source==='string'?route.query.source:'')
 const action = ref('')
 const category = ref('security')
 const requestID = ref('')
 const site = ref(props.site ?? '')
-const q = ref('')
+const q = ref(typeof route.query.q==='string'?route.query.q:'')
 const ip = ref('')
 const sites = ref<SiteRef[]>([])
 const rules = ref<RuleRef[]>([])
 // When: today, yesterday, the last 7 / 30 days or one day picked (30 days are kept).
-const range = ref<'today' | 'yesterday' | '7' | '30' | 'day'>('today')
+const range = ref<'today' | 'yesterday' | '7' | '30' | 'day'>(source.value==='custom'?'30':'today')
 const day = ref<number | null>(null)
 const page = ref(1)
 const pageSize = ref(50)
@@ -105,12 +107,13 @@ onMounted(async () => {
 defineExpose({ load })
 
 const withN = (label: string, n?: number) => (n ? `${label} (${n.toLocaleString()})` : label)
-const sourceOptions = computed(() => [{ label: t('evt.all_sources'), value: '' }, ...['waf', 'rule', 'protection', 'list', 'ip', 'cc'].map((s) => ({ label: withN(t(`evt.sources.${s}`), counts.value.sources[s]), value: s }))])
-const actionOptions = computed(() => [{ label: t('evt.all_actions'), value: '' }, ...['blocked', 'detected', 'limited'].map((a) => ({ label: withN(t(`evt.actions.${a}`), counts.value.actions[a]), value: a }))])
+const sourceOptions = computed(() => [{ label: t('evt.all_sources'), value: '' }, ...['waf', 'rule', 'custom', 'protection', 'list', 'ip', 'cc'].map((s) => ({ label: withN(t(`evt.sources.${s}`), counts.value.sources[s]), value: s }))])
+const actionOptions = computed(() => [{ label: t('evt.all_actions'), value: '' }, ...['blocked', 'detected', 'limited', 'passed', 'skipped', 'redirected'].map((a) => ({ label: withN(t(`evt.actions.${a}`), counts.value.actions[a]), value: a }))])
 const siteOptions = computed(() => [{ label: t('evt.all_sites'), value: '' }, ...sites.value.map((s) => ({ label: s.domain, value: s.domain }))])
 
 const ruleLabel = (e: SecEvent) => {
   switch (e.source) {
+    case 'custom': return `${e.rule}${e.message?' · '+e.message:''}`
     case 'waf': return `CRS ${e.rule}`
     case 'rule': return te(`rules.builtin.${e.rule}.name`) ? `${e.rule} · ${t(`rules.builtin.${e.rule}.name`)}` : `${e.rule}${e.message ? ' · ' + e.message : ''}`
     case 'protection': return t(`prot.reasons.${e.rule}`)

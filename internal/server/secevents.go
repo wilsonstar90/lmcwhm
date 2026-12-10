@@ -60,6 +60,21 @@ func (s *Server) handleSecEvents(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if s.CustomRules != nil {
+		if set, err := s.CustomRules.Load(r.Context()); err == nil {
+			names := map[string]string{}
+			for _, rule := range set.Rules {
+				names[rule.ID] = rule.Name
+			}
+			for i, event := range p.Items {
+				if event.Source == "custom" {
+					if at := strings.LastIndex(event.Rule, "v"); at > 0 {
+						p.Items[i].Message = names[event.Rule[:at]]
+					}
+				}
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, p)
 }
 

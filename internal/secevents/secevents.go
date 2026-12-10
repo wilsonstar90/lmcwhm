@@ -154,8 +154,15 @@ func (sv *Service) Collect(ctx context.Context, logf func(string, ...any)) {
 	if sv.Sites != nil {
 		for _, d := range sv.Sites(ctx) {
 			err := sv.read(ctx, &cursors, filepath.Join(sv.LogDir, d+".log"), func(line string) {
-				if e, ok := EdgeEvent(logcenter.ParseAccess(line), d); ok && e.Time > 0 {
+				a := logcenter.ParseAccess(line)
+				if e, ok := EdgeEvent(a, d); ok && e.Time > 0 && !strings.HasPrefix(a.Block, "custom-") {
 					evs = append(evs, e)
+				}
+				for _, event := range CustomRuleEvents(a, d) {
+					if len(evs) >= maxPerDay {
+						break
+					}
+					evs = append(evs, event)
 				}
 			})
 			if err != nil && logf != nil {
@@ -443,6 +450,38 @@ func (sv *Service) BlockedBySite(ctx context.Context, from int64) map[string]int
 		var n int64
 		rows.Scan(&s, &n)
 		out[s] = n
+	}
+	return out
+}
+
+// CustomRuleEvents retains every log/skip match, and distinguishes pass/redirect from a block.
+func CustomRuleEvents(a logcenter.Access, domain string) []Event {
+	if a.Time == 0 {
+		return nil
+	}
+	out := []Event{}
+	seen := map[string]bool{}
+	for _, token := range strings.Split(a.CustomMatches, ",") {
+		rule, action, ok := strings.Cut(token, ":")
+		if !ok || seen[rule] || len(rule) > 48 {
+			continue
+		}
+		switch action {
+		case "log":
+			action = "detected"
+		case "block":
+			action = "blocked"
+		case "pass":
+			action = "passed"
+		case "skip":
+			action = "skipped"
+		case "redirect":
+			action = "redirected"
+		default:
+			continue
+		}
+		seen[rule] = true
+		out = append(out, Event{RequestID: a.RequestID, Category: "security", Time: a.Time, IP: a.IP, Host: a.Host, Site: domain, Method: a.Method, URI: a.Path, UA: a.UA, Status: a.Status, Source: "custom", Rule: rule, Action: action})
 	}
 	return out
 }

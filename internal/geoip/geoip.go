@@ -71,7 +71,8 @@ const (
 )
 
 type DB struct {
-	Dir string // /opt/lmcwhm/geoip
+	OnUpdate func()
+	Dir      string // /opt/lmcwhm/geoip
 	// BaseURL is DB-IP's download location (overridden in tests).
 	BaseURL string
 
@@ -215,6 +216,9 @@ func (d *DB) Update(ctx context.Context, edition string) error {
 			os.Remove(d.path("city"))
 		}
 		d.open()
+		if d.OnUpdate != nil {
+			d.OnUpdate()
+		}
 	}
 	return err
 }
@@ -330,4 +334,46 @@ func (d *DB) ASNRanges(asns map[uint]bool) []netip.Prefix {
 		out = append(out, p)
 	}
 	return out
+}
+
+// RuleRanges exports matching and known networks for local HTTP rule ACLs.
+// Unknown addresses are excluded from the known set, including negated matches.
+func (d *DB) RuleRanges(field string, countries map[string]bool, asns map[uint]bool) (matching, known []netip.Prefix) {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	reader := d.loc
+	if field == "asn" {
+		reader = d.asn
+	}
+	if reader == nil {
+		return
+	}
+	for res := range reader.Networks() {
+		match, valid := false, false
+		if field == "asn" {
+			var r asnRecord
+			if res.Decode(&r) == nil && r.Number != 0 {
+				valid = true
+				match = asns[r.Number]
+			}
+		} else {
+			var r record
+			if res.Decode(&r) == nil && r.Country.ISOCode != "" {
+				valid = true
+				match = countries[r.Country.ISOCode]
+			}
+		}
+		if !valid {
+			continue
+		}
+		p := res.Prefix()
+		if p.Addr().Is4In6() && p.Bits() >= 96 {
+			p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits()-96)
+		}
+		known = append(known, p)
+		if match {
+			matching = append(matching, p)
+		}
+	}
+	return
 }

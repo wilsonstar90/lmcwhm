@@ -193,3 +193,13 @@ Cloudflare 規則必須指定 `provider=cloudflare`、`zone_id`，使用 `page/s
 - 管理員 `GET /settings/firewall-migration` 預覽，`POST` 同路徑帶 `version`、`login`、`autoban` 選擇性改舊 defaults；預覽不修改資料，409 需重讀。
 - `security_events` 支援 `category=security|infrastructure|all` 及 `request_id`；預設 security。健康檢查分類不等於 WAF bypass。
 - `GET /firewall/cdn` 的 request 診斷含 `known`／`source`；由 `call_api` 讀到的是原 MCP 已驗證 caller，唔係直連 socket 證據。真實 IP 僅信任已配置代理，直連忽略標頭，無法確認代理訪客時拒絕並不加入訪客封鎖流程。
+
+## HTTP 自訂防護規則
+
+用 `list_api_endpoints` 搜尋 `customrules`，再透過 `call_api` 調用。GET `/customrules` 讀規則集、版本、來源及統計；GET `/customrules/history` 讀最近 50 筆修改快照。修改流程為：讀取目前 `ruleset`／`version` → 修改草稿 → POST `/customrules/preview`（`{ruleset,version}`）→ 審閱網站範圍、順序及動作 → PUT `/customrules`（同一 `ruleset`、`version` 及回傳的 `review_token`）。預覽後修改草稿必須重新預覽；409 需重新讀取及審閱，不能盲目覆蓋。還原也是將 history.before 載入草稿後走同一流程。寫入須 operate／admin scope 及完整 security 權限，site-restricted 使用者無法讀寫全域規則。
+
+Block 可逐規則指定 `page_id` 及 `status`，444 不可帶頁面；Pass／Skip 會減少後續網站防護，對線上修改要先解釋影響並取得授權。Read Token 可查資料，不能 POST 預覽或 PUT 套用；未安裝 Web 時儲存不代表已生效，以 `applied`／task 結果判斷。命中統計來自已保存事件，不會因查詢而封 IP。
+
+條件葉節點使用 `{field,op,values}`，直接否定加 `negate:true`（例如 `op:"in"` + `negate:true` 代表不屬於）；群組使用 `all`／`any`／`not`。`uri` 比對原始 path + query，`uri_full` 比對完整 URL。指定 Cookie 使用 `field:"cookie",cookie_name:"session"`，`op:"exists",values:[]` 判斷存在，加 `negate:true` 判斷缺少；值比對要求同名 Cookie 唯一，`equals` 的空字串值可比對空 Cookie。其他否定值條件唔會將缺失或未知資料當成匹配。
+
+字串模式預設 `value_syntax:"plain"`（可省略），值按原文處理；`value_syntax:"cloudflare"` 才解析 quoted／raw literal。例：JSON `{"field":"uri","op":"regex","value_syntax":"cloudflare","values":["r\"^/api/\\d+\\.php$\""]}`；JSON 本身仍須轉義引號及反斜線，解碼後的值是 `r"^/api/\d+\.php$"`。一般字串 quoted 只接受 `\"`／`\\`，regex quoted 保留 regex 轉義，raw 不解碼。預覽會拒絕無效 literal 或超出本機 regex 子集的模式，不會自行改寫。這些是 HTTP 規則的值語法，不接受整段 Cloudflare expression，也無 Cloudflare Business 方案門檻；實際 regex 引擎與 Cloudflare 不同。

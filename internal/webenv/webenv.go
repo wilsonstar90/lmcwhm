@@ -148,7 +148,8 @@ type Env struct {
 	// Patterns returns the User-Agent / URL black and white lists.
 	Patterns func() []PatternList
 	// Protection returns the website protection and dedicated rules.
-	Protection func() Protection
+	Protection  func() Protection
+	CustomRules func() (HTTPRulePolicy, error)
 	// ErrorPages returns the custom 4xx / 5xx pages.
 	ErrorPages func() ErrorPages
 }
@@ -553,21 +554,22 @@ func flag(b bool) string {
 }
 
 type edgeData struct {
-	Spiders     []SpiderGroup
-	Dir         string
-	IPv6        bool
-	ACMEPort    int
-	NginxPort   int
-	VarnishPort int
-	Passthrough []passBackend
-	CDNHeaders  []string // the custom CDN's address headers (none = no custom CDN)
-	Tunnel      bool     // trust loopback cloudflared peers
-	CDNGroups   []cdnGroup
-	Rules       []ruleData
-	Body        bool // a rule reads the request body
-	GRPC        bool // some site proxies gRPC (be_web_h2)
-	GRPCPort    int
-	BlockStatus int
+	CustomConfig string
+	Spiders      []SpiderGroup
+	Dir          string
+	IPv6         bool
+	ACMEPort     int
+	NginxPort    int
+	VarnishPort  int
+	Passthrough  []passBackend
+	CDNHeaders   []string // the custom CDN's address headers (none = no custom CDN)
+	Tunnel       bool     // trust loopback cloudflared peers
+	CDNGroups    []cdnGroup
+	Rules        []ruleData
+	Body         bool // a rule reads the request body
+	GRPC         bool // some site proxies gRPC (be_web_h2)
+	GRPCPort     int
+	BlockStatus  int
 }
 
 type passBackend struct {
@@ -651,6 +653,18 @@ func (e *Env) edgeFiles(sites []Site, pass []Passthrough) (map[string][]byte, er
 	files["maps/cdn_cf.lst"], files["maps/cdn_custom.lst"] = cdnLists(c)
 	e.patternFiles(files)
 	data.Rules, data.Body = e.protectFiles(sites, files)
+	cp, err := e.customPolicy()
+	if err != nil {
+		return nil, err
+	}
+	co, err := compileCustom(dir, cp)
+	if err != nil {
+		return nil, err
+	}
+	data.CustomConfig = co.Config
+	for name, body := range co.Files {
+		files[name] = body
+	}
 	for _, g := range e.protection().Spiders {
 		if ValidCode(g.ID) {
 			data.Spiders = append(data.Spiders, g)
@@ -698,6 +712,16 @@ func (e *Env) nginxFiles(sites []Site) (map[string][]byte, error) {
 	files := map[string][]byte{}
 	w := e.waf()
 	ep := e.errorPages()
+	responses, err := e.customResponses()
+	if err != nil {
+		return nil, err
+	}
+	customResponseConfig := customNginx(responses)
+	for _, response := range responses {
+		if response.Page != "" && ep.Pages[response.Page] == nil {
+			return nil, ErrCustomRule
+		}
+	}
 	for name, html := range ep.Pages {
 		files["errors/"+name+".html"] = html
 	}
@@ -717,7 +741,7 @@ func (e *Env) nginxFiles(sites []Site) (map[string][]byte, error) {
 		}
 	}
 	main, err := render("nginx.conf.tmpl", map[string]any{"NginxPort": NginxPort, "GRPCPort": GRPCPort, "GRPC": anyGRPC, "WAF": w.Enabled, "ConfDir": nginxConfDir,
-		"PHPUpstreams": upstreams, "ErrorPages": errorLines(ep, "", false), "ErrDir": errDir, "WAFDisabled": wafExclusions(w.Enabled, w.Disabled), "BlockStatuses": BlockStatuses})
+		"PHPUpstreams": upstreams, "ErrorPages": errorLines(ep, "", false), "CustomResponses": customResponseConfig, "HasCustomPages": len(responses) > 0, "ErrDir": errDir, "WAFDisabled": wafExclusions(w.Enabled, w.Disabled), "BlockStatuses": BlockStatuses})
 	if err != nil {
 		return nil, err
 	}
@@ -773,7 +797,7 @@ func (e *Env) nginxFiles(sites []Site) (map[string][]byte, error) {
 			"Adv": s.Advanced, "ReqZone": zone("req", s.Domain), "ConnZone": zone("conn", s.Domain), "IPZone": zone("ip", s.Domain), "DenyUA": uaRegex(s.Advanced.DenyUA),
 			"Redirect": s.Redirect, "RedirectCode": redirectCode(s.RedirectCode), "RedirectPath": s.RedirectPath,
 			"BlockStatuses": BlockStatuses,
-			"ErrorPages":    errPages, "ErrDir": errDir, "Intercept": ep.Intercept[s.Domain] && !g,
+			"ErrorPages":    errPages, "CustomResponses": customResponseConfig, "HasCustomPages": len(responses) > 0, "ErrDir": errDir, "Intercept": ep.Intercept[s.Domain] && !g,
 		})
 		if err != nil {
 			return nil, err
@@ -861,6 +885,16 @@ func (e *Env) apply(ctx context.Context, sites []Site, pass []Passthrough, after
 	defer listsMu.Unlock()
 	if !e.Installed(ctx) {
 		return errors.New("web.not_installed")
+	}
+	// Both proxies must use the same immutable custom-rule revision.
+	if e.CustomRules != nil {
+		policy, err := e.CustomRules()
+		if err != nil {
+			return err
+		}
+		local := *e
+		local.CustomRules = func() (HTTPRulePolicy, error) { return policy, nil }
+		e = &local
 	}
 	nsnap, err := snapshot(e.NginxDir())
 	if err != nil {

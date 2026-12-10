@@ -120,6 +120,7 @@ func (s *Server) handler() http.Handler {
 				s.protectRoutes(r)
 				s.errPageRoutes(r)
 			}
+			s.customRuleRoutes(r)
 			s.forwardRoutes(r)
 			s.menuRoutes(r)
 			s.m6Routes(r)

@@ -58,7 +58,7 @@ server {
 {{- range .ErrorPages}}
     error_page {{.Code}} /__lmcwhm_err/{{.Page}}.html;
 {{- end}}
-{{- if .ErrorPages}}
+{{- if or .ErrorPages .HasCustomPages}}
     location ^~ /__lmcwhm_err/ {
         internal;
         ssi on;
@@ -74,6 +74,7 @@ server {
     if ($uri ~ ^/__lmcwhm_err/) {
         break;
     }
+{{.CustomResponses}}
 {{- range .BlockStatuses}}
     if ($lmcwhm_block_status = {{.}}) {
         return {{.}};

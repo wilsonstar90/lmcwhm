@@ -180,10 +180,17 @@ func (sv *Service) DeletePage(ctx context.Context, id int64) error {
 			used = used || v == id
 		}
 	}
-	if used {
+	var referenced int
+	if err := sv.st.DB.QueryRowContext(ctx, `SELECT count(*) FROM custom_rules_state, json_each(document, '$.rules') WHERE CAST(json_extract(json_each.value, '$.page_id') AS INTEGER)=?`, id).Scan(&referenced); err != nil {
+		return err
+	}
+	if used || referenced > 0 {
 		return ErrInUse
 	}
 	_, err := sv.st.DB.ExecContext(ctx, `DELETE FROM error_pages WHERE id = ?`, id)
+	if err != nil && strings.Contains(err.Error(), "customrules.page_in_use") {
+		return ErrInUse
+	}
 	return err
 }
 

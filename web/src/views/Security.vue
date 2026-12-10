@@ -10,6 +10,7 @@ import SecTraffic from '../components/SecTraffic.vue'
 import SecFirewall from '../components/SecFirewall.vue'
 import SecIPs from '../components/SecIPs.vue'
 import SecLists from '../components/SecLists.vue'
+import SecCustomRules from '../components/SecCustomRules.vue'
 import SecCloud from '../components/SecCloud.vue'
 import SecWAF from '../components/SecWAF.vue'
 import SecProtect from '../components/SecProtect.vue'
@@ -35,11 +36,11 @@ interface Overview {
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const sections = ['overview', 'firewall', 'ips', 'lists', 'cloud', 'protect', 'events', 'waf', 'crowdsec', 'scan', 'malware', 'tamper'] as const
+const sections = ['overview', 'firewall', 'ips', 'lists', 'custom', 'cloud', 'protect', 'events', 'waf', 'crowdsec', 'scan', 'malware', 'tamper'] as const
 type Section = (typeof sections)[number]
 const groups: { key: string; items: Section[] }[] = [
   { key: 'overview', items: ['overview'] },
-  { key: 'network', items: ['firewall', 'ips', 'lists', 'cloud'] },
+  { key: 'network', items: ['firewall', 'ips', 'lists', 'custom', 'cloud'] },
   { key: 'intrusion', items: ['protect', 'events', 'waf', 'crowdsec'] },
   { key: 'checks', items: ['scan', 'malware', 'tamper'] },
 ]
@@ -115,7 +116,7 @@ const activeGroup = computed(() => groups.find((group) => group.items.includes(t
 const groupIcons: Record<string, IconName> = { overview: 'grid', network: 'globe', intrusion: 'shield', checks: 'check' }
 const showAllStatus = ref(false)
 const overviewTiles = computed(() => showAllStatus.value ? tiles.value : tiles.value.filter((tile) => ['firewall', 'waf', 'scan', 'malware'].includes(tile.key) || tile.tone === 'bad' || tile.tone === 'warn'))
-const comps = { overview: SecTraffic, firewall: SecFirewall, ips: SecIPs, lists: SecLists, cloud: SecCloud, protect: SecProtect, events: SecBlockLog, waf: SecWAF, crowdsec: SecCrowdSec, scan: SecScan, malware: SecMalware, tamper: SecTamper }
+const comps = { overview: SecTraffic, firewall: SecFirewall, ips: SecIPs, lists: SecLists, custom: SecCustomRules, cloud: SecCloud, protect: SecProtect, events: SecBlockLog, waf: SecWAF, crowdsec: SecCrowdSec, scan: SecScan, malware: SecMalware, tamper: SecTamper }
 </script>
 
 <template>

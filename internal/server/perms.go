@@ -37,6 +37,7 @@ var moduleOf = map[string]string{
 	"logs":        "logs",
 	"probes":      "uptime",
 	"alerts":      "alerts",
+	"customrules": "security",
 	"firewall":    "security", "security": "security", "crowdsec": "security", "waf": "security", "protect": "security", "errpages": "security", "tamper": "security", "malware": "security", "secscan": "security",
 	"backups": "backup", "snapshots": "backup",
 	"toolbox": "toolbox",
@@ -82,6 +83,9 @@ func allowed(u auth.User, r *http.Request) bool {
 	case "":
 		return true
 	case "admin":
+		return false
+	}
+	if strings.HasPrefix(strings.TrimPrefix(r.URL.Path, "/api/v1"), "/customrules") && len(u.Sites) > 0 {
 		return false
 	}
 	if !u.Can(m) {

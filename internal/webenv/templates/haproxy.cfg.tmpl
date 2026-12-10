@@ -220,6 +220,8 @@ backend st_cc
     http-request del-header X-Lmcwhm-Pass
     http-request del-header X-Lmcwhm-Allow
     http-request del-header X-Lmcwhm-Block
+    http-request del-header X-Lmcwhm-Custom
+    http-request del-header X-Lmcwhm-Custom-Matches
     http-request del-header X-Lmcwhm-Detect
     # Pass: nginx skips the WAF. Allow: an allowed address also skips each
     # site's own IP / User-Agent refusals.
@@ -233,22 +235,23 @@ backend st_cc
     http-request set-var(txn.block) str({{$.BlockStatus}}:ip) if !blocked !trusted !ip_self !ip_allow !ua_pass { var(txn.site_ip),map_str({{.Dir}}/maps/site_bans.map) -m found }
     http-request set-var(txn.enforced_block) var(txn.block) if blocked
     http-request set-var(txn.block) str({{$.BlockStatus}}:list) if !blocked list_block !list_pass !web_allow !ip_allow !acme
-    # Website protection: flags per host (",on,fake,idc,crawler,cdn,").
     http-request set-var(txn.prot) var(txn.host),map_str({{.Dir}}/maps/prot_exact.map)
     http-request set-var(txn.prot) var(txn.host),map_end({{.Dir}}/maps/prot_wild.map) if !{ var(txn.prot) -m found }
+{{.CustomConfig}}
+    # Website protection: flags per host (",on,fake,idc,crawler,cdn,").
     acl guard var(txn.prot) -m sub ,on,
 {{- range .Spiders}}
-    http-request set-var(txn.block) str({{$.BlockStatus}}:fake_spider) if !blocked guard { var(txn.prot) -m sub ,fake, } { req.hdr(user-agent) -m sub -i -f {{$.Dir}}/maps/spider-{{.ID}}-ua.lst } { src -f {{$.Dir}}/maps/spider-{{.ID}}-known.lst } !{ src -f {{$.Dir}}/maps/spider-{{.ID}}-ip.lst } !web_allow !ip_allow !list_pass !acme
+    http-request set-var(txn.block) str({{$.BlockStatus}}:fake_spider) if !blocked guard { var(txn.prot) -m sub ,fake, } { req.hdr(user-agent) -m sub -i -f {{$.Dir}}/maps/spider-{{.ID}}-ua.lst } { src -f {{$.Dir}}/maps/spider-{{.ID}}-known.lst } !{ src -f {{$.Dir}}/maps/spider-{{.ID}}-ip.lst } !web_allow !ip_allow !list_pass !acme !{ var(txn.cr_skip_crawler) -m bool }
 {{- end}}
-    http-request set-var(txn.block) str({{$.BlockStatus}}:idc) if !blocked guard { var(txn.prot) -m sub ,idc, } { src -f {{.Dir}}/maps/idc.lst } !web_allow !ip_allow !ip_self !list_pass !acme
-    http-request set-var(txn.block) str({{$.BlockStatus}}:crawler) if !blocked guard { var(txn.prot) -m sub ,crawler, } { req.hdr(user-agent) -m sub -i -f {{.Dir}}/maps/crawler_ua.lst } !web_allow !ip_allow !list_pass !acme
+    http-request set-var(txn.block) str({{$.BlockStatus}}:idc) if !blocked guard { var(txn.prot) -m sub ,idc, } { src -f {{.Dir}}/maps/idc.lst } !web_allow !ip_allow !ip_self !list_pass !acme !{ var(txn.cr_skip_idc) -m bool }
+    http-request set-var(txn.block) str({{$.BlockStatus}}:crawler) if !blocked guard { var(txn.prot) -m sub ,crawler, } { req.hdr(user-agent) -m sub -i -f {{.Dir}}/maps/crawler_ua.lst } !web_allow !ip_allow !list_pass !acme !{ var(txn.cr_skip_crawler) -m bool }
 {{- range .Rules}}
 {{- $r := .}}
 {{- range .Lines}}
 {{- if $r.Detect}}
-    http-request set-var(txn.detect) str(rule-{{$r.Code}}) if !{ var(txn.detect) -m found } !blocked guard !web_allow !ip_allow !list_pass !acme {{.}}{{if and $r.Body $.GRPC}} !grpc_host{{end}}
+    http-request set-var(txn.detect) str(rule-{{$r.Code}}) if !{ var(txn.detect) -m found } !blocked guard !web_allow !ip_allow !list_pass !acme {{.}}{{if and $r.Body $.GRPC}} !grpc_host{{end}} !{ var(txn.cr_skip_dedicated) -m bool }
 {{- else}}
-    http-request set-var(txn.block) str({{$r.Status}}:rule-{{$r.Code}}) if !blocked guard !web_allow !ip_allow !list_pass !acme {{.}}{{if and $r.Body $.GRPC}} !grpc_host{{end}}
+    http-request set-var(txn.block) str({{$r.Status}}:rule-{{$r.Code}}) if !blocked guard !web_allow !ip_allow !list_pass !acme {{.}}{{if and $r.Body $.GRPC}} !grpc_host{{end}} !{ var(txn.cr_skip_dedicated) -m bool }
 {{- end}}
 {{- end}}
 {{- end}}
@@ -256,8 +259,8 @@ backend st_cc
     http-request set-var(txn.cc) var(txn.host),map_str_int({{.Dir}}/maps/cc_exact.map)
     http-request set-var(txn.cc) var(txn.host),map_end_int({{.Dir}}/maps/cc_wild.map) if !{ var(txn.cc) -m found }
     http-request set-var-fmt(txn.cc_key) "%[src]|%[var(txn.host)]"
-    http-request track-sc0 var(txn.cc_key) table st_cc if guard { var(txn.cc) -m found } !web_allow !ip_allow !ip_self !list_pass !acme
-    http-request set-var(txn.block) str(429:cc) if !blocked guard { var(txn.cc) -m found } { sc_http_req_rate(0),sub(txn.cc) gt 0 } !web_allow !ip_allow !ip_self !list_pass !acme
+    http-request track-sc0 var(txn.cc_key) table st_cc if guard { var(txn.cc) -m found } !web_allow !ip_allow !ip_self !list_pass !acme !{ var(txn.cr_skip_cc) -m bool }
+    http-request set-var(txn.block) str(429:cc) if !blocked guard { var(txn.cc) -m found } { sc_http_req_rate(0),sub(txn.cc) gt 0 } !web_allow !ip_allow !ip_self !list_pass !acme !{ var(txn.cr_skip_cc) -m bool }
     # Observation applies to website checks, never explicit IP bans.
     http-request set-var(txn.detect) var(txn.block),field(2,:) if blocked !{ var(txn.enforced_block) -m found } { var(txn.prot) -m sub ,observe, }
     http-request unset-var(txn.block) if !{ var(txn.enforced_block) -m found } { var(txn.prot) -m sub ,observe, }

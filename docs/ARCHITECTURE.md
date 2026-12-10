@@ -159,6 +159,19 @@ deploy/                 install、offline bundle、Linux E2E scripts
 
 <a id="firewall-hardening"></a>
 
+### HTTP 自訂規則
+
+- `internal/customrules`／migration 041 保存獨立規則集及修改前後快照；唔會更改舊專屬規則嘅代碼排序或 WAF 等級。HTTP 次序：現有 IP／UA／URL 黑白名單及既有 site ban → 新自訂規則 → 爬蟲／IDC → 專屬規則 → CC → Nginx WAF／網站。外層 Cloudflare Access、雲端／主機端口規則及網站登入不受通過／略過影響。
+- 最多 100 條規則，依陣列次序執行；每條有穩定 ID、修訂號、主域名範圍（包含 aliases）、模式及到期時間。空網站範圍只包含已管理 HTTP 網站，唔會套用未知 Host 或 TLS 透傳。AND／OR／NOT 深度最多 6、節點最多 64；編譯後最多 64 個 OR 分支，超出拒絕而非截斷。
+- 條件：可信 resolver 之後的訪客 IP／CIDR、現有 IP 名單、國家／ASN（本機 GeoIP）、Host、原始 Path／Query、URI（path + query）、URI Full（scheme + host + path + query）、Method、UA、指定 Header 及指定名稱 Cookie。URI 保留編碼及參數順序，不含 fragment，唔自動重複 URL decode。完整 URL 的 scheme 來自直連 TLS，或可信 CDN peer 唯一且有效的 X-Forwarded-Proto；歧義／未知 scheme 不匹配，包括否定條件。Cookie 名稱區分大小寫，只接受英數、`_-.~`；提供存在／缺少及值比對，空值視為存在，值比對拒絕同名重複 Cookie 的歧義；含非標準逗號的 Cookie 標頭視為未知，避免代理與應用解析不一致。值條件的否定仍要求欄位已知；缺少 Cookie 應用獨立「缺少」選項。
+- 運算子：完全相符／不相符、包含／不包含、開頭／結尾、正則匹配；IP／名單／國家／ASN 使用屬於／不屬於。API 以基本 `op` 加 `negate` 表達直接否定，亦支援 AND／OR／NOT 群組。字串預設區分大小寫，Host 不分大小寫。輸入模式預設 plain，保留原有反斜線；顯式 `value_syntax=cloudflare` 支援 quoted literal（一般字串的 `\"`／`\\`）及 raw literal `r"..."`、`r#"..."#`（最多 255 個 `#`），regex RHS 使用 regex 轉義。參考 [Cloudflare 字串語法](https://developers.cloudflare.com/ruleset-engine/rules-language/values/)，此為值語法相容，唔係完整 Cloudflare expression parser。Regex 由本機 HAProxy PCRE2 執行，先經 Go regexp／結構限制驗證：最多 256 bytes，不接受反向引用、lookaround 及巢狀／含分支的重複；唔宣稱兼容全部 Rust regex。暫不提供 body、HTTP version／HTTPS 條件、洲別、Bot Score 或 Managed Challenge；不適用一般 TCP／UDP 或 TLS passthrough。
+- 來源選單按爬蟲／AI 供應商、IDC／雲端公司（ASN）、國家／地區、CDN 及其他名單分組並可搜尋多選；國家顯示本地化名稱及 ISO 代碼，IDC 顯示公司名及 ASN，也可手動輸入 ASN。GeoIP／ASN 未備妥會明示，不宣稱已下載 IP 網段。`country:`／`idc:` 名單引用編譯為獨立 GeoIP／ASN 葉節點，混合來源的 NOT 保留各自 known-data guard，唔會將未知國家視為「非所選國家」。現有名單保留原有用途；`named:` 自建 IP 名單只供規則引用，不寫入全域防火牆名單。既有來源以 ID 引用有效、未到期 membership，支援 IPv4／IPv6／CIDR。缺失／空名單及未知 GeoIP／ASN 有 availability guard，否定條件唔會因此匹配所有人。更新時先清除相關 guard，再更新所有匹配 ACL，最後恢復 guard；失敗保留不可用狀態並沿用 edge 重試，唔宣稱跨 ACL 原子提交。GeoIP 更新會觸發重同步；GeoIP 範圍按資料庫版本快取。
+- 新規則預設 observe；逐站 observe 亦會抑制新規則動作。Log 只記錄並繼續；Block、Pass、Redirect 終止後續自訂規則；Skip 只略過選定的 custom／dedicated／crawler／idc／cc／waf。Pass 跳過後續 WAF、CC、爬蟲、IDC、專屬規則，仍交由網站驗證及原有應用處理。非封鎖事件不構成 auto-ban 證據，新 custom source 未加入預設 auto-ban 來源。
+- 每條 Block 綁定獨立頁面 ID，透過受信任 Edge 標頭及 Nginx internal location 回應所選狀態；同樣 403 可回不同頁面，不改寫網站的全域 403 mapping。跨代理版本交替期間，未知 redirect 決策回 503，避免落入原站處理。頁面沿用現有頁面庫及預設 fallback；444 無頁面。訪客傳入的決策標頭會被 Edge 清除；內部頁面不可直接讀取。頁面被規則引用時禁止刪除，並有 DB trigger 防止併發刪除。
+- HTTP API：GET `/customrules`、POST `/customrules/preview`、PUT `/customrules`、GET `/customrules/history`；security 模組、禁止 site-restricted 使用者讀寫全域規則，read Token 不可寫入。Preview 不寫規則；PUT 必須附版本及伺服器簽發、綁定同一草稿的 `review_token`。舊預覽遇到併發修改回 409；修改預覽內容後不可沿用舊 token。失敗套用會以版本比對還原該次草稿，再排程回復執行層，唔覆蓋較新操作；既有雙代理驗證及設定檔 rollback 保留。未安裝 Web 時回 `saved=true, applied=false`。
+- 命中以 `cr=` 欄位記錄規則 ID／修訂／實際動作，保留同一請求的多個非終止命中；不記錄 Header 條件值。沿用背景事件收集、每日 200,000 筆上限及 30 日保留，單批 custom 展開亦有相同記憶體數量上限；GET 統計不 collect 或觸發 auto-ban。規則頁提供目前保留命中、事件連結、拖動／按鈕排序、草稿預覽、獨立頁面 sandbox 預覽及還原到草稿。
+- 驗證：Go 單元／API／權限測試、Playwright 假資料流程；`LMCWHM_TEST_HAPROXY=/path/to/haproxy LMCWHM_TEST_NGINX=/path/to/nginx go test ./internal/webenv -run TestCustomRulesProxyIntegration -count=1` 可在隔離開發環境執行原生 loopback 代理測試，未提供 binary 時明確 skip。不得用線上服務執行此測試。
+
 ### 防火牆加固：決策證據、來源及套用
 
 - 對外回應與內部決策分開：保留現有 BlockStatuses、403、自訂狀態碼與自訂錯誤頁；444 仍然直接關閉連線，沒有頁面。WAF audit 的 HTTP status 不再證明攔截，需 engine Enabled/On 配合 CRS 949110／949111／959100／959101 blocking-evaluation 記錄。DetectionOnly、只有應用 403、已由 edge 拒絕或未知舊格式不算 WAF 封鎖。自訂 ModSecurity deny 規則未有上述證據時仍只列為偵測，不憑狀態碼推測。CRS 規則若被自行改寫，需要另行核對。

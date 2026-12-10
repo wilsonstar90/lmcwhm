@@ -370,6 +370,44 @@ api PUT /ui/menu '{"order":["security","home"],"hidden":["mail"]}' | grep -q '"h
 api PUT /ui/menu '{"order":[],"hidden":[]}' >/dev/null
 pass "rule levels, detect-only rules, refusal status, custom error page, menu settings"
 
+# ---------- reviewed HTTP custom rules on the real proxy stack ----------
+CR_PAGE_ONE="$(api POST /errpages '{"name":"Custom rule one","html":"<p>CUSTOM-RULE-ONE</p>"}' | jget "['id']")"
+CR_PAGE_TWO="$(api POST /errpages '{"name":"Custom rule two","html":"<p>CUSTOM-RULE-TWO</p>"}' | jget "['id']")"
+cr_current="$(api GET /customrules)"
+cr_input="$(python3 - "$cr_current" "$CR_PAGE_ONE" "$CR_PAGE_TWO" <<'PYCR'
+import json,sys
+current=json.loads(sys.argv[1])
+def rule(id,when,page=0,action='block'):
+    return dict(id=id,name=id,enabled=True,sites=['php.test'],mode='enforce',
+                action=action,status=403,page_id=page,when=when)
+rules=[rule('ci_uri',dict(field='uri',op='equals',values=['/index.php?custom=one']),int(sys.argv[2])),
+       rule('ci_cookie',dict(field='cookie',cookie_name='custom_session',op='equals',values=['deny']),int(sys.argv[3])),
+       rule('ci_regex',dict(field='uri',op='regex',value_syntax='cloudflare',values=[r'r"^/index\.php\?number=\d+$"']),int(sys.argv[2]))]
+print(json.dumps(dict(version=current['version'],ruleset=dict(rules=rules,lists=[]))))
+PYCR
+)"
+cr_preview="$(api POST /customrules/preview "$cr_input")"
+cr_input="$(python3 -c "import sys,json; d=json.loads(sys.argv[1]); d['review_token']=json.loads(sys.argv[2])['review_token']; print(json.dumps(d))" "$cr_input" "$cr_preview")"
+cr_saved="$(api PUT /customrules "$cr_input")"
+[[ "$(jget "['applied']" <<<"$cr_saved")" == True ]] || fail "custom rules were not applied: $cr_saved"
+[[ "$(code -A Mozilla --resolve php.test:80:127.0.0.1 'http://php.test/index.php?custom=one')" == 403 ]] || fail "URI custom rule status"
+[[ "$(curl -s -A Mozilla --resolve php.test:80:127.0.0.1 'http://php.test/index.php?custom=one')" == *CUSTOM-RULE-ONE* ]] || fail "URI custom rule page"
+[[ "$(curl -s -A Mozilla -H 'Cookie: custom_session=deny' --resolve www.php.test:80:127.0.0.1 http://www.php.test/index.php)" == *CUSTOM-RULE-TWO* ]] || fail "cookie custom rule / alias page"
+[[ "$(code -A Mozilla -H 'Cookie: other_custom_session=deny' --resolve php.test:80:127.0.0.1 http://php.test/index.php)" == 200 ]] || fail "cookie condition matched a different name"
+[[ "$(code -A Mozilla --resolve php.test:80:127.0.0.1 'http://php.test/index.php?number=123')" == 403 ]] || fail "raw regex custom rule"
+[[ "$(code -A Mozilla --resolve php.test:80:127.0.0.1 'http://php.test/index.php?number=abc')" == 200 ]] || fail "raw regex custom rule false match"
+[[ "$(api POST "/errpages/$CR_PAGE_ONE/delete" | jget "['code']")" == errpages.in_use ]] || fail "rule-dependent page deleted"
+[[ "$(api PUT /customrules "$cr_input" | jget "['code']")" == customrules.changed ]] || fail "stale custom rules write accepted"
+# Restore the previous document through a fresh review before later tests.
+cr_restore="$(python3 -c "import sys,json; old=json.loads(sys.argv[1]); now=json.loads(sys.argv[2]); print(json.dumps(dict(ruleset=old['ruleset'],version=now['version'])))" "$cr_current" "$cr_saved")"
+cr_preview="$(api POST /customrules/preview "$cr_restore")"
+cr_restore="$(python3 -c "import sys,json; d=json.loads(sys.argv[1]); d['review_token']=json.loads(sys.argv[2])['review_token']; print(json.dumps(d))" "$cr_restore" "$cr_preview")"
+[[ "$(api PUT /customrules "$cr_restore" | jget "['applied']")" == True ]] || fail "custom rules restore not applied"
+api POST "/errpages/$CR_PAGE_ONE/delete" >/dev/null
+api POST "/errpages/$CR_PAGE_TWO/delete" >/dev/null
+docker exec lmcwhm-haproxy haproxy -c -f /opt/lmcwhm/edge/haproxy.cfg 2>&1 | grep -i "warning\|alert" && fail "haproxy config has warnings (custom rules)"
+pass "reviewed custom rules: URI, cookie, raw regex, independent 403 pages, alias, version and page guards"
+
 # ---------- domain entries: link, redirect, port forwarding ----------
 PHPID="$(site_id php.test)"
 wait_task "$(api POST /sites "{\"domain\":\"link.test\",\"aliases\":[\"www.link.test\"],\"type\":\"proxy\",\"target\":\"link\",\"target_site\":$PHPID,\"ssl\":\"none\"}" | jget "['task_id']")"
