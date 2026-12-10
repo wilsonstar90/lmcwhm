@@ -398,18 +398,25 @@ type IPActivity struct {
 }
 
 func (sv *Service) IPActivity(ctx context.Context, ip string, allowed ...[]string) IPActivity {
+	return sv.IPActivityForDomain(ctx, ip, "", allowed...)
+}
+
+// IPActivityForDomain keeps both the summary and raw requests within the selected site.
+func (sv *Service) IPActivityForDomain(ctx context.Context, ip, domain string, allowed ...[]string) IPActivity {
 	a := IPActivity{Info: IPInfo{IP: ip}, Requests: []logcenter.Access{}}
 	if sv.Geo != nil {
 		a.Info = sv.Geo(ip)
 	}
 	a.Summary.Key = ip
 	var duration int64
+	scope, args := monitorScope(domain, allowed...)
+	args = append(args, ip)
 	sv.st.DB.QueryRowContext(ctx, `SELECT COALESCE(SUM(hits),0), COALESCE(SUM(bytes),0), COALESCE(SUM(errors),0), COALESCE(SUM(duration_us),0)
-		FROM site_stats_keys WHERE kind = 'ip' AND key = ?`, ip).Scan(&a.Summary.Hits, &a.Summary.Bytes, &a.Summary.Errors, &duration)
+		FROM site_stats_keys WHERE `+scope+` AND kind = 'ip' AND key = ?`, args...).Scan(&a.Summary.Hits, &a.Summary.Bytes, &a.Summary.Errors, &duration)
 	if a.Summary.Hits > 0 && duration > 0 {
 		a.Summary.AvgMs = float64(duration) / float64(a.Summary.Hits) / 1000
 	}
-	a.Requests = sv.RecentRequests(ctx, "", ip, 50, allowed...)
+	a.Requests = sv.RecentRequests(ctx, domain, ip, 50, allowed...)
 	return a
 }
 

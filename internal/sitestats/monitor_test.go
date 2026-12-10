@@ -18,6 +18,55 @@ func timedLine(t time.Time, ip, path string, status int, ua string, seconds floa
 		ip, t.Format("02/Jan/2006:15:04:05 -0700"), path, status, ua, seconds, seconds)
 }
 
+func TestIPActivitySiteScope(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "panel.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	sv := New(st, dir, time.UTC)
+	sv.Sites = func(context.Context) []string { return []string{"a.com", "b.com"} }
+	ctx := context.Background()
+	now := time.Now().UTC()
+	for i, domain := range []string{"a.com", "b.com"} {
+		body := strings.Repeat(timedLine(now, "203.0.113.1", "/"+domain, 200+i*300, "Mozilla", .1+float64(i)*.1), 60)
+		if err := os.WriteFile(filepath.Join(dir, domain+".log"), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := sv.Ingest(ctx, domain); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		name, domain string
+		allowed      []string
+		hits, errors int64
+		avg          float64
+	}{
+		{"selected", "a.com", nil, 60, 0, 100},
+		{"other", "b.com", nil, 60, 60, 200},
+		{"all", "", nil, 120, 60, 150},
+		{"restricted", "", []string{"a.com"}, 60, 0, 100},
+		{"empty", "", []string{}, 0, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := sv.IPActivityForDomain(ctx, "203.0.113.1", tc.domain, tc.allowed)
+			if a.Summary.Hits != tc.hits || a.Summary.Errors != tc.errors || math.Abs(a.Summary.AvgMs-tc.avg) > .001 {
+				t.Fatalf("summary outside scope: %+v", a.Summary)
+			}
+			if int64(len(a.Requests)) != min(tc.hits, 50) {
+				t.Fatalf("requests: %d", len(a.Requests))
+			}
+			for _, r := range a.Requests {
+				if tc.domain != "" && r.Site != tc.domain || tc.name == "restricted" && r.Site != "a.com" {
+					t.Fatalf("request outside scope: %+v", r)
+				}
+			}
+		})
+	}
+}
+
 func TestMonitorReportAndIPActivity(t *testing.T) {
 	dir := t.TempDir()
 	st, err := store.Open(filepath.Join(dir, "panel.db"))
