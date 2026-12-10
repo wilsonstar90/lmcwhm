@@ -2,7 +2,7 @@
 
 自研單機 Linux 伺服器控制面板，定位接近 aaPanel／寶塔：**Go 單一 Binary + Vue 3 / Naive UI**，以網頁管理網站、資料庫、Docker、安全、備份及系統設定。
 
-目前文件對應 **`v0.29.5`**。實際架構、驗證範圍及後續路線見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；開發及 AI agent 工作守則見 [AGENTS.md](AGENTS.md)。
+目前文件對應 **`v0.31.0`**。實際架構、驗證範圍及後續路線見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；開發及 AI agent 工作守則見 [AGENTS.md](AGENTS.md)。
 
 ## 功能總覽
 
@@ -72,7 +72,7 @@ curl -fsSL https://raw.githubusercontent.com/wilsonstar90/lmcwhm/main/deploy/ins
 curl -fsSL https://raw.githubusercontent.com/wilsonstar90/lmcwhm/main/deploy/install.sh | sudo bash -s -- --port 8888 --entry /console --username admin
 ```
 
-其他選項包括 `--password`、`--version v0.29.5`、`--skip-docker`、`--binary ./lmcwhm-linux-amd64`、`--channel beta` 及 `--offline <包>`。`--repair-docker` 只應喺明確接受 Docker 及所有容器中斷時使用。
+其他選項包括 `--password`、`--version v0.31.0`、`--skip-docker`、`--binary ./lmcwhm-linux-amd64`、`--channel beta` 及 `--offline <包>`。`--repair-docker` 只應喺明確接受 Docker 及所有容器中斷時使用。
 
 新建立嘅備份會附 SHA256 及 `.manifest.json`；本地／雲端還原前會先驗證 archive，舊備份冇 checksum 時仍保持兼容。可喺告警中心啟用 App Push；亦可以喺備份頁啟用獨立 recovery key 加密及執行唔覆蓋正式資料嘅還原演練。Recovery key 必須另外離線保存。
 
